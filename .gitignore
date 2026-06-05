@@ -1,22 +1,28 @@
 # =============================================================================
-# enerby.dev - Gitignore for Rust/Dioxus Project
+# enerby.dev - Gitignore for Rust/Dioxus WASM Project
 # =============================================================================
 
 # Rust Build Artifacts
 /target/
 Cargo.lock
 
-# Dioxus Build
+# Dioxus CLI
 /dist/
 /.dioxus/
 
-# IDE/Editor
+# IDE / Editor
 .idea/
 .vscode/
 *.swp
 *.swo
 *~
+.project
+.settings/
+
+# OS Files
 .DS_Store
+Thumbs.db
+desktop.ini
 
 # Environment & Secrets
 .env
@@ -24,6 +30,7 @@ Cargo.lock
 .env.*.local
 *.pem
 *.key
+*.p12
 
 # Logs
 *.log
@@ -31,24 +38,25 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# OS Files
-Thumbs.db
-.DS_Store
+# Node.js (npm tooling for Tailwind)
+node_modules/
 
-# Test Coverage
+# Test & Coverage
 coverage/
 *.lcov
 
-# Temporary Files
+# Temporary & Cache
 *.tmp
 *.temp
 .cache/
 
-# Node (if using npm packages for tooling)
-node_modules/
-
-# WASM artifacts generated during development
+# WASM Dev Artifacts
 *.wasm.map
 
-# CLAUDE.md global instructions
+# AI / Editor Assistants
 CLAUDE.md
+AGENTS.md
+.claude/
+
+# Local notes (project docs are tracked — only this file is personal)
+/docs/notas.md

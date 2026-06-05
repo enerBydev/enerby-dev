@@ -172,7 +172,7 @@ pub fn ConstructionOverlay() -> Element {
                 p {
                     class: "text-sm font-mono",
                     style: "color: rgba(157, 0, 255, 0.8);",
-                    "Reconstruyendo el futuro digital"
+                    "codificando componentes, construyendo sueños..."
                 }
             }
 
