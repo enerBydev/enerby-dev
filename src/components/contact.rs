@@ -2,7 +2,7 @@
 //! Contact form with validation and alternative contact info
 
 use crate::components::atoms::{Badge, Button, ButtonVariant};
-use crate::components::layout_components::{Container, Grid, Section};
+use crate::components::layout_components::{Container, Section};
 use crate::components::molecules::{Card, SectionTitle};
 use dioxus::prelude::*;
 

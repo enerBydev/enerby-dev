@@ -16,28 +16,28 @@ dioxus = { version = "0.7", features = ["web", "router"] }
 # Serialización
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-toml = "0.8"
+toml = "1.1"
 
 # Markdown parsing (para blog)
-pulldown-cmark = "0.9"
-gray_matter = "0.2"
-rust-embed = { version = "8.0", features = ["debug-embed"] }
+pulldown-cmark = "0.13"
+gray_matter = "0.3"
+rust-embed = { version = "8.11", features = ["debug-embed"] }
 
 # Utilidades
 chrono = { version = "0.4", features = ["serde"] }
 
 # Íconos - Material Design Icons via dioxus-free-icons
-dioxus-free-icons = { version = "0.9", features = [
+dioxus-free-icons = { version = "0.10", features = [
     "material-design-icons-action",
-    "material-design-icons-communication", 
+    "material-design-icons-communication",
     "material-design-icons-content",
     "material-design-icons-navigation",
     "material-design-icons-social"
 ] }
-web-sys = { version = "0.3.85", features = ["Window", "Navigator", "Storage"] }
+web-sys = { version = "0.3.99", features = ["Window", "Navigator", "Storage"] }
 
 [features]
-default = ["web", "construction"]
+default = ["web"]
 web = []
 construction = []
 

@@ -191,8 +191,6 @@ pub mod gradients {
 
 /// Generate CSS class string for common patterns
 pub mod helpers {
-    use super::*;
-
     /// Get primary color with optional alpha
     pub fn primary_rgba(alpha: f32) -> String {
         format!("rgba(0, 255, 255, {})", alpha)

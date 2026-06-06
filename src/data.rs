@@ -1,7 +1,6 @@
 //! Data Module - Types and structures for content
 //! Defines Project, BlogPost, Skill and other data types
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 /// Project data structure

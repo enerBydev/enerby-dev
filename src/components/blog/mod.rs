@@ -7,7 +7,7 @@ use crate::components::molecules::{Card, SectionTitle};
 use crate::routes::Route;
 use dioxus::prelude::*;
 
-use crate::utils::markdown_loader::{load_markdown_posts, PostLanguage, consolidate_posts_by_canonical_slug, get_processed_post_by_slug, ProcessedMarkdownPost};
+use crate::utils::markdown_loader::{PostLanguage, consolidate_posts_by_canonical_slug, ProcessedMarkdownPost};
 use crate::i18n::Language;
 use std::collections::HashMap;
 
