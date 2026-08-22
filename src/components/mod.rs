@@ -2,7 +2,6 @@
 //! Exports all UI components organized by atomic design
 
 pub mod about;
-pub mod animations;
 pub mod atoms;
 pub mod blog;
 pub mod contact;

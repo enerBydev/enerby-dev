@@ -12,7 +12,7 @@ pub fn NotFoundPage(route: Vec<String>) -> Element {
         section { class: "section",
             div { class: "container",
                 div { class: "not-found-content",
-                    h1 { class: "neon-text", "404" }
+                    h1 { class: "text-6xl tracking-tight text-aqua", "404" }
                     h2 { "Page Not Found" }
                     p { class: "text-secondary",
                         "The page \"/{path}\" doesn't exist."

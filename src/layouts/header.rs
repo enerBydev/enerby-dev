@@ -48,14 +48,14 @@ pub fn Header() -> Element {
 
     rsx! {
         header {
-            class: "header glass sticky top-0 z-50 transition-all duration-300 backdrop-blur-md bg-opacity-90 bg-bg-primary/80 border-b border-white/5",
+            class: "header sticky top-0 z-50 backdrop-blur-md bg-bg-primary/90 border-b border-hair",
 
             nav { class: "navbar container flex justify-between items-center py-3",
 
                 // Logo/Brand - Left side
                 Link {
                     to: Route::HomePage {},
-                    class: "brand font-orbitron text-xl font-bold neon-text hover:scale-105 transition-transform",
+                    class: "brand font-display text-xl tracking-tight text-light",
                     "enerby.dev"
                 }
 

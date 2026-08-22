@@ -81,22 +81,6 @@ pub fn Terminal(title: String, children: Element) -> Element {
     }
 }
 
-/// Glitch Text Component - Cyberpunk glitch effect on hover
-/// Usa CSS ::before/::after con data-text para el efecto glitch
-#[component]
-pub fn GlitchText(
-    text: String,
-    #[props(default = "text-4xl".to_string())] size_class: String,
-) -> Element {
-    rsx! {
-        span {
-            class: "glitch-text relative inline-block {size_class} font-display font-bold text-white",
-            "data-text": "{text}",
-            "{text}"
-        }
-    }
-}
-
 /// Progress Bar (Skill)
 #[component]
 pub fn ProgressBar(
