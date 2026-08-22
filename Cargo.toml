@@ -34,7 +34,7 @@ dioxus-free-icons = { version = "0.10", features = [
     "material-design-icons-navigation",
     "material-design-icons-social"
 ] }
-web-sys = { version = "0.3.99", features = ["Window", "Navigator", "Storage"] }
+web-sys = { version = "0.3", features = ["Window", "Navigator", "Storage"] }
 
 [features]
 default = ["web"]

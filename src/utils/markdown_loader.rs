@@ -75,27 +75,32 @@ pub fn load_markdown_posts() -> Vec<MarkdownPost> {
             if let Some(file) = Asset::get(filename) {
                 if let Ok(content_str) = std::str::from_utf8(file.data.as_ref()) {
                     let matter = Matter::<YAML>::new();
-                    let result = matter.parse(content_str);
+                    // gray_matter 0.3 deserializa directamente al tipo destino y devuelve
+                    // Result. Un archivo sin frontmatter, o con uno inválido, se descarta
+                    // en silencio igual que antes: el índice no debe romperse por un
+                    // archivo suelto mal escrito.
+                    let Ok(result) = matter.parse::<Frontmatter>(content_str) else {
+                        continue;
+                    };
+                    let Some(frontmatter) = result.data else {
+                        continue;
+                    };
 
-                    if let Some(data) = result.data {
-                        if let Ok(frontmatter) = data.deserialize::<Frontmatter>() {
-                            let read_time_minutes = frontmatter
-                                .read_time
-                                .unwrap_or_else(|| calculate_read_time(&result.content));
+                    let read_time_minutes = frontmatter
+                        .read_time
+                        .unwrap_or_else(|| calculate_read_time(&result.content));
 
-                            let parser = Parser::new(&result.content);
-                            let mut html_output = String::new();
-                            html::push_html(&mut html_output, parser);
+                    let parser = Parser::new(&result.content);
+                    let mut html_output = String::new();
+                    html::push_html(&mut html_output, parser);
 
-                            posts.push(MarkdownPost {
-                                frontmatter,
-                                content_html: html_output,
-                                read_time_minutes,
-                                language,
-                                file_slug, // This is the ID grouping key
-                            });
-                        }
-                    }
+                    posts.push(MarkdownPost {
+                        frontmatter,
+                        content_html: html_output,
+                        read_time_minutes,
+                        language,
+                        file_slug, // This is the ID grouping key
+                    });
                 }
             }
         }
@@ -125,31 +130,34 @@ pub fn load_processed_markdown_posts() -> Vec<ProcessedMarkdownPost> {
             if let Some(file) = Asset::get(filename) {
                 if let Ok(content_str) = std::str::from_utf8(file.data.as_ref()) {
                     let matter = Matter::<YAML>::new();
-                    let result = matter.parse(content_str);
+                    // Misma corrección que en load_markdown_posts: parse::<D>() devuelve
+                    // Result y deserializa al tipo destino en un solo paso.
+                    let Ok(result) = matter.parse::<Frontmatter>(content_str) else {
+                        continue;
+                    };
+                    let Some(frontmatter) = result.data else {
+                        continue;
+                    };
 
-                    if let Some(data) = result.data {
-                        if let Ok(frontmatter) = data.deserialize::<Frontmatter>() {
-                            let read_time_minutes = frontmatter
-                                .read_time
-                                .unwrap_or_else(|| calculate_read_time(&result.content));
+                    let read_time_minutes = frontmatter
+                        .read_time
+                        .unwrap_or_else(|| calculate_read_time(&result.content));
 
-                            let parser = Parser::new(&result.content);
-                            let mut html_output = String::new();
-                            html::push_html(&mut html_output, parser);
+                    let parser = Parser::new(&result.content);
+                    let mut html_output = String::new();
+                    html::push_html(&mut html_output, parser);
 
-                            // Use frontmatter.slug as canonical_slug (Source of Truth)
-                            let canonical_slug = frontmatter.slug.clone();
+                    // Use frontmatter.slug as canonical_slug (Source of Truth)
+                    let canonical_slug = frontmatter.slug.clone();
 
-                            posts.push(ProcessedMarkdownPost {
-                                canonical_slug,
-                                file_slug,
-                                frontmatter,
-                                content_html: html_output,
-                                read_time_minutes,
-                                language,
-                            });
-                        }
-                    }
+                    posts.push(ProcessedMarkdownPost {
+                        canonical_slug,
+                        file_slug,
+                        frontmatter,
+                        content_html: html_output,
+                        read_time_minutes,
+                        language,
+                    });
                 }
             }
         }
@@ -260,49 +268,92 @@ mod tests {
         assert_eq!(post.language, PostLanguage::EN);
     }
 
+    // ── Invariantes del contenido embebido ───────────────────────────────────
+    //
+    // 2026-08-22: estos tests sustituyen a tres que eran teatro. El original decía
+    // `assert!(posts.len() >= 0)`, que es una tautología para un usize y no puede
+    // fallar nunca; los otros dos iteraban sobre la lista o se guardaban tras un
+    // `if !posts.is_empty()`, así que pasaban igual con CERO posts cargados.
+    //
+    // El loader descarta en silencio un archivo con frontmatter inválido — es lo
+    // correcto para no romper el índice por un archivo suelto, pero significa que
+    // una regresión en el parseo vacía el blog sin que nada se ponga rojo. Estas
+    // aserciones cierran ese hueco: cuentan.
+
+    /// Un archivo `.md` embebido = una entrada cargada. Si el parseo se rompe,
+    /// esto baja de 6 y falla.
     #[test]
-    fn test_consolidate_posts_by_canonical_slug() {
-        // This test would require mocking the Asset::iter() behavior
-        // For now, we'll test the basic structure
-        let posts = consolidate_posts_by_canonical_slug();
-        
-        // Should return posts sorted by date
-        assert!(posts.len() >= 0); // Basic sanity check
+    fn test_todos_los_archivos_embebidos_se_parsean() {
+        let en_disco = Asset::iter().filter(|f| f.ends_with(".md")).count();
+        let cargados = load_processed_markdown_posts().len();
+
+        assert!(en_disco > 0, "rust-embed no embebió ningún .md");
+        assert_eq!(
+            cargados, en_disco,
+            "{en_disco} archivos embebidos pero sólo {cargados} parseados: \
+             hay frontmatter que el loader está descartando en silencio"
+        );
     }
 
+    /// Los pares EN/ES colapsan en un slug canónico por pieza.
     #[test]
-    fn test_get_processed_post_by_slug() {
-        // Test slug lookup functionality
+    fn test_consolidacion_por_slug_canonico() {
+        let archivos = Asset::iter().filter(|f| f.ends_with(".md")).count();
+        let consolidados = consolidate_posts_by_canonical_slug();
+
+        assert!(
+            !consolidados.is_empty(),
+            "la consolidación devolvió cero piezas con {archivos} archivos embebidos"
+        );
+        assert!(
+            consolidados.len() <= archivos,
+            "más piezas consolidadas que archivos: la agrupación no está agrupando"
+        );
+    }
+
+    /// Toda pieza consolidada se puede recuperar por su slug: es lo que hace la ruta.
+    #[test]
+    fn test_toda_pieza_es_recuperable_por_slug() {
         let posts = consolidate_posts_by_canonical_slug();
-        
-        if !posts.is_empty() {
-            let first_post = &posts[0];
-            let found_post = get_processed_post_by_slug(&first_post.canonical_slug);
-            assert!(found_post.is_some());
-            assert_eq!(found_post.unwrap().canonical_slug, first_post.canonical_slug);
+        assert!(!posts.is_empty(), "sin piezas que comprobar");
+
+        for post in &posts {
+            let encontrado = get_processed_post_by_slug(&post.canonical_slug);
+            assert!(
+                encontrado.is_some(),
+                "la pieza '{}' está en el índice pero su ruta daría 404",
+                post.canonical_slug
+            );
         }
     }
 
+    /// El slug canónico sale del frontmatter, no del nombre del archivo.
     #[test]
-    fn test_slug_extraction_from_frontmatter() {
-        // Test that canonical_slug comes from frontmatter.slug
+    fn test_slug_canonico_viene_del_frontmatter() {
         let posts = load_processed_markdown_posts();
-        
+        assert!(!posts.is_empty(), "sin piezas que comprobar");
+
         for post in &posts {
             assert_eq!(post.canonical_slug, post.frontmatter.slug);
+            assert!(
+                !post.content_html.is_empty(),
+                "'{}' se parseó pero su cuerpo quedó vacío",
+                post.canonical_slug
+            );
         }
     }
 
+    /// El sufijo del archivo decide el idioma, y ambos idiomas deben estar presentes.
     #[test]
-    fn test_language_detection() {
+    fn test_deteccion_de_idioma() {
         let posts = load_processed_markdown_posts();
-        
-        // Should have both EN and ES variants
-        let en_posts: Vec<_> = posts.iter().filter(|p| p.language == PostLanguage::EN).collect();
-        let es_posts: Vec<_> = posts.iter().filter(|p| p.language == PostLanguage::ES).collect();
-        
-        assert!(!en_posts.is_empty());
-        assert!(!es_posts.is_empty());
+
+        let en = posts.iter().filter(|p| p.language == PostLanguage::EN).count();
+        let es = posts.iter().filter(|p| p.language == PostLanguage::ES).count();
+
+        assert!(en > 0, "ninguna pieza detectada como EN");
+        assert!(es > 0, "ninguna pieza detectada como ES");
+        assert_eq!(en + es, posts.len(), "hay piezas sin idioma asignado");
     }
 
     #[test]
