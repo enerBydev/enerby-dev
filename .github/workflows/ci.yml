@@ -22,19 +22,24 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Mismas versiones que fija el devshell por flake.lock. Si cambia una, cambia la otra.
+  RUST_VERSION: "1.97.1"
+  GITLEAKS_VERSION: "8.30.1"
 
 jobs:
   gate:
     name: just ci
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          # gitleaks escanea el historial: sin esto sólo vería el último commit.
+          fetch-depth: 0
 
-      # El devshell fija rustc por flake.lock; aquí se fija por versión explícita.
-      # Las dos identidades tienen que coincidir: si cambias una, cambia la otra.
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: "1.97.1"
+          toolchain: ${{ env.RUST_VERSION }}
           components: clippy, rustfmt
           targets: wasm32-unknown-unknown
 
@@ -42,7 +47,18 @@ jobs:
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: just,cargo-audit,gitleaks
+          tool: just,cargo-audit
+
+      # gitleaks NO está en el catálogo de taiki-e/install-action (verificado el
+      # 2026-08-22: manifests/gitleaks.json no existe), así que el paso anterior
+      # fallaría si se incluyera ahí. Se baja el release fijado por versión, que
+      # además es la misma que trae el devshell.
+      - name: Instalar gitleaks ${{ env.GITLEAKS_VERSION }}
+        run: |
+          curl -fsSL -o /tmp/gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          tar -xzf /tmp/gitleaks.tar.gz -C /usr/local/bin gitleaks
+          gitleaks version
 
       - name: Gate (idéntico a `just ci` en local)
         run: just ci
