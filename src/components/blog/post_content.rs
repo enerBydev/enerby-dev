@@ -1,6 +1,6 @@
-use dioxus::prelude::*;
-use crate::i18n::Language;
 use crate::components::blog::BlogPost;
+use crate::i18n::Language;
+use dioxus::prelude::*;
 
 #[component]
 pub fn BlogPostContent(post: BlogPost, lang: Language) -> Element {
@@ -15,7 +15,7 @@ pub fn BlogPostContent(post: BlogPost, lang: Language) -> Element {
             }}
             "
         }
-        
+
         // Prose Container - Transparent, no borders, pure content.
         article { class: "prose prose-invert max-w-none",
             div { dangerous_inner_html: "{post.content(&lang)}" }

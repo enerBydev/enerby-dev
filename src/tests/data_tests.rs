@@ -58,9 +58,15 @@ fn test_blog_posts_have_required_fields() {
     for post in &posts {
         assert!(!post.slug.is_empty(), "Post slug should not be empty");
         // Title and Excerpt are now localized methods
-        assert!(!post.title(&Language::EN).is_empty(), "Post title should not be empty");
-        assert!(!post.excerpt(&Language::EN).is_empty(), "Post excerpt should not be empty");
-        
+        assert!(
+            !post.title(&Language::EN).is_empty(),
+            "Post title should not be empty"
+        );
+        assert!(
+            !post.excerpt(&Language::EN).is_empty(),
+            "Post excerpt should not be empty"
+        );
+
         assert!(!post.date.is_empty(), "Post date should not be empty");
         assert!(post.read_time > 0, "Read time should be positive");
     }
@@ -116,9 +122,18 @@ fn test_blog_posts_have_tags() {
 #[test]
 fn test_skill_category_labels() {
     assert_eq!(SkillCategory::Languages.label(&Language::EN), "Languages");
-    assert_eq!(SkillCategory::Frameworks.label(&Language::EN), "Frameworks & Libraries");
-    assert_eq!(SkillCategory::Tools.label(&Language::EN), "Tools & Platforms");
-    assert_eq!(SkillCategory::Concepts.label(&Language::EN), "Concepts & Practices");
+    assert_eq!(
+        SkillCategory::Frameworks.label(&Language::EN),
+        "Frameworks & Libraries"
+    );
+    assert_eq!(
+        SkillCategory::Tools.label(&Language::EN),
+        "Tools & Platforms"
+    );
+    assert_eq!(
+        SkillCategory::Concepts.label(&Language::EN),
+        "Concepts & Practices"
+    );
 }
 
 #[test]

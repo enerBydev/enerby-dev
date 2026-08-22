@@ -322,7 +322,7 @@ fn ContactInfoCard() -> Element {
 /// Social Links (P11-E2)
 #[component]
 fn SocialLinks() -> Element {
-    let socials = vec![
+    let socials = [
         ("GitHub", "https://github.com/enerbydev", "🐙"),
         ("LinkedIn", "https://linkedin.com/in/enerbydev", "💼"),
         ("Twitter", "https://twitter.com/enerbydev", "🐦"),

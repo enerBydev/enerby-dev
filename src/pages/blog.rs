@@ -6,7 +6,6 @@ use crate::components::molecules::SectionTitle;
 use crate::routes::Route;
 use dioxus::prelude::*;
 
-
 /// Blog listing page - All published posts
 #[component]
 pub fn BlogPage() -> Element {
@@ -56,7 +55,7 @@ pub fn BlogPage() -> Element {
 pub fn BlogPostPage(slug: String) -> Element {
     let post = get_post_by_slug(&slug);
     let lang = crate::i18n::I18N_CONFIG.read().language;
-    use crate::components::blog::{BlogPostHeader, BlogPostContent, BlogPostNavigator};
+    use crate::components::blog::{BlogPostContent, BlogPostHeader, BlogPostNavigator};
 
     rsx! {
         Section { id: "blog-post",
@@ -76,7 +75,7 @@ pub fn BlogPostPage(slug: String) -> Element {
                     div { class: "text-center py-16",
                         h1 { class: "text-2xl font-bold text-white mb-4", "Post not found" }
                         p { class: "text-muted", "The post \"{slug}\" does not exist." }
-                        
+
                         div { class: "mt-8",
                             crate::components::atoms::Button {
                                 variant: crate::components::atoms::ButtonVariant::Primary,

@@ -1,6 +1,6 @@
-use dioxus::prelude::*;
-use crate::i18n::Language;
 use crate::components::blog::BlogPost;
+use crate::i18n::Language;
+use dioxus::prelude::*;
 
 #[component]
 pub fn BlogPostHeader(post: BlogPost, lang: Language) -> Element {
@@ -17,7 +17,7 @@ pub fn BlogPostHeader(post: BlogPost, lang: Language) -> Element {
             h1 { class: "text-4xl md:text-5xl font-bold text-white mb-6 font-display leading-tight tracking-tight",
                 "{post.title(&lang)}"
             }
-            
+
             // Meta Row - Minimalist
             div { class: "flex items-center justify-center gap-4 text-muted font-sans text-sm",
                 span { "{post.date}" }

@@ -14,6 +14,11 @@ use crate::pages::{
 };
 
 /// Main application routes
+// El sufijo `Page` repetido en todas las variantes es lo que clippy señala, y tiene
+// razón. No se renombra aquí porque F05 sustituye este enum entero por las rutas de la
+// antología (/protocol, /signal, /archive, /:mode/:slug, /x): renombrar ahora sería
+// tocar cada punto de uso para borrarlo dos fases después. (2026-08-22)
+#[allow(clippy::enum_variant_names)]
 #[derive(Clone, Routable, Debug, PartialEq)]
 #[rustfmt::skip]
 pub enum Route {

@@ -7,16 +7,18 @@ use crate::components::molecules::{Card, SectionTitle};
 use crate::routes::Route;
 use dioxus::prelude::*;
 
-use crate::utils::markdown_loader::{PostLanguage, consolidate_posts_by_canonical_slug, ProcessedMarkdownPost};
 use crate::i18n::Language;
+use crate::utils::markdown_loader::{
+    PostLanguage, ProcessedMarkdownPost, consolidate_posts_by_canonical_slug,
+};
 use std::collections::HashMap;
 
-pub mod post_header;
 pub mod post_content;
+pub mod post_header;
 pub mod post_navigator;
 
-pub use post_header::*;
 pub use post_content::*;
+pub use post_header::*;
 pub use post_navigator::*;
 
 /// Post Status (P10-A4)
@@ -30,18 +32,18 @@ pub enum PostStatus {
 /// Updated for i18n (F18-D) and slug normalization
 #[derive(Clone, PartialEq, Debug)]
 pub struct BlogPost {
-    pub slug: String,  // Now uses canonical_slug from _en.md frontmatter
-    
+    pub slug: String, // Now uses canonical_slug from _en.md frontmatter
+
     // Internal localized fields
     title_en: String,
     title_es: String,
-    
+
     excerpt_en: String,
     excerpt_es: String,
-    
+
     content_en: String,
     content_es: String,
-    
+
     pub date: String,
     pub read_time: u8,
     pub tags: Vec<String>,
@@ -56,14 +58,14 @@ impl BlogPost {
             Language::ES => &self.title_es,
         }
     }
-    
+
     pub fn excerpt(&self, lang: &Language) -> &str {
         match lang {
             Language::EN => &self.excerpt_en,
             Language::ES => &self.excerpt_es,
         }
     }
-    
+
     pub fn content(&self, lang: &Language) -> &str {
         match lang {
             Language::EN => &self.content_en,
@@ -77,27 +79,38 @@ impl BlogPost {
 pub fn get_blog_posts() -> Vec<BlogPost> {
     let processed_posts = consolidate_posts_by_canonical_slug();
     let mut grouped_posts: HashMap<String, Vec<ProcessedMarkdownPost>> = HashMap::new();
-    
+
     // Group by canonical_slug to find EN/ES variants
     for post in processed_posts {
-        grouped_posts.entry(post.canonical_slug.clone()).or_default().push(post);
+        grouped_posts
+            .entry(post.canonical_slug.clone())
+            .or_default()
+            .push(post);
     }
-    
+
     let mut posts: Vec<BlogPost> = grouped_posts
         .into_iter()
         .filter_map(|(canonical_slug, variants)| {
             // Find EN version as source of truth
             let en_variant = variants.iter().find(|p| p.language == PostLanguage::EN);
             let es_variant = variants.iter().find(|p| p.language == PostLanguage::ES);
-            
+
             if let Some(base) = en_variant {
                 let tags = base.frontmatter.tags.clone();
-                
+
                 // ES Fallback: Use ES if present, else clone EN
                 let (title_es, excerpt_es, content_es) = if let Some(es) = es_variant {
-                    (es.frontmatter.title.clone(), es.frontmatter.excerpt.clone(), es.content_html.clone())
+                    (
+                        es.frontmatter.title.clone(),
+                        es.frontmatter.excerpt.clone(),
+                        es.content_html.clone(),
+                    )
                 } else {
-                    (base.frontmatter.title.clone(), base.frontmatter.excerpt.clone(), base.content_html.clone())
+                    (
+                        base.frontmatter.title.clone(),
+                        base.frontmatter.excerpt.clone(),
+                        base.content_html.clone(),
+                    )
                 };
 
                 Some(BlogPost {
@@ -116,15 +129,18 @@ pub fn get_blog_posts() -> Vec<BlogPost> {
                 })
             } else {
                 // Warning: Found ES post without EN base
-                eprintln!("Warning: Found ES post without EN base for slug: {}", canonical_slug);
+                eprintln!(
+                    "Warning: Found ES post without EN base for slug: {}",
+                    canonical_slug
+                );
                 None
             }
         })
         .collect();
-        
+
     // Sort by date
     posts.sort_by(|a, b| b.date.cmp(&a.date));
-    
+
     posts
 }
 

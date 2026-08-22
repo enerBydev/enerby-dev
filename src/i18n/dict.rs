@@ -72,6 +72,6 @@ pub struct ProjectsConfig {
     pub btn_github: &'static str,
     pub btn_demo: &'static str,
     pub btn_demo_github: &'static str, // "GitHub Demo"
-    pub badge_auto: &'static str, // "Auto"
-    pub tooltip_auto: &'static str, 
+    pub badge_auto: &'static str,      // "Auto"
+    pub tooltip_auto: &'static str,
 }

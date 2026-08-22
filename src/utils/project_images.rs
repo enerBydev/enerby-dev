@@ -182,10 +182,10 @@ pub fn get_project_image_url(project: &Project) -> ImageSource {
     }
 
     // Priority 3: GitHub URL → OpenGraph
-    if let Some(github) = &project.github_url {
-        if let Some(og_url) = get_github_preview_from_url(github) {
-            return ImageSource::GitHubOpenGraph(og_url);
-        }
+    if let Some(github) = &project.github_url
+        && let Some(og_url) = get_github_preview_from_url(github)
+    {
+        return ImageSource::GitHubOpenGraph(og_url);
     }
 
     // Priority 4: Fallback emoji
@@ -342,8 +342,6 @@ mod tests {
     // =========================================================================
     // Helper Function Tests
     // =========================================================================
-
-
 
     #[test]
     fn test_image_source_is_real_image() {

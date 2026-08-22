@@ -39,8 +39,8 @@ pub struct MarkdownPost {
 /// This is the new atomic structure for slug normalization
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProcessedMarkdownPost {
-    pub canonical_slug: String,     // Source of truth: from _en.md frontmatter.slug
-    pub file_slug: String,          // Original filename for debugging/migration
+    pub canonical_slug: String, // Source of truth: from _en.md frontmatter.slug
+    pub file_slug: String,      // Original filename for debugging/migration
     pub frontmatter: Frontmatter,
     pub content_html: String,
     pub read_time_minutes: u8,
@@ -65,47 +65,56 @@ pub fn load_markdown_posts() -> Vec<MarkdownPost> {
             // Parse filename for language: slug.lang.md
             // Default to EN if pattern doesn't match
             let (file_slug, language) = if filename.ends_with(".es.md") {
-                 (filename.trim_end_matches(".es.md").to_string(), PostLanguage::ES)
+                (
+                    filename.trim_end_matches(".es.md").to_string(),
+                    PostLanguage::ES,
+                )
             } else if filename.ends_with(".en.md") {
-                 (filename.trim_end_matches(".en.md").to_string(), PostLanguage::EN)
+                (
+                    filename.trim_end_matches(".en.md").to_string(),
+                    PostLanguage::EN,
+                )
             } else {
-                 (filename.trim_end_matches(".md").to_string(), PostLanguage::EN)
+                (
+                    filename.trim_end_matches(".md").to_string(),
+                    PostLanguage::EN,
+                )
             };
 
-            if let Some(file) = Asset::get(filename) {
-                if let Ok(content_str) = std::str::from_utf8(file.data.as_ref()) {
-                    let matter = Matter::<YAML>::new();
-                    // gray_matter 0.3 deserializa directamente al tipo destino y devuelve
-                    // Result. Un archivo sin frontmatter, o con uno inválido, se descarta
-                    // en silencio igual que antes: el índice no debe romperse por un
-                    // archivo suelto mal escrito.
-                    let Ok(result) = matter.parse::<Frontmatter>(content_str) else {
-                        continue;
-                    };
-                    let Some(frontmatter) = result.data else {
-                        continue;
-                    };
+            if let Some(file) = Asset::get(filename)
+                && let Ok(content_str) = std::str::from_utf8(file.data.as_ref())
+            {
+                let matter = Matter::<YAML>::new();
+                // gray_matter 0.3 deserializa directamente al tipo destino y devuelve
+                // Result. Un archivo sin frontmatter, o con uno inválido, se descarta
+                // en silencio igual que antes: el índice no debe romperse por un
+                // archivo suelto mal escrito.
+                let Ok(result) = matter.parse::<Frontmatter>(content_str) else {
+                    continue;
+                };
+                let Some(frontmatter) = result.data else {
+                    continue;
+                };
 
-                    let read_time_minutes = frontmatter
-                        .read_time
-                        .unwrap_or_else(|| calculate_read_time(&result.content));
+                let read_time_minutes = frontmatter
+                    .read_time
+                    .unwrap_or_else(|| calculate_read_time(&result.content));
 
-                    let parser = Parser::new(&result.content);
-                    let mut html_output = String::new();
-                    html::push_html(&mut html_output, parser);
+                let parser = Parser::new(&result.content);
+                let mut html_output = String::new();
+                html::push_html(&mut html_output, parser);
 
-                    posts.push(MarkdownPost {
-                        frontmatter,
-                        content_html: html_output,
-                        read_time_minutes,
-                        language,
-                        file_slug, // This is the ID grouping key
-                    });
-                }
+                posts.push(MarkdownPost {
+                    frontmatter,
+                    content_html: html_output,
+                    read_time_minutes,
+                    language,
+                    file_slug, // This is the ID grouping key
+                });
             }
         }
     }
-    
+
     posts
 }
 
@@ -120,49 +129,58 @@ pub fn load_processed_markdown_posts() -> Vec<ProcessedMarkdownPost> {
         if filename.ends_with(".md") {
             // Parse filename for language: slug.lang.md
             let (file_slug, language) = if filename.ends_with(".es.md") {
-                 (filename.trim_end_matches(".es.md").to_string(), PostLanguage::ES)
+                (
+                    filename.trim_end_matches(".es.md").to_string(),
+                    PostLanguage::ES,
+                )
             } else if filename.ends_with(".en.md") {
-                 (filename.trim_end_matches(".en.md").to_string(), PostLanguage::EN)
+                (
+                    filename.trim_end_matches(".en.md").to_string(),
+                    PostLanguage::EN,
+                )
             } else {
-                 (filename.trim_end_matches(".md").to_string(), PostLanguage::EN)
+                (
+                    filename.trim_end_matches(".md").to_string(),
+                    PostLanguage::EN,
+                )
             };
 
-            if let Some(file) = Asset::get(filename) {
-                if let Ok(content_str) = std::str::from_utf8(file.data.as_ref()) {
-                    let matter = Matter::<YAML>::new();
-                    // Misma corrección que en load_markdown_posts: parse::<D>() devuelve
-                    // Result y deserializa al tipo destino en un solo paso.
-                    let Ok(result) = matter.parse::<Frontmatter>(content_str) else {
-                        continue;
-                    };
-                    let Some(frontmatter) = result.data else {
-                        continue;
-                    };
+            if let Some(file) = Asset::get(filename)
+                && let Ok(content_str) = std::str::from_utf8(file.data.as_ref())
+            {
+                let matter = Matter::<YAML>::new();
+                // Misma corrección que en load_markdown_posts: parse::<D>() devuelve
+                // Result y deserializa al tipo destino en un solo paso.
+                let Ok(result) = matter.parse::<Frontmatter>(content_str) else {
+                    continue;
+                };
+                let Some(frontmatter) = result.data else {
+                    continue;
+                };
 
-                    let read_time_minutes = frontmatter
-                        .read_time
-                        .unwrap_or_else(|| calculate_read_time(&result.content));
+                let read_time_minutes = frontmatter
+                    .read_time
+                    .unwrap_or_else(|| calculate_read_time(&result.content));
 
-                    let parser = Parser::new(&result.content);
-                    let mut html_output = String::new();
-                    html::push_html(&mut html_output, parser);
+                let parser = Parser::new(&result.content);
+                let mut html_output = String::new();
+                html::push_html(&mut html_output, parser);
 
-                    // Use frontmatter.slug as canonical_slug (Source of Truth)
-                    let canonical_slug = frontmatter.slug.clone();
+                // Use frontmatter.slug as canonical_slug (Source of Truth)
+                let canonical_slug = frontmatter.slug.clone();
 
-                    posts.push(ProcessedMarkdownPost {
-                        canonical_slug,
-                        file_slug,
-                        frontmatter,
-                        content_html: html_output,
-                        read_time_minutes,
-                        language,
-                    });
-                }
+                posts.push(ProcessedMarkdownPost {
+                    canonical_slug,
+                    file_slug,
+                    frontmatter,
+                    content_html: html_output,
+                    read_time_minutes,
+                    language,
+                });
             }
         }
     }
-    
+
     posts
 }
 
@@ -171,43 +189,53 @@ pub fn load_processed_markdown_posts() -> Vec<ProcessedMarkdownPost> {
 /// Returns unified posts with EN as source of truth
 pub fn consolidate_posts_by_canonical_slug() -> Vec<ProcessedMarkdownPost> {
     let raw_posts = load_processed_markdown_posts();
-    let mut grouped_posts: std::collections::HashMap<String, Vec<ProcessedMarkdownPost>> = std::collections::HashMap::new();
-    
+    let mut grouped_posts: std::collections::HashMap<String, Vec<ProcessedMarkdownPost>> =
+        std::collections::HashMap::new();
+
     // Group by canonical_slug
     for post in raw_posts {
-        grouped_posts.entry(post.canonical_slug.clone()).or_default().push(post);
+        grouped_posts
+            .entry(post.canonical_slug.clone())
+            .or_default()
+            .push(post);
     }
-    
+
     let mut consolidated_posts: Vec<ProcessedMarkdownPost> = Vec::new();
-    
+
     for (canonical_slug, variants) in grouped_posts {
         // Find EN version as source of truth
         let en_variant = variants.iter().find(|p| p.language == PostLanguage::EN);
         let es_variant = variants.iter().find(|p| p.language == PostLanguage::ES);
-        
+
         if let Some(en_post) = en_variant {
             // Validate slug consistency across languages
-            if let Some(es_post) = es_variant {
-                if en_post.canonical_slug != es_post.canonical_slug {
-                    // Log warning but continue with EN as source of truth
-                    eprintln!("Warning: Slug mismatch between EN and ES versions for {}", canonical_slug);
-                }
+            if let Some(es_post) = es_variant
+                && en_post.canonical_slug != es_post.canonical_slug
+            {
+                // Log warning but continue with EN as source of truth
+                eprintln!(
+                    "Warning: Slug mismatch between EN and ES versions for {}",
+                    canonical_slug
+                );
             }
-            
+
             // Use EN version as the consolidated post
             consolidated_posts.push(en_post.clone());
         } else {
             // Fallback: if no EN version, use ES (shouldn't happen in normal operation)
             if let Some(es_post) = es_variant {
-                eprintln!("Warning: No EN version found for {}, using ES as fallback", canonical_slug);
+                eprintln!(
+                    "Warning: No EN version found for {}, using ES as fallback",
+                    canonical_slug
+                );
                 consolidated_posts.push(es_post.clone());
             }
         }
     }
-    
+
     // Sort by date (newest first)
     consolidated_posts.sort_by(|a, b| b.frontmatter.date.cmp(&a.frontmatter.date));
-    
+
     consolidated_posts
 }
 
@@ -348,8 +376,14 @@ mod tests {
     fn test_deteccion_de_idioma() {
         let posts = load_processed_markdown_posts();
 
-        let en = posts.iter().filter(|p| p.language == PostLanguage::EN).count();
-        let es = posts.iter().filter(|p| p.language == PostLanguage::ES).count();
+        let en = posts
+            .iter()
+            .filter(|p| p.language == PostLanguage::EN)
+            .count();
+        let es = posts
+            .iter()
+            .filter(|p| p.language == PostLanguage::ES)
+            .count();
 
         assert!(en > 0, "ninguna pieza detectada como EN");
         assert!(es > 0, "ninguna pieza detectada como ES");
@@ -359,12 +393,15 @@ mod tests {
     #[test]
     fn test_canonical_slug_consistency() {
         let consolidated = consolidate_posts_by_canonical_slug();
-        
+
         // Each consolidated post should have unique canonical slug
-        let mut slugs: Vec<String> = consolidated.iter().map(|p| p.canonical_slug.clone()).collect();
+        let mut slugs: Vec<String> = consolidated
+            .iter()
+            .map(|p| p.canonical_slug.clone())
+            .collect();
         slugs.sort();
         slugs.dedup();
-        
+
         assert_eq!(slugs.len(), consolidated.len());
     }
 }

@@ -1,6 +1,6 @@
-use dioxus::prelude::*;
 use crate::components::atoms::{Button, ButtonVariant};
 use crate::routes::Route;
+use dioxus::prelude::*;
 
 #[component]
 pub fn BlogPostNavigator() -> Element {

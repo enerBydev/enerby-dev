@@ -14,13 +14,13 @@ use crate::i18n::use_i18n;
 #[component]
 pub fn HeroSection() -> Element {
     let i18n = use_i18n();
-    
+
     // Static role (typing animation handled by CSS) - now localized via i18n
     // Note: If you want roles to cycle, we might need an array in i18n
     // For now, using a static string from i18n or just keeping it 'Full-Stack Developer' if universal?
-    // Let's assume description_highlight or a new field serves as role? 
+    // Let's assume description_highlight or a new field serves as role?
     // Wait, HeroConfig doesn't have 'role'. It has 'role_prefix'?
-    // "role_prefix": "> " ?? 
+    // "role_prefix": "> " ??
     // Let's check dict.rs again. `pub role_prefix: &'static str`
     // I will use `i18n.hero.role` if I add it, or hardcode it if it's universal "Full Stack Developer".
     // Actually, "Full-Stack Developer" should be translated. "Desarrollador Full-Stack".
@@ -28,12 +28,12 @@ pub fn HeroSection() -> Element {
     // I'll add `role` to `HeroConfig` implies modifying `i18n` crates. This is outside scope of E?
     // "Update UI Components". If I find missing keys, I should add them.
     // But let's look at what I have: `description_highlight` might be "Rust".
-    
+
     // Let's stick to what's in `HeroConfig`:
     // greeting, role_prefix, description_start, description_highlight, description_end, cta_projects, cta_contact, scroll_indicator.
-    // Missing: The actual "Full-Stack Developer" text. 
+    // Missing: The actual "Full-Stack Developer" text.
     // I will verify `src/i18n/locales/en.rs` content to see what's mapped to what.
-    
+
     let current_role = "Full-Stack Developer"; // Fallback if not in dict
 
     rsx! {
