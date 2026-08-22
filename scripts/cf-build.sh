@@ -14,9 +14,9 @@
 # Desde entonces enerby.dev sirvió el deployment del 2026-06-05.
 #
 # Dos arreglos:
-#   1. `cargo binstall` descarga el binario ya compilado (segundos, no minutos).
-#      Viable porque la imagen v3 de Pages es Ubuntu 24.04 → glibc 2.39, y el
-#      binario oficial de dx exige exactamente ≥ 2.39.
+#   1. dx se compila SIN OPTIMIZAR. No hay atajo: los releases 0.7.8/0.7.9/0.7.10
+#      exigen GLIBC_2.39 y esta imagen es Ubuntu 22.04 con 2.35, asi que ningun
+#      binario preconstruido arranca aqui. Ver el bloque de dioxus-cli abajo.
 #   2. El comando vive AQUÍ, versionado y revisable, no en un campo web. Un
 #      pipeline que sólo existe en un dashboard no se puede revisar en un PR.
 #
@@ -25,7 +25,7 @@
 set -euo pipefail
 
 DX_VERSION="0.7.10"
-BINSTALL_VERSION="1.15.10"
+RUST_VERSION="1.97.1"   # la misma que fija flake.lock en local y el workflow en CI
 
 echo "══════════ entorno de build ══════════"
 # shellcheck disable=SC1091  # /etc/os-release solo existe en el runner
@@ -41,7 +41,7 @@ echo "  cargo   : $(command -v cargo >/dev/null && cargo --version || echo 'ause
 if ! command -v cargo >/dev/null 2>&1; then
   echo "══════════ instalando rust ══════════"
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-    | sh -s -- -y --profile minimal --default-toolchain stable
+    | sh -s -- -y --profile minimal --default-toolchain "$RUST_VERSION"
 fi
 # shellcheck source=/dev/null
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
@@ -50,24 +50,27 @@ echo "  rustc   : $(rustc --version)"
 rustup target add wasm32-unknown-unknown
 
 # ── dioxus-cli ───────────────────────────────────────────────────────────────
-# El paso que causaba el timeout. binstall baja el release ya compilado; si no
-# hubiera binario para esta plataforma, cae a compilar para no romper el deploy,
-# aunque eso vuelva a arriesgar el límite de 20 min (quedaría en el log).
+# Este es el paso que causaba el timeout, y hay que compilarlo: NO existe binario
+# preconstruido utilizable aqui. Medido el 2026-08-22 sobre los releases 0.7.8,
+# 0.7.9 y 0.7.10: los tres exigen GLIBC_2.39 y esta imagen trae 2.35, asi que
+# `cargo binstall` baja un binario que no arranca ("version GLIBC_2.39 not
+# found"). Tampoco hay build musl: el release solo publica -gnu.
+#
+# La salida es compilar SIN OPTIMIZAR. dx solo orquesta —invoca cargo y
+# wasm-bindgen— asi que su propia velocidad no afecta al resultado, mientras que
+# compilarlo en release es lo que no cabe en los 20 minutos de Pages.
+#
+# Medido en la maquina de desarrollo (8 vCPU), compilacion limpia:
+#   release                       > 20 min  (timeout, el fallo original)
+#   --debug                          212 s  ·  766 MB
+#   --debug + sin debuginfo          185 s  ·  122 MB   <- esto
 if ! command -v dx >/dev/null 2>&1; then
-  echo "══════════ instalando dx $DX_VERSION ══════════"
+  echo "══════════ compilando dx $DX_VERSION ══════════"
   T0=$(date +%s)
-  # Se baja el tarball de una version FIJA en vez de canalizar un script de
-  # instalacion a un interprete: asi el build es determinista y no ejecuta lo
-  # que haya en `main` de un tercero el dia del deploy.
-  mkdir -p "$HOME/.local/bin"
-  curl -L --proto '=https' --tlsv1.2 -sSf \
-    "https://github.com/cargo-bins/cargo-binstall/releases/download/v$BINSTALL_VERSION/cargo-binstall-x86_64-unknown-linux-musl.tgz" \
-    | tar -xz -C "$HOME/.local/bin" cargo-binstall
-  export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
-  cargo-binstall "dioxus-cli@$DX_VERSION" --no-confirm --disable-telemetry \
-    || { echo "AVISO: binstall fallo, compilando desde fuente (riesgo de timeout)"; \
-         cargo install dioxus-cli --version "$DX_VERSION" --locked; }
-  echo "  dx listo en $(( $(date +%s) - T0 ))s"
+  CARGO_PROFILE_DEV_DEBUG=0 \
+  CARGO_PROFILE_DEV_STRIP=symbols \
+    cargo install dioxus-cli --version "$DX_VERSION" --locked --debug
+  echo "  dx compilado en $(( $(date +%s) - T0 ))s"
 fi
 echo "  dx      : $(dx --version)"
 
