@@ -4,6 +4,7 @@ Reconstrucción completa del sitio sobre el brand kit `enerBydev/enerby-brand`,
 con la gramática de antología de *Love, Death & Robots* — la estructura, no los glifos.
 
 - **Rama:** `feat/v2-anthology`
+- **Tablero vivo:** https://claude.ai/code/artifact/64dd0789-0f4c-41b3-bb0a-ead2e94df2dd
 - **Dirección de diseño:** https://claude.ai/code/artifact/aef8ee5d-ff24-4495-8946-0c045fa0b171
 - **Producción (`main`) no se toca** hasta la fase 06. `enerby.dev` sigue sirviendo el deploy del 2026-06-05.
 
@@ -69,7 +70,7 @@ Cuatro capas, de más lenta a más inmediata:
 
 | Capa | Qué es | Latencia | Cómo se accede |
 |---|---|---|---|
-| **Tablero** | Artifact con el estado de cada tarea, republicado en la misma URL | por tarea | enlace en el tablero |
+| **Tablero** | Artifact con el estado de cada tarea, republicado en la misma URL | por tarea | [tablero](https://claude.ai/code/artifact/64dd0789-0f4c-41b3-bb0a-ead2e94df2dd) |
 | **Plan** | Este archivo, versionado en la rama | por tarea | `PLAN.md` |
 | **Preview** | Deployment de preview de la rama en Pages, subido desde la VM | ~1 min por tarea | `feat-v2-anthology.enerbydev.pages.dev` |
 | **En vivo** | `dx serve` con hot reload, expuesto por túnel bajo demanda | segundos | URL `*.trycloudflare.com` cuando la pidas |
