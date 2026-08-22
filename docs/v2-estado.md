@@ -125,3 +125,76 @@ esta VM sólo tiene lectura sobre los secretos que ya existen en GCP. Dos camino
    que aparezca en ninguna transcripción.
 
 Hasta entonces todo sigue: el preview se despliega por direct upload con `cf-admin`.
+
+---
+
+## Tiempos medidos (2026-08-22)
+
+| Etapa | Antes | Ahora |
+|---|---|---|
+| `just ci` local, caché caliente | — | **3,1 s** (fmt 1,3 · lint 1,7 · test 1,7 · secretos 1,5) |
+| GitHub Actions, caché fría | *nunca se ejecutó* | **2 min 06 s** |
+| GitHub Actions, caché caliente | — | **~60 s** |
+| Cloudflare Pages | **timeout a los 20 min** | **7 min 30 s** |
+| `dx build --release` local | — | 96 s en frío · 34 s con deps calientes |
+
+El umbral de methodOS para el gate son 3 minutos: por encima de eso, un gate acaba
+desactivándose. `just ci` está en 3,1 **segundos**.
+
+## Por qué el build de Pages tardaba más de 20 minutos
+
+Compilaba `dioxus-cli` entero **en release** en cada deploy. Y no había atajo:
+
+- **No existe binario preconstruido utilizable.** Comprobado sobre los releases 0.7.8,
+  0.7.9 y 0.7.10: los tres exigen `GLIBC_2.39`, y la imagen v3 de Pages es **Ubuntu
+  22.04.4 con glibc 2.35**. Tampoco hay build musl; sólo se publica `-gnu`.
+- La documentación que decía «Ubuntu 24.04» era la de **Workers Builds**, no la de Pages.
+  Lo definitivo fue hacer que el propio script imprimiera el entorno.
+- `dioxus-cli` tiene `default = []`, así que recortar features no ahorraba nada.
+
+**La salida: compilar `dx` sin optimizar.** Sólo orquesta —invoca cargo y wasm-bindgen—
+así que su velocidad no afecta al resultado. Medido en compilación limpia:
+
+| Perfil | Tiempo | Tamaño |
+|---|---|---|
+| release | > 20 min (el timeout original) | — |
+| `--debug` | 212 s | 766 MB |
+| `--debug` + sin debuginfo | **185 s** | **122 MB** |
+
+Y se verificó que **funciona**, no sólo que compila: ese `dx` construyó la app entera en 34 s.
+
+## Errores encontrados y corregidos en esta ronda
+
+**El workflow de CI habría fallado en su primer paso.** `taiki-e/install-action` **no
+tiene manifest para gitleaks** (comprobado contra su repo). Se baja el release fijado por
+versión, la misma que trae el devshell. Añadido además `fetch-depth: 0`: sin él, gitleaks
+sólo habría visto el último commit en vez del historial.
+
+**Ninguna cabecera de seguridad se estaba aplicando, por dos razones a la vez.**
+`_headers` estaba en sintaxis TOML de Netlify, que Pages no lee; y vivía sólo en la raíz
+del repo, cuando Pages únicamente sirve el directorio de salida. Corregidas las dos:
+ahora `curl -I` devuelve `X-Frame-Options`, `nosniff`, `Referrer-Policy`,
+`Permissions-Policy` y `COOP`, con cache diferenciado — HTML revalida, assets con hash a
+un año.
+
+**El build command vivía en un campo del dashboard.** Ahora es `scripts/cf-build.sh`,
+versionado y revisable. Un pipeline que sólo existe en una web no se puede revisar en un PR.
+
+**Deriva de versión de rustc.** El script instalaba `stable` (1.98.0) mientras el devshell
+y el CI fijan 1.97.1. Fijado.
+
+**`scripts/build.sh` eliminado.** Asumía una salida en `dist/` que dx 0.7 no produce.
+
+## Encontrado, NO corregido — requiere a Rene
+
+**El beacon de Cloudflare Web Analytics falla en producción.** En `enerby.dev` y en los
+previews, la petición a `cloudflareinsights.com/cdn-cgi/rum` es rechazada por CORS
+(*No 'Access-Control-Allow-Origin' header*) en **Chromium y en Firefox**. Son 3–6 errores
+de consola en cada carga, para cada visitante, y probablemente signifique que **no se está
+registrando ninguna analítica**. Es anterior a estos cambios: ya aparecía antes de tocar
+las cabeceras.
+
+No lo puedo diagnosticar más: `cf-admin` no tiene permiso de RUM
+(`/rum/site_info/list` → *Authentication error*). Y no lo desactivo por mi cuenta porque
+es una decisión de producto sobre producción. Dos salidas: recrear el sitio de Web
+Analytics en el dashboard, o quitar la inyección automática del proyecto Pages.
