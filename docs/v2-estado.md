@@ -3,7 +3,7 @@
 La cola vive aquí, fuera del contexto de cualquier sesión (methodOS LOOP-3).
 El detalle de cada tarea está en [`PLAN.md`](../PLAN.md); esto es sólo el estado.
 
-**Rama:** `feat/v2-anthology` · **Actualizado:** 2026-08-22
+**Rama:** `feat/v2-anthology` · **Actualizado:** 2026-08-22 (tras una preempción)
 
 ---
 
@@ -202,3 +202,35 @@ gate que nunca falla. `just capturar` acepta ahora `IGNORAR` (regex), y los erro
 ignorados se siguen imprimiendo. Con el filtro puesto: **0 errores reales en los dos
 motores**, exit 0.
 
+
+---
+
+## Preempción del 2026-08-22: qué sobrevivió
+
+La instancia fue reclamada. Balance, verificado archivo por archivo:
+
+**Intacto** — todo lo que vive en `/data`: los tres repos con sus árboles limpios
+(`enerby-dev` en `835edfb` y sincronizado con el remoto), la memoria del proyecto, el
+`CLAUDE.md` global, `target/` (2,2 GB) y `node_modules`. `salud-entorno.sh`: **0 fallos**.
+`just ci` tras reiniciar: **exit 0**, 107 tests.
+
+Que `target/` sobreviviera no es casualidad: el `flake.nix` de methodOS hace `unset
+CARGO_TARGET_DIR` a propósito, así que los artefactos van a `./target` dentro del repo —
+en `/data`— en vez de al NVMe efímero que usa el `.bashrc` de la máquina. Una decisión
+tomada por otra razón (dx espera sus artefactos ahí) que además evitó recompilar 2,2 GB.
+
+**Perdido** — sólo el scratchpad de `/mnt/rapido`, que se borra por diseño: binarios de
+prueba, logs y capturas, todos desechables… **excepto uno**: el fuente del tablero.
+
+**La mejora que sale de ahí.** El tablero se republicaba desde un archivo en disco
+efímero: un fallo mío de diseño. Se recuperó leyendo el artifact publicado y ahora vive en
+`docs/tablero.html`, **versionado**. A partir de ahora se puede reconstruir desde git, y
+comparte destino con `PLAN.md` y este archivo. Es la misma regla de LOOP-3 aplicada a un
+sitio donde no la había aplicado: el estado que importa va a git, no a un directorio
+temporal.
+
+## Pendiente de empujar
+
+`methodos` (1 commit) y `e2e` (2 commits) están commiteados en local pero **sin pushear**,
+y ambos en `main`. No los empujo por iniciativa propia porque es la rama por defecto de
+esos repos: es decisión de Rene. El trabajo está a salvo en `/data` mientras tanto.
