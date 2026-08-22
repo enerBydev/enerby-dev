@@ -448,7 +448,10 @@ Objetivo: que no quede un solo color, fuente o efecto fuera de la marca. Fea per
   Con el arnés de `/workspace/proyectos/enerbydev/e2e`: Chromium y Firefox, cero errores
   de consola, capturas de las seis rutas. Los dos motores porque ya cazaron un bug real
   de glifo que sólo aparecía en Gecko.
-  *Acepta:* `just capturar` de las seis rutas sin errores de consola.
+  *Acepta:* `just capturar` de las seis rutas sin errores de consola. En dominios de
+  preview hay que pasar `IGNORAR='cloudflareinsights|ERR_FAILED'`: Web Analytics sólo
+  acepta el host registrado y su beacon se rechaza siempre fuera de él. En producción no
+  hace falta filtro — sale limpio.
 
 - [ ] **F08-T2 · Presupuesto de rendimiento** ⬜
   `wasm-opt -Oz` sobre el binario final; medir y fijar un techo.
@@ -459,20 +462,20 @@ Objetivo: que no quede un solo color, fuente o efecto fuera de la marca. Fea per
   landmarks y `alt` en los SVG de marca.
   *Acepta:* ningún texto de cuerpo por debajo de 4.5:1.
 
-- [ ] **F08-T4 · Crear el token `cf-deploy`** 👤
-  Sólo se puede desde el dashboard: `cf-admin` no tiene `API Tokens:Write`, a propósito.
-  Plantilla «Edit Cloudflare Workers» recortada + `Cloudflare Pages:Edit`, sin filtro de IP.
-  *Acepta:* el token existe y está guardado como secreto de repo.
+- [x] **F08-T4 · Crear el token `cf-deploy`** — **RETIRADA (2026-08-22)**
+  `enerby-dev` está git-conectado y su build propio de Pages funciona en 7m30s tras
+  arreglarlo, así que el despliegue no pasa por Actions y no hace falta ningún token en
+  los secretos del repo. El CI queda como gate puro, que es el modelo estándar de methodOS.
 
-- [ ] **F08-T5 · Workflow de despliegue** ⬜
-  GitHub Actions (Ubuntu 24.04, caché de cargo, `dx` prebuilt) + `wrangler pages deploy`.
-  Preview por rama, producción en `main`. Esto reemplaza el build git-conectado que hoy
-  hace timeout.
-  *Acepta:* un push a la rama produce un preview en menos de 6 minutos.
+- [x] **F08-T5 · Arreglar el despliegue** — **HECHO ANTES DE TIEMPO (2026-08-22)**
+  No hizo falta mover el build a Actions: se arregló el git-conectado, que es lo que Rene
+  quiere conservar. `scripts/cf-build.sh` compila `dx` **sin optimizar** porque ningún
+  binario preconstruido sirve — los releases 0.7.8/0.7.9/0.7.10 exigen `GLIBC_2.39` y la
+  imagen v3 de Pages es Ubuntu 22.04 con 2.35.
+  *Medido:* **7m30s**, frente al timeout de 20 min. Cabeceras aplicándose por fin.
 
-- [ ] **F08-T6 · Desactivar el build git-conectado** ⬜
-  Para que no haya doble despliegue.
-  *Acepta:* `deployments_enabled: false` en la config de Pages.
+- [x] **F08-T6 · Desactivar el build git-conectado** — **RETIRADA.** Ya no aplica: el
+  git-conectado es el mecanismo elegido, no el que se sustituye.
 
 - [ ] **F08-T7 · Salida** 👤
   PR → revisión → merge a `main` → deploy de producción → **quitar la feature

@@ -40,12 +40,7 @@ la fase 03 que sigue arrastrando keyframes de glitch, y lo que habilita F03-T7.
 ## Pendiente de decisión humana
 
 - **F03-T7** · publicar la portada de obra en producción — cambia lo que ve el público.
-- **F08-T4** · **el token `cf-deploy` existe, pero su VALOR no es alcanzable desde esta
-  máquina.** Cloudflare sólo lo muestra una vez, al crearlo, y la API no lo devuelve. Aquí
-  el entorno sólo tiene `CLOUDFLARE_API_TOKEN` (que es `cf-admin`) y `CLOUDFLARE_ACCOUNT_ID`;
-  los secretos de repo en GitHub están vacíos. Lo que hace falta es que el valor llegue a
-  GitHub Actions — ver «Qué necesito de Rene». **No bloquea nada hasta F08-T5**: los
-  despliegues de preview van por direct upload con `cf-admin`, que sí funciona.
+- **F08-T4 · retirada.** Rene confirmó que `enerby-dev` no necesita `cf-deploy`: el proyecto está git-conectado y el build propio de Pages ya funciona (7m30s). El despliegue no pasa por Actions, así que no hace falta ningún token en secretos de repo.
 
 ---
 
@@ -107,24 +102,14 @@ llegan; sólo un motor real **con espera** prueba que la app funciona.
 
 ---
 
-## Qué necesito de Rene (y sólo esto)
+## Qué necesito de Rene
 
-**El valor del token `cf-deploy` en los secretos del repo de GitHub.** No hay forma de que
-yo lo obtenga: Cloudflare lo muestra una única vez al crearlo y no lo devuelve por API, y
-esta VM sólo tiene lectura sobre los secretos que ya existen en GCP. Dos caminos:
+**Nada pendiente.** El único punto abierto era el token `cf-deploy`, y Rene confirmó que
+no hace falta: `enerby-dev` está git-conectado y el build propio de Pages funciona. El
+segundo, el beacon de Web Analytics, resultó no ser un defecto.
 
-1. **Directo en GitHub** (lo más simple). Repo → Settings → Secrets and variables →
-   Actions → New repository secret:
-   - `CLOUDFLARE_API_TOKEN` = el token `cf-deploy`
-   - `CLOUDFLARE_ACCOUNT_ID` = `ee2b75b8468c64f2baa41200fde47ae8`
-
-2. **Por GCP Secret Manager**, si prefieres una sola fuente de verdad: añadir la clave
-   `CLOUDFLARE_DEPLOY_TOKEN` al secreto `devenv-cloudflare` desde la consola o desde tu
-   portátil (la SA de la VM es de sólo lectura, a propósito). Con el valor ya en el
-   entorno, publicarlo en GitHub se hace canalizando la variable a `gh secret set`, sin
-   que aparezca en ninguna transcripción.
-
-Hasta entonces todo sigue: el preview se despliega por direct upload con `cf-admin`.
+Sigue en pie una sola autorización, ya concedida: **F03-T7**, publicar la portada de obra
+en producción cuando F03-T6 la haya rediseñado.
 
 ---
 
@@ -185,16 +170,35 @@ y el CI fijan 1.97.1. Fijado.
 
 **`scripts/build.sh` eliminado.** Asumía una salida en `dist/` que dx 0.7 no produce.
 
-## Encontrado, NO corregido — requiere a Rene
+## Corrección: el beacon de Web Analytics NO estaba roto
 
-**El beacon de Cloudflare Web Analytics falla en producción.** En `enerby.dev` y en los
-previews, la petición a `cloudflareinsights.com/cdn-cgi/rum` es rechazada por CORS
-(*No 'Access-Control-Allow-Origin' header*) en **Chromium y en Firefox**. Son 3–6 errores
-de consola en cada carga, para cada visitante, y probablemente signifique que **no se está
-registrando ninguna analítica**. Es anterior a estos cambios: ya aparecía antes de tocar
-las cabeceras.
+En la ronda anterior se registró aquí que el beacon de Cloudflare Web Analytics fallaba
+**en producción** y que probablemente no se estuviera midiendo nada. **Era falso**, y la
+corrección importa porque iba a provocar una decisión sobre producción que no hacía falta.
 
-No lo puedo diagnosticar más: `cf-admin` no tiene permiso de RUM
-(`/rum/site_info/list` → *Authentication error*). Y no lo desactivo por mi cuenta porque
-es una decisión de producto sobre producción. Dos salidas: recrear el sitio de Web
-Analytics en el dashboard, o quitar la inyección automática del proyecto Pages.
+Capturando la red desde un navegador real, en los dos orígenes:
+
+| Origen | `POST /cdn-cgi/rum` |
+|---|---|
+| `https://enerby.dev` (host registrado) | **204**, con `ACAO: https://enerby.dev` |
+| `https://feat-v2-anthology.enerbydev.pages.dev` | `ERR_FAILED`, sin cabecera CORS |
+
+Cloudflare Web Analytics sólo acepta el host registrado del sitio, así que el rechazo en
+un dominio de preview es **esperado**. Producción, verificada en Chromium y Firefox **sin
+ningún filtro**: `MONTADO`, **0 errores de consola**.
+
+**De dónde salió el error de diagnóstico.** Una sonda con `curl` que enviaba `{}` sin el
+payload del beacon devolvía 404 para *todos* los orígenes —incluido `enerby.dev`— y se leyó
+como «roto en todas partes». La petición real del navegador desde la página real decía lo
+contrario. Es la misma lección de la captura headless, en otra forma: **una sonda sintética
+no prueba lo que hace el cliente de verdad.**
+
+**Nada que arreglar en la analítica.** No hizo falta el permiso de RUM, y no se toca la
+configuración de producción.
+
+**Sí había algo que arreglar, en el arnés.** Como salía en rojo por errores esperados,
+cualquier verificación automatizada de un preview habría fallado siempre — el reverso del
+gate que nunca falla. `just capturar` acepta ahora `IGNORAR` (regex), y los errores
+ignorados se siguen imprimiendo. Con el filtro puesto: **0 errores reales en los dos
+motores**, exit 0.
+
