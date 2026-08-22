@@ -12,7 +12,7 @@ default:
     @just --list --unsorted
 
 # ── El gate ──────────────────────────────────────────────────────────────────────
-ci: fmt-check lint test audit
+ci: fmt-check lint test secretos audit
 
 # ── Los verbos del gate ──────────────────────────────────────────────────────────
 
@@ -39,6 +39,11 @@ test:
 # 3 AM (methodOS ADR-0009: los secretos bloquean, las vulnerabilidades avisan).
 audit:
     -cargo audit
+
+# Escaneo de secretos. BLOQUEANTE, a diferencia de `audit` (methodOS ADR-0009: un
+# secreto filtrado no se arregla revocando después; una CVE nueva sí puede esperar).
+secretos:
+    gitleaks git --no-banner --redact
 
 # Comprobación rápida de tipos
 check:

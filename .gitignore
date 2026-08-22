@@ -53,7 +53,7 @@ coverage/
 # WASM Dev Artifacts
 *.wasm.map
 
-# AI / Editor Assistants
+# AI / Editor Assistants (methodOS: ningún CLAUDE.md; ver ARCHITECTURE.md)
 CLAUDE.md
 AGENTS.md
 .claude/

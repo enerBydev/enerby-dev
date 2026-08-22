@@ -42,7 +42,7 @@ jobs:
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: just,cargo-audit
+          tool: just,cargo-audit,gitleaks
 
       - name: Gate (idéntico a `just ci` en local)
         run: just ci

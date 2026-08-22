@@ -38,6 +38,13 @@
           # Node vive AQUI, en el devshell, nunca en el sistema.
           nodejs_24
 
+          # gitleaks: escaneo de secretos, BLOQUEANTE (methodOS ADR-0009 y CODE-5).
+          # Se anadio el 2026-08-22 al descubrir que methodos-doctor daba CODE-5 por
+          # cumplido solo porque el CI ejecuta `just ci` -- cierto para la accion
+          # compuesta de methodOS, que si corre gitleaks, y falso para este repo, que
+          # la ejecuta inline. Era un verde falso; ahora es verdad.
+          gitleaks
+
           # NOTA: aqui NO va wasm-bindgen-cli. El de nixpkgs es 0.2.121 y dx exige
           # que la version del CLI coincida EXACTAMENTE con la del crate del
           # proyecto. Ver el bloque de abajo en el shellHook.

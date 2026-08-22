@@ -2,7 +2,7 @@
 //! Tests for data models: Projects, Blog Posts, Skills
 
 use crate::components::blog::{PostStatus, get_blog_posts, get_published_posts};
-use crate::components::projects::{ProjectStatus, get_projects};
+use crate::components::projects::get_projects;
 use crate::components::skills::SkillCategory;
 
 use crate::i18n::Language;
