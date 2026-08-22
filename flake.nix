@@ -1,5 +1,5 @@
 {
-  description = "Dioxus fullstack (servidor SSR + cliente WASM) -> Railway";
+  description = "enerby.dev - Dioxus SSG (WASM) -> Cloudflare Pages";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   outputs = { self, nixpkgs }:
     let
@@ -30,6 +30,13 @@
           lld                 # wasm-ld: el rustc de nixpkgs NO trae rust-lld (2026-08-20)
           binaryen            # wasm-opt, adelgaza el bundle del cliente
           cacert
+
+          # nodejs: SOLO para el CLI de Tailwind v4. nixpkgs se ha quedado en
+          # tailwindcss 3.4.17 y este proyecto va en v4, donde la configuracion es
+          # CSS-first (@theme dentro de input.css) y no hay tailwind.config.js. Bajar
+          # a v3 seria retroceder, asi que el CLI viene por npm y node lo ejecuta.
+          # Node vive AQUI, en el devshell, nunca en el sistema.
+          nodejs_24
 
           # NOTA: aqui NO va wasm-bindgen-cli. El de nixpkgs es 0.2.121 y dx exige
           # que la version del CLI coincida EXACTAMENTE con la del crate del
