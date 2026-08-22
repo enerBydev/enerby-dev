@@ -34,6 +34,10 @@ mod tests;
 #[cfg(feature = "construction")]
 mod construction;
 
+// Prerenderizado estático: build nativo, no entra en el bundle de WASM.
+#[cfg(feature = "prerender")]
+mod prerender;
+
 // Re-exports
 #[cfg(not(feature = "construction"))]
 use routes::Route;
@@ -42,8 +46,23 @@ use routes::Route;
 const FAVICON: Asset = asset!("/assets/favicon.ico");
 const TAILWIND_CSS: Asset = asset!("/assets/tailwind.css");
 
+#[cfg(not(feature = "prerender"))]
 fn main() {
     dioxus::launch(App);
+}
+
+/// Punto de entrada del prerenderizado: `cargo run --features prerender -- <salida>`
+#[cfg(feature = "prerender")]
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let plantilla = args
+        .next()
+        .unwrap_or_else(|| "target/dx/enerby_dev/release/web/public/index.html".into());
+    let salida = args.next().unwrap_or_else(|| "dist-ssg".into());
+    if let Err(e) = prerender::generar(&plantilla, &salida) {
+        eprintln!("prerender falló: {e}");
+        std::process::exit(1);
+    }
 }
 
 /// Main application component

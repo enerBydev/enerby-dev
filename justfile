@@ -75,6 +75,20 @@ serve-obra: css
 build: css
     dx build --release
 
+# ── SSG ──────────────────────────────────────────────────────────────────────────
+# Plan B del spike F02-T3: `dx build --ssg` exige un build de servidor fullstack Y
+# aun así descartaría las rutas dinámicas, porque la implementación por defecto de
+# Routable::static_routes() filtra todo segmento no estático. Aquí se renderiza cada
+# ruta con dioxus-ssr y una MemoryHistory, y la lista la controlamos entera.
+
+# Prerenderiza todas las rutas a dist-ssg/ (requiere `just build` antes)
+prerender:
+    cargo run --features prerender
+
+# Build completo con SSG: cliente + prerenderizado
+build-ssg: build prerender
+    @echo "salida SSG en dist-ssg/"
+
 # Borra los artefactos de compilación
 clean:
     cargo clean

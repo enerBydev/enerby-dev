@@ -229,15 +229,26 @@ extraídos de `calc-dioxus`. Se instancia.
   `cf-admin`. Esto crea el alias de rama y es el mecanismo que se usará el resto del plan.
   *Acepta:* `feat-v2-anthology.enerbydev.pages.dev` responde 200.
 
-- [ ] **F02-T3 · Spike de SSG (timebox 2 h)** ⬜ ← *riesgo técnico principal*
-  Verificar cómo prerenderiza dx 0.7 las **rutas dinámicas** (`/:mode/:slug`), que es lo
-  único que no está resuelto de antemano. Dos caminos:
-  - **Plan A:** `dx build --release --ssg` nativo, enumerando rutas desde el enum `Routable`.
-  - **Plan B (respaldo):** un binario propio que use `dioxus-ssr` para renderizar cada
-    ruta a HTML y escribirla en la salida. Más código, control total.
-  *Acepta:* al menos una ruta dinámica prerenderizada, y una decisión escrita de A o B.
+- [x] **F02-T3 · Spike de SSG** ✅ — **resuelto: PLAN B**
+  `dx build --ssg` queda descartado por dos razones independientes, ambas medidas:
+  1. Pre-renderiza «las rutas que devuelva el endpoint `/static_routes` de la app», lo
+     que **exige un build de servidor fullstack**. Este sitio no necesita servidor para
+     nada más; meter axum sólo para exponer un endpoint que enumera rutas es caro.
+  2. Aunque lo tuviera, la implementación por defecto de `Routable::static_routes()`
+     **descarta toda ruta con segmento dinámico** — dioxus-router 0.7.10,
+     `routable.rs:847`: `_ => return None`. `/blog/:slug` nunca entraría. Y el enum
+     `Route` lo genera el derive, así que no hay dónde sobreescribir el método.
 
-**Puerta de fase:** preview URL viva · camino de SSG decidido y escrito.
+  **Plan B, implementado y verificado:** `src/prerender.rs` monta la app en un
+  `VirtualDom` nativo una vez por ruta, inyectando `MemoryHistory` por contexto — que es
+  como `dioxus_history::history()` la resuelve (`try_consume_context`). La lista de rutas
+  la controlamos entera: las estáticas del enum, las dinámicas del contenido embebido.
+
+  *Medido:* 8 rutas generadas, **incluidas las tres dinámicas**. El post prerenderizado
+  pesa 17,8 KB de HTML con el contenido dentro, contra 5,5 KB del cascarón SPA.
+  Verbos: `just prerender` y `just build-ssg`.
+
+**Puerta de fase:** ✅ preview URL viva · camino de SSG decidido, implementado y medido.
 
 ---
 ## FASE 03 · Demolición y cimientos

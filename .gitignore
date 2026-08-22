@@ -65,3 +65,6 @@ AGENTS.md
 .direnv/
 result
 result-*
+
+# Salida del prerenderizado (F02-T3)
+/dist-ssg/

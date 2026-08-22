@@ -45,6 +45,13 @@
           # la ejecuta inline. Era un verde falso; ahora es verdad.
           gitleaks
 
+          # wrangler: despliegue a Cloudflare Pages por direct upload. El build
+          # git-conectado del proyecto compila dioxus-cli desde fuente en cada deploy y
+          # supera el limite de 20 min de Pages (ultimo build de produccion que paso:
+          # 2026-06-05). Mientras eso no se arregle, se sube desde aqui. Va en el
+          # devshell y no global, para que la version quede fijada en flake.lock.
+          wrangler
+
           # NOTA: aqui NO va wasm-bindgen-cli. El de nixpkgs es 0.2.121 y dx exige
           # que la version del CLI coincida EXACTAMENTE con la del crate del
           # proyecto. Ver el bloque de abajo en el shellHook.

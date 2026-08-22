@@ -36,10 +36,16 @@ dioxus-free-icons = { version = "0.10", features = [
 ] }
 web-sys = { version = "0.3", features = ["Window", "Navigator", "Storage"] }
 
+# Prerenderizado estático (F02-T3, plan B). Opcionales: sólo entran con la feature
+# `prerender`, que es un build NATIVO. El bundle de WASM no los ve.
+dioxus-ssr = { version = "0.7", optional = true }
+dioxus-history = { version = "0.7", optional = true }
+
 [features]
 default = ["web"]
 web = []
 construction = []
+prerender = ["dep:dioxus-ssr", "dep:dioxus-history"]
 
 # =============================================================================
 # RELEASE PROFILE - Optimized for Web (P14-A1, P14-A2)
