@@ -3,14 +3,15 @@
 La cola vive aquí, fuera del contexto de cualquier sesión (methodOS LOOP-3).
 El detalle de cada tarea está en [`PLAN.md`](../PLAN.md); esto es sólo el estado.
 
-**Rama:** `feat/v2-anthology` · **Actualizado:** 2026-08-22 (tras una preempción)
+**Rama:** `feat/v2-anthology` · **Actualizado:** 2026-08-26 (VM on-demand, sin preempciones)
 
 ---
 
 ## Unidad en curso
 
-`F03-T6` — rediseñar la portada de obra (`construction.rs`) con la marca. Es lo único de
-la fase 03 que sigue arrastrando keyframes de glitch, y lo que habilita F03-T7.
+`F03-T7` — publicar la portada de obra en producción. Todo lo demás de la fase 03 está
+cerrado. Falta el único paso que toca producción: llevar la rama a `main` para que Pages
+construya con `FEATURES=construction`.
 
 ## Hecho
 
@@ -35,7 +36,9 @@ la fase 03 que sigue arrastrando keyframes de glitch, y lo que habilita F03-T7.
 | F03-T1 · Borrar el código muerto | `c12f841` | `clippy -D warnings` exit 0 |
 | F03-T2 · Vendorizar la marca | `559397e` | 9 SVG, sólo los 4 colores del kit |
 | F03-T4 · Reescribir `input.css` | `559397e` | exactamente 4 hex únicos |
-| F03-T5 · Purgar el RSX cyberpunk | `559397e` | sin glitch/scanlines/grain/neon fuera de construction.rs |
+| F03-T5 · Purgar el RSX cyberpunk | `559397e` · `fe8a1cf` | sin restos en RSX **ni en index.html** |
+| F03-T3 · Favicon e iconos | `fe8a1cf` | glifo aqua sobre ink en 32/180/512 + .ico |
+| F03-T6 · Rediseñar la portada de obra | `fe8a1cf` | MONTADO y 0 errores en Chromium y Firefox |
 
 ## Pendiente de decisión humana
 
@@ -234,3 +237,40 @@ temporal.
 `methodos` (1 commit) y `e2e` (2 commits) están commiteados en local pero **sin pushear**,
 y ambos en `main`. No los empujo por iniciativa propia porque es la rama por defecto de
 esos repos: es decisión de Rene. El trabajo está a salvo en `/data` mientras tanto.
+
+---
+
+## Ronda del 2026-08-26
+
+**La marca en trazados — corrección a la decisión 5.** Su premisa era que el logotipo sale
+del SVG del kit y por eso es exacto. Sólo a medias: `symbol-*.svg` son trazados puros,
+pero el wordmark, los lockups y el token son **`<text>` vivo** con `font-family: URW
+Gothic`, que en un navegador caería a otra fuente. Convertidos a trazados con `usvg` y la
+URW Gothic del propio sistema. Medido, no supuesto: **RMSE 0** entre trazado y texto
+renderizados por el mismo motor; el 6,4 % restante frente al PNG del kit es diferencia
+entre renderizadores y existe con o sin conversión.
+
+**El cyberpunk seguía vivo en `index.html`.** La purga de F03-T5 no lo alcanzó porque no
+es RSX: pantalla de carga con Orbitron traída de Google Fonts —petición remota y
+bloqueante—, degradado `#0a0a0f→#1a1a2e`, triple resplandor de neón y un spinner en
+`#00f5d4`, un **quinto** color que no estaba ni en la paleta de la v1. Lo destapó el motor
+real: la captura mostraba la pantalla vieja **encima** de la portada nueva. Ninguna
+revisión de código lo habría visto, porque cada archivo por separado estaba bien.
+`index.html` ya no hace ninguna petición externa.
+
+**`ESPERA` en el arnés e2e.** `waitForSelector` considera visible un elemento con
+`opacity: 0`, así que en una página cuyo contenido entra con `animation … both` la captura
+sale en blanco aunque el montaje sea correcto. Pasó exactamente eso. El selector sigue
+siendo la prueba de que montó; `ESPERA` sólo evita fotografiar el fotograma cero.
+
+**`FEATURES` por entorno en Pages.** Producción construye con `FEATURES=construction` —la
+portada de obra que ve el público— y los previews sin ella, para seguir viendo el sitio
+real. La misma rama sirve las dos cosas sin tocar `Cargo.toml`.
+
+**gcloud no arrancaba en la VM nueva y todos los secretos salían vacíos.** El aviso decía
+«falta el secreto», que manda a mirar IAM. No era IAM: la SA estaba bien y el metadata
+server entregaba token. gcloud es un snap y aborta si `XDG_RUNTIME_DIR` apunta a un
+directorio que el usuario no puede crear — venía con `/run/user/0`, el de root, con OS
+Login dando un UID dinámico. Arreglado en dos capas (el `.bashrc` de la máquina y
+`cargar-secretos.sh` en methodOS), y el script ahora distingue «no puedo leer el secreto»
+de «gcloud no arranca».

@@ -84,9 +84,22 @@ npm run tailwind:build
 echo "  css en $(( $(date +%s) - T0 ))s"
 
 # ── Cliente WASM ─────────────────────────────────────────────────────────────
-echo "══════════ dx build --release ══════════"
+# FEATURES se fija por ENTORNO en el proyecto de Pages, no aqui:
+#   produccion -> FEATURES=construction   (la portada de obra que ve el publico)
+#   preview    -> sin definir             (el sitio real, para ver el avance)
+# Asi la misma rama sirve las dos cosas sin tocar Cargo.toml ni el codigo.
+FEATURES="${FEATURES:-}"
+if [ -n "$FEATURES" ]; then
+  echo "══════════ dx build --release --features $FEATURES ══════════"
+else
+  echo "══════════ dx build --release ══════════"
+fi
 T0=$(date +%s)
-dx build --release
+if [ -n "$FEATURES" ]; then
+  dx build --release --features "$FEATURES"
+else
+  dx build --release
+fi
 echo "  build en $(( $(date +%s) - T0 ))s"
 
 OUT="target/dx/enerby_dev/release/web/public"
