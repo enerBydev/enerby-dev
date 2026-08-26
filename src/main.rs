@@ -49,6 +49,30 @@ const FAVICON: Asset = asset!("/assets/favicon.ico");
 const ICONO_APPLE: Asset = asset!("/assets/icons/icon-180.png");
 const TAILWIND_CSS: Asset = asset!("/assets/tailwind.css");
 
+// Fuentes autoalojadas (F04-T1/T2). Van por asset!() y no por url() dentro del CSS
+// porque dx NO copia los archivos referenciados desde dentro de una hoja de estilos:
+// medido el 2026-08-26, el @font-face sobrevivia al build y apuntaba a un 404. Asi dx
+// los copia, les pone hash de contenido, y la cabecera immutable de _headers es correcta.
+const JOST_400: Asset = asset!("/assets/fonts/jost-400.woff2");
+const JOST_500: Asset = asset!("/assets/fonts/jost-500.woff2");
+const JBMONO_400: Asset = asset!("/assets/fonts/jbmono-400.woff2");
+
+/// Reglas @font-face con las rutas ya hasheadas por dx.
+///
+/// TRES archivos, no cuatro. El kit enfatiza con COLOR, no con grosor — su propio
+/// wordmark separa `ener` de `by` por color. Pero el RSX de la v1 todavia pide
+/// font-bold en 34 sitios, font-semibold en 6 y font-medium en 5, y sin un peso que
+/// los sirva el navegador falsifica la negrita, que en una geometrica se nota. Por eso
+/// el peso 500 cubre el rango 500-900. Cuando F06 reescriba el RSX, jost-500 se puede
+/// retirar y quedarian 25 KB.
+fn css_fuentes() -> String {
+    format!(
+        r#"@font-face{{font-family:"Jost";src:url({JOST_400}) format("woff2");font-weight:100 400;font-style:normal;font-display:swap}}
+@font-face{{font-family:"Jost";src:url({JOST_500}) format("woff2");font-weight:500 900;font-style:normal;font-display:swap}}
+@font-face{{font-family:"JetBrains Mono";src:url({JBMONO_400}) format("woff2");font-weight:100 900;font-style:normal;font-display:swap}}"#
+    )
+}
+
 #[cfg(not(feature = "prerender"))]
 fn main() {
     dioxus::launch(App);
@@ -76,6 +100,7 @@ fn App() -> Element {
         document::Link { rel: "icon", href: FAVICON }
         document::Link { rel: "apple-touch-icon", href: ICONO_APPLE }
         document::Meta { name: "theme-color", content: "#050809" }
+        document::Style { {css_fuentes()} }
         document::Stylesheet { href: TAILWIND_CSS }
         document::Title { "{config::SITE.title}" }
         document::Meta {
@@ -99,6 +124,7 @@ fn App() -> Element {
         document::Link { rel: "icon", href: FAVICON }
         document::Link { rel: "apple-touch-icon", href: ICONO_APPLE }
         document::Meta { name: "theme-color", content: "#050809" }
+        document::Style { {css_fuentes()} }
         document::Stylesheet { href: TAILWIND_CSS }
         document::Title { "{config::SITE.title}" }
         document::Meta {

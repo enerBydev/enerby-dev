@@ -24,7 +24,13 @@
 /* Escanear el RSX para detectar qué utilidades generar */
 @source "./src/**/*.rs";
 
-@theme {
+/* `static`: sin esto, Tailwind v4 PODA toda variable de tema que ninguna utilidad
+   use, y las mias las consume CSS escrito a mano (.btn, .card, .prosa, .reticula y
+   las reglas base), que el podador no inspecciona. Medido el 2026-08-26 en el
+   navegador: --color-aqua, --color-ink, --font-display y las demas salian VACIAS,
+   body sin fondo y .btn en negro. El sitio parecia correcto solo porque las
+   utilidades del RSX generan sus propios valores. */
+@theme static {
     /* ── Los cuatro ───────────────────────────────────────────────────────── */
     --color-aqua: #00ffff;
     --color-ink: #050809;
@@ -72,6 +78,9 @@
     --color-hair-soft: rgba(0, 255, 255, 0.07);
 
     /* ── Tipografía ───────────────────────────────────────────────────────── */
+    /* Las reglas @font-face NO estan aqui: viven en src/main.rs. dx hashea los
+       assets pero NO copia los archivos referenciados desde dentro del CSS, asi que
+       un url("/assets/fonts/…") escrito aqui apunta a un 404 tras el build. */
     /* El kit compone el wordmark en URW Gothic (una Avant Garde) y lo técnico en
        DejaVu Sans Mono. En web: Jost para interfaz y prosa, JetBrains Mono para
        etiquetas y datos. Los @font-face autoalojados entran en F04-T2; hasta
