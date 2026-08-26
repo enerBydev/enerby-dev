@@ -177,6 +177,110 @@
 }
 
 /* =============================================================================
+   Componentes heredados del RSX de la v1
+   =============================================================================
+   Estas siete clases las define el CSS, no Tailwind, y el RSX las usa en 8 sitios.
+   Al reescribir input.css (F03-T4) se perdieron sin que nada fallara: no hay error
+   de compilación por una clase que no existe, sólo un layout que se descoloca. Lo
+   destapó la captura del preview, donde la marca del header quedó pegada al borde.
+
+   Se restauran con la gramática del kit, no como estaban: fuera el glassmorphism
+   con desenfoque y borde blanco de `.card`, fuera las esquinas redondeadas, y las
+   etiquetas de acción pasan a la mono, que es el registro de `[x] / dev`.
+
+   Desaparecen conforme F05 y F06 reescriban los componentes que las usan.
+   ============================================================================= */
+
+.container {
+    width: 100%;
+    max-width: 1280px;
+    margin-inline: auto;
+    padding-inline: 1rem;
+}
+@media (min-width: 768px) {
+    .container { padding-inline: 2rem; }
+}
+
+.section {
+    position: relative;
+    padding-block: clamp(3rem, 8vw, 6rem);
+}
+
+.section-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.9rem, 4.4vw, 3rem);
+    font-weight: 400;
+    letter-spacing: -0.04em;
+    color: var(--color-light);
+    margin-bottom: 1.5rem;
+}
+
+/* Botón: el registro técnico del kit — mono, mayúsculas, filete. Sin relleno de
+   color salvo en la variante primaria, y sin esquinas redondeadas. */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.7rem 1.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-aqua);
+    background: transparent;
+    border: 1px solid var(--color-hair);
+    cursor: pointer;
+    transition: border-color 0.15s linear, background 0.15s linear;
+}
+.btn:hover {
+    border-color: var(--color-aqua);
+    background: rgba(0, 255, 255, 0.06);
+}
+
+.btn-primary {
+    background: var(--color-aqua);
+    border-color: var(--color-aqua);
+    color: var(--color-ink);
+}
+.btn-primary:hover {
+    background: var(--color-light);
+    border-color: var(--color-light);
+    color: var(--color-ink);
+}
+
+/* Tarjeta: se separa por filete, no por relleno — como los banners del kit. */
+.card {
+    position: relative;
+    overflow: hidden;
+    padding: 1.5rem;
+    background: rgba(0, 255, 255, 0.025);
+    border: 1px solid var(--color-hair-soft);
+    transition: border-color 0.18s linear, background 0.18s linear;
+}
+.card:hover {
+    border-color: var(--color-hair);
+    background: rgba(0, 255, 255, 0.045);
+}
+
+.input {
+    width: 100%;
+    padding: 0.7rem 0.9rem;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    color: var(--color-light);
+    background: var(--color-ink);
+    border: 1px solid var(--color-hair-soft);
+    transition: border-color 0.15s linear;
+}
+.input::placeholder { color: var(--color-muted-teal); }
+.input:focus {
+    outline: none;
+    border-color: var(--color-aqua);
+}
+
+/* =============================================================================
    Prosa (fichas de blog)
    =============================================================================
    Sustituye al bloque `prose` de la v1, que traía sombras de neón y bordes
