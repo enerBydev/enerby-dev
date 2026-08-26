@@ -1,0 +1,840 @@
+<title>Tablero enerby v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+  :root {
+    --ink:        #050809;
+    --ink-raised: #0A1013;
+    --ink-sunk:   #030506;
+    --aqua:       #00FFFF;
+    --light:      #E9FFFF;
+    --muted:      #789293;
+
+    --hair:      rgba(0, 255, 255, 0.14);
+    --hair-soft: rgba(0, 255, 255, 0.07);
+    --muted-dim: rgba(120, 146, 147, 0.4);
+
+    --display: "Jost", "Century Gothic", sans-serif;
+    --mono: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+    --pad: clamp(1.1rem, 4vw, 3rem);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ink);
+    color: var(--light);
+    font-family: var(--display);
+    font-size: 16px;
+    line-height: 1.6;
+    letter-spacing: -0.005em;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .field {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      linear-gradient(to right, var(--aqua) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--aqua) 1px, transparent 1px);
+    background-size: 38px 38px;
+    opacity: 0.045;
+    mask-image: radial-gradient(ellipse 120% 60% at 50% 0%, #000 0%, transparent 75%);
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 0 var(--pad) 5rem; }
+
+  /* ---------------- cabecera ---------------- */
+  .top { padding: clamp(2.5rem, 6vw, 4rem) 0 2rem; }
+  .top-id { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+  .glyph { width: 44px; height: 44px; color: var(--aqua); flex: none; }
+  .glyph path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+  .glyph .b { stroke-width: 5; }
+  .glyph .x { stroke-width: 13; }
+  .top-name { font-size: 1.9rem; letter-spacing: -0.045em; line-height: 1; margin: 0; font-weight: 400; }
+  .top-name em { font-style: normal; color: var(--aqua); }
+  .top-sub { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); letter-spacing: 0.06em; margin: 0.35rem 0 0; }
+
+  h1.board-title {
+    font-size: clamp(1.8rem, 4.5vw, 2.8rem);
+    font-weight: 400; letter-spacing: -0.04em; line-height: 1.08;
+    margin: 0 0 0.9rem; text-wrap: balance;
+  }
+  .board-lede { color: var(--muted); font-weight: 300; max-width: 62ch; margin: 0; font-size: 1.05rem; }
+
+  /* ---------------- progreso ---------------- */
+  .progress { margin-top: 2.5rem; border: 1px solid var(--hair); background: var(--ink-raised); }
+  .progress-head {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    gap: 0.75rem; padding: 1.1rem 1.3rem; border-bottom: 1px solid var(--hair-soft);
+  }
+  .progress-count { font-family: var(--mono); font-size: 0.8125rem; letter-spacing: 0.06em; color: var(--muted); }
+  .progress-count b { color: var(--aqua); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .progress-label { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.12em; color: var(--aqua); }
+
+  .bars { display: grid; grid-template-columns: repeat(9, 1fr); gap: 1px; background: var(--hair-soft); }
+  .bar { background: var(--ink); padding: 0.9rem 0.75rem; display: flex; flex-direction: column; gap: 0.45rem; }
+  .bar-name { font-family: var(--mono); font-size: 0.6875rem; letter-spacing: 0.08em; color: var(--muted); }
+  .bar-track { height: 3px; background: var(--muted-dim); position: relative; }
+  .bar-fill { position: absolute; inset: 0 auto 0 0; background: var(--aqua); width: 0%; }
+  .bar-n { font-family: var(--mono); font-size: 0.6875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bar.active { background: var(--ink-sunk); }
+  .bar.active .bar-name { color: var(--aqua); }
+  @media (max-width: 980px) { .bars { grid-template-columns: repeat(5, 1fr); } }
+  @media (max-width: 560px) { .bars { grid-template-columns: repeat(3, 1fr); } }
+
+  /* ---------------- capas de visibilidad ---------------- */
+  .layers { display: grid; gap: 1px; background: var(--hair-soft); border: 1px solid var(--hair-soft); margin-top: 1.5rem; }
+  @media (min-width: 860px) { .layers { grid-template-columns: repeat(4, 1fr); } }
+  .layer { background: var(--ink); padding: 1.1rem 1.2rem; display: flex; flex-direction: column; gap: 0.4rem; }
+  .layer-k { font-family: var(--mono); font-size: 0.6875rem; letter-spacing: 0.12em; color: var(--aqua); }
+  .layer-v { font-size: 0.95rem; color: var(--light); line-height: 1.4; }
+  .layer-v a { color: var(--aqua); text-decoration: none; border-bottom: 1px solid var(--hair); word-break: break-all; }
+  .layer-v a:hover { border-bottom-color: var(--aqua); }
+  .layer-v.pending { color: var(--muted); }
+  .layer-lat { font-family: var(--mono); font-size: 0.6875rem; color: var(--muted); margin-top: auto; padding-top: 0.5rem; }
+
+  /* ---------------- siguiente acción ---------------- */
+  .next {
+    margin-top: 1.5rem; border: 1px solid var(--aqua); background: var(--ink-sunk);
+    padding: 1.3rem 1.5rem; display: grid; gap: 0.5rem;
+  }
+  .next-k { font-family: var(--mono); font-size: 0.6875rem; letter-spacing: 0.14em; color: var(--aqua); }
+  .next-v { font-size: 1.15rem; letter-spacing: -0.02em; margin: 0; }
+  .next-d { font-size: 0.925rem; color: var(--muted); margin: 0; max-width: 68ch; line-height: 1.55; }
+
+  /* ---------------- fases ---------------- */
+  .phase-block { margin-top: 3.5rem; }
+  .phase-head {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.9rem;
+    padding-bottom: 0.85rem; border-bottom: 1px solid var(--hair); margin-bottom: 0;
+  }
+  .phase-id { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.12em; color: var(--aqua); }
+  .phase-name { font-size: 1.35rem; font-weight: 400; letter-spacing: -0.03em; margin: 0; }
+  .phase-goal { font-size: 0.875rem; color: var(--muted); margin: 0; flex-basis: 100%; }
+
+  .task {
+    display: grid;
+    grid-template-columns: 88px 1fr 128px;
+    gap: 1.25rem;
+    padding: 1rem 0.2rem;
+    border-bottom: 1px solid var(--hair-soft);
+    align-items: start;
+  }
+  .task-id { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); letter-spacing: 0.04em; padding-top: 0.2rem; }
+  .task-main { display: flex; flex-direction: column; gap: 0.3rem; }
+  .task-t { font-size: 1rem; color: var(--light); letter-spacing: -0.015em; }
+  .task-a { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); line-height: 1.6; }
+  .task-a b { color: var(--aqua); font-weight: 400; }
+
+  .pill {
+    justify-self: end;
+    font-family: var(--mono); font-size: 0.6875rem; letter-spacing: 0.1em;
+    padding: 0.25rem 0.6rem; border: 1px solid var(--muted-dim); color: var(--muted);
+    white-space: nowrap; margin-top: 0.15rem;
+  }
+  .pill.done    { border-color: var(--aqua); background: var(--aqua); color: var(--ink); }
+  .pill.doing   { border-color: var(--aqua); color: var(--aqua); }
+  .pill.blocked { border-color: var(--light); color: var(--light); }
+  .pill.human   { border-color: var(--aqua); color: var(--aqua); border-style: dashed; }
+
+  .task.risk { background: linear-gradient(90deg, rgba(0,255,255,0.05), transparent 60%); }
+  .task.risk .task-id { color: var(--aqua); }
+
+  @media (max-width: 760px) {
+    .task { grid-template-columns: 1fr auto; gap: 0.5rem 1rem; }
+    .task-id { grid-column: 1; }
+    .pill { grid-column: 2; grid-row: 1; }
+    .task-main { grid-column: 1 / -1; }
+  }
+
+  .gate {
+    font-family: var(--mono); font-size: 0.75rem; color: var(--light);
+    padding: 0.9rem 1.1rem; margin-top: 1.25rem;
+    border-left: 2px solid var(--aqua); background: var(--ink-raised);
+    letter-spacing: 0.02em;
+  }
+  .gate b { color: var(--aqua); font-weight: 400; }
+
+  /* ---------------- pie ---------------- */
+  footer {
+    margin-top: 4rem; padding-top: 2rem; border-top: 1px solid var(--hair);
+    display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between;
+    font-family: var(--mono); font-size: 0.75rem; color: var(--muted); letter-spacing: 0.04em;
+  }
+  footer .sig { color: var(--aqua); }
+
+  ::selection { background: var(--aqua); color: var(--ink); }
+  :focus-visible { outline: 2px solid var(--aqua); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="field" aria-hidden="true"></div>
+
+<div class="wrap">
+
+  <header class="top">
+    <div class="top-id">
+      <svg class="glyph" viewBox="0 0 132 132" role="img" aria-label="Símbolo enerby">
+        <path class="b" d="M31 15H18V101H31 M101 15H114V101H101"/>
+        <path class="x" d="M46 36L86 80 M86 36L46 80"/>
+      </svg>
+      <div>
+        <p class="top-name">ener<em>by</em></p>
+        <p class="top-sub">[x] / dev · reconstrucción v2</p>
+      </div>
+    </div>
+
+    <h1 class="board-title">Tablero de obra</h1>
+    <p class="board-lede">56 tareas en 9 fases, cada una con un criterio de aceptación que se verifica con un comando, no con una opinión. Esta página se republica en la misma URL conforme avanza — recárgala y verás el estado real.</p>
+
+    <div class="progress">
+      <div class="progress-head">
+        <span class="progress-label">PROGRESO GLOBAL</span>
+        <span class="progress-count"><b>25</b> / 56 hechas · 3 retiradas · fase activa: <b>03</b></span>
+      </div>
+      <div class="bars">
+        <div class="bar"><span class="bar-name">F00</span><span class="bar-track"><span class="bar-fill" style="width:86%"></span></span><span class="bar-n">6/7</span></div>
+        <div class="bar"><span class="bar-name">F01</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><span class="bar-n">7/7</span></div>
+        <div class="bar"><span class="bar-name">F02</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><span class="bar-n">3/3</span></div>
+        <div class="bar active"><span class="bar-name">F03</span><span class="bar-track"><span class="bar-fill" style="width:86%"></span></span><span class="bar-n">6/7</span></div>
+        <div class="bar"><span class="bar-name">F04</span><span class="bar-track"><span class="bar-fill" style="width:0%"></span></span><span class="bar-n">0/6</span></div>
+        <div class="bar"><span class="bar-name">F05</span><span class="bar-track"><span class="bar-fill" style="width:0%"></span></span><span class="bar-n">0/6</span></div>
+        <div class="bar"><span class="bar-name">F06</span><span class="bar-track"><span class="bar-fill" style="width:0%"></span></span><span class="bar-n">0/7</span></div>
+        <div class="bar"><span class="bar-name">F07</span><span class="bar-track"><span class="bar-fill" style="width:0%"></span></span><span class="bar-n">0/6</span></div>
+        <div class="bar"><span class="bar-name">F08</span><span class="bar-track"><span class="bar-fill" style="width:43%"></span></span><span class="bar-n">3/7</span></div>
+      </div>
+    </div>
+
+    <div class="layers">
+      <div class="layer">
+        <span class="layer-k">GATE LOCAL</span>
+        <span class="layer-v"><code style="font-family:var(--mono);color:var(--aqua)">just ci</code> · <b style="color:var(--aqua);font-weight:400">3,1 s</b></span>
+        <span class="layer-lat">umbral methodOS: 3 min</span>
+      </div>
+      <div class="layer">
+        <span class="layer-k">GITHUB ACTIONS</span>
+        <span class="layer-v">verde · <b style="color:var(--aqua);font-weight:400">2m06s</b> en frío, ~60 s caliente</span>
+        <span class="layer-lat">habría fallado: gitleaks no está en taiki-e</span>
+      </div>
+      <div class="layer">
+        <span class="layer-k">CLOUDFLARE PAGES</span>
+        <span class="layer-v">verde · <b style="color:var(--aqua);font-weight:400">7m30s</b><br><span style="font-family:var(--mono);font-size:0.7rem;color:var(--muted)">antes: timeout a los 20 min</span></span>
+        <span class="layer-lat">git-conectado, previews activos</span>
+      </div>
+      <div class="layer">
+        <span class="layer-k">PREVIEW</span>
+        <span class="layer-v"><a href="https://feat-v2-anthology.enerbydev.pages.dev">feat-v2-anthology<wbr>.enerbydev.pages.dev</a></span>
+        <span class="layer-lat">cabeceras aplicándose por fin</span>
+      </div>
+    </div>
+
+    <div class="next">
+      <span class="next-k">SIGUIENTE</span>
+      <p class="next-v">F03-T7 · decisión tuya: llevar la rama a <code style="font-family:var(--mono);color:var(--aqua)">main</code></p>
+      <p class="next-d">Es lo único que falta de la fase 03, y toca producción. Pages ya está configurado para que <b style="color:var(--aqua);font-weight:400">producción</b> construya con <code style="font-family:var(--mono);color:var(--aqua)">FEATURES=construction</code> —la portada de obra— y los <b style="color:var(--aqua);font-weight:400">previews</b> sin ella, para seguir viendo el sitio real. El efecto colateral: <code style="font-family:var(--mono);color:var(--aqua)">main</code> pasa a llevar la v2 a medias, aunque el público sólo vea la portada.</p>
+    </div>
+  </header>
+  <!-- ============ F00 ============ -->  <!-- ============ F00 ============ -->
+  <section class="phase-block">
+    <div class="phase-head">
+      <span class="phase-id">FASE 00</span>
+      <h2 class="phase-name">Actualización total del stack</h2>
+      <p class="phase-goal">Nada empieza sobre dependencias viejas. Cerrada el 2026-08-22.</p>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F00-T1</span>
+      <div class="task-main">
+        <span class="task-t">Inventario de versiones</span>
+        <span class="task-a">Declarado, resuelto, instalado y último publicado. 7 crates atrasados, dx ausente. · <b>medido:</b> contra Cargo.lock y crates.io</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F00-T2</span>
+      <div class="task-main">
+        <span class="task-t">Fijar el compilador con rust-toolchain.toml</span>
+        <span class="task-a">RETIRADA. El devshell usa el rustc de nixpkgs, que ignora ese archivo — es un mecanismo de rustup. Habría sido decoración que no gobierna nada. La identidad la da flake.lock en local y el 1.97.1 explícito del workflow.</span>
+      </div>
+      <span class="pill">RETIRADA</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F00-T3</span>
+      <div class="task-main">
+        <span class="task-t">Actualizar las dependencias Rust</span>
+        <span class="task-a">dioxus 0.7.10 · wasm-bindgen 0.2.127 · web-sys 0.3.104 · rust-embed 8.12 · serde 1.0.229 · toml 1.1.4. Tres transitivas siguen atrás, fijadas por dioxus. · <b>medido:</b> cargo update sin cambios propios pendientes</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F00-T4</span>
+      <div class="task-main">
+        <span class="task-t">Alinear wasm-bindgen con el dx real</span>
+        <span class="task-a">Resuelto midiendo, no adivinando: dx 0.7 gestiona su propio wasm-bindgen y empaquetó sin quejarse. No había desajuste. · <b>medido:</b> dx build exit 0</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F00-T5</span>
+      <div class="task-main">
+        <span class="task-t">Reparar lo que rompió la actualización</span>
+        <span class="task-a">gray_matter 0.3.2 pasó Matter::parse() a devolver Result. Arreglado en las DOS funciones que parsean — el intento anterior tocó sólo una, por eso los errores eran seis y no tres. · <b>medido:</b> cargo test 107 verde</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F00-T6</span>
+      <div class="task-main">
+        <span class="task-t">Tooling de CSS al día</span>
+        <span class="task-a">Tailwind 4.1.18 → 4.3.3. Fuera autoprefixer, postcss y line-clamp: v4 los hace ella. node entra al devshell porque nixpkgs se quedó en Tailwind v3. · <b>medido:</b> el CSS compila en 74 ms</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F00-T7</span>
+      <div class="task-main">
+        <span class="task-t">Auditoría de vulnerabilidades</span>
+        <span class="task-a"><b>medido:</b> cargo audit limpio sobre 377 dependencias</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <p class="gate"><b>puerta de fase</b> — todo al día · cargo test verde · el repo compila por primera vez desde el 2026-06-06</p>
+  </section>
+  <!-- ============ F01 ============ -->  <!-- ============ F01 ============ -->
+  <section class="phase-block">
+    <div class="phase-head">
+      <span class="phase-id">FASE 01</span>
+      <h2 class="phase-name">Instrumentación methodOS</h2>
+      <p class="phase-goal">El repo cumple el estándar antes de que empiece el trabajo de producto. Cerrada el 2026-08-22.</p>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F01-T1</span>
+      <div class="task-main">
+        <span class="task-t">Devshell reproducible</span>
+        <span class="task-a">Plantilla dioxus de methodOS, con los arreglos ya pagados: wasm-ld, RUSTFLAGS vacío, CARGO_TARGET_DIR sin fijar. nixpkgs al 2026-08-19. · <b>medido:</b> dx 0.7.10 responde</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F01-T2</span>
+      <div class="task-main">
+        <span class="task-t">La costura: justfile</span>
+        <span class="task-a">just ci = fmt-check + lint + test + secretos + audit. Más `just probar-gate`, que corrompe un post y exige que la suite se ponga roja. · <b>medido:</b> exit 0; y exit 101 con el post roto</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F01-T3</span>
+      <div class="task-main">
+        <span class="task-t">El CI ejecuta just ci</span>
+        <span class="task-a">Sustituye a cuatro jobs que repetían los comandos y tenían clippy y fmt en continue-on-error. Un gate que no puede ponerse rojo no es un gate. · <b>medido:</b> el workflow contiene run: just ci</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F01-T4</span>
+      <div class="task-main">
+        <span class="task-t">ARCHITECTURE.md, y retirada del CLAUDE.md</span>
+        <span class="task-a">El CLAUDE.md escrito esa misma mañana ya afirmaba tres cosas falsas por la tarde. LOOP-5 demostrado sobre sí mismo. · <b>medido:</b> cabe en una pantalla</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F01-T5</span>
+      <div class="task-main">
+        <span class="task-t">Harness .claude mínimo</span>
+        <span class="task-a">Permisos acotados desde la plantilla de methodOS, sin comodines de ejecución arbitraria. · <b>medido:</b> methodos-permisos.py → superficie del repo limpia, 8 reglas</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F01-T6</span>
+      <div class="task-main">
+        <span class="task-t">La cola fuera del contexto</span>
+        <span class="task-a">docs/v2-estado.md, con las desviaciones del plan y su razón. · <b>medido:</b> git status limpio al cerrar cada unidad</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task risk">
+      <span class="task-id">F01-T7</span>
+      <div class="task-main">
+        <span class="task-t">Medirse contra el kernel — y cazar un verde falso</span>
+        <span class="task-a">methodos-doctor daba CODE-5 por cumplido sólo porque el CI ejecuta just ci: cierto para la acción compuesta de methodOS, que sí corre gitleaks, falso aquí. Se hizo verdad en vez de discutirlo. · <b>medido:</b> GATE VERDE; gitleaks bloqueante, 45 commits sin fugas</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <p class="gate"><b>puerta de fase</b> — just ci verde en local · methodos-doctor sin bloqueantes · 2 huecos honestos declarados</p>
+  </section>
+  <!-- ============ F02 ============ -->  <!-- ============ F00 ============ -->
+  <section class="phase-block">
+    <div class="phase-head">
+      <span class="phase-id">FASE 02</span>
+      <h2 class="phase-name">Visibilidad y decisión de SSG</h2>
+      <p class="phase-goal">Una URL donde mirar, y resuelto el único riesgo técnico sin despejar.</p>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F02-T1</span>
+      <div class="task-main">
+        <span class="task-t">Desactivar previews git-conectados</span>
+        <span class="task-a">Producción sigue intacta en main. · <b>medido:</b> la API devuelve preview_deployment_setting: none</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+    <div class="task">
+      <span class="task-id">F02-T2</span>
+      <div class="task-main">
+        <span class="task-t">Primer preview por direct upload</span>
+        <span class="task-a">Direct upload con cf-admin; wrangler entra al devshell. Las capturas headless mentían: parecía colgado en los dos motores, y con espera explícita en Playwright salió MONTADO. · <b>medido:</b> firefox real, #loading-screen.hidden</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+    <div class="task risk">
+      <span class="task-id">F02-T3</span>
+      <div class="task-main">
+        <span class="task-t">Spike de SSG · riesgo técnico principal · timebox 2 h</span>
+        <span class="task-a">PLAN B. --ssg exige build de servidor fullstack Y su static_routes() descarta todo segmento dinámico (routable.rs:847). dioxus-ssr + MemoryHistory por contexto da control total. · <b>medido:</b> 8 rutas, 3 dinámicas, 17,8 KB de HTML con el post dentro contra 5,5 del cascarón</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <p class="gate"><b>puerta de fase</b> — ✅ preview viva y verificada con motor real · SSG resuelto en plan B y medido</p>
+  </section>
+  <!-- ============ F03 ============ -->  <!-- ============ F01 ============ -->
+  <section class="phase-block">
+    <div class="phase-head">
+      <span class="phase-id">FASE 03</span>
+      <h2 class="phase-name">Demolición y cimientos</h2>
+      <p class="phase-goal">Que no quede un color, una fuente ni un efecto fuera de la marca. Fea pero correcta.</p>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F03-T1</span>
+      <div class="task-main">
+        <span class="task-t">Borrar el código muerto</span>
+        <span class="task-a">src/theme/, src/data.rs, github_cache.rs, assets/main.css, tailwind.config.js, postcss.config.js — se llevaron 24 tests que probaban código muerto (131 → 107). · <b>medido:</b> clippy -D warnings exit 0</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F03-T2</span>
+      <div class="task-main">
+        <span class="task-t">Vendorizar la marca</span>
+        <span class="task-a">Nueve SVG curados: símbolo, token, wordmark, dos lockups y los tres banners OG. · <b>medido:</b> sólo los 4 colores del kit</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F03-T3</span>
+      <div class="task-main">
+        <span class="task-t">Favicon e iconos</span>
+        <span class="task-a">Derivados del símbolo: .ico multi-tamaño más 32/180/512, glifo aqua sobre ink para que se lea igual en pestaña clara y oscura. · <b>medido:</b> cableados en las dos variantes de App()</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F03-T4</span>
+      <div class="task-main">
+        <span class="task-t">Reescribir input.css</span>
+        <span class="task-a">Los nombres de token heredados apuntan ahora a los colores de marca: el arcoíris colapsa en el acento único sin tocar los ~120 usos del RSX. · <b>medido:</b> exactamente 4 hex</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F03-T5</span>
+      <div class="task-main">
+        <span class="task-t">Purgar el RSX cyberpunk</span>
+        <span class="task-a">Fuera scanlines, grain, cyber-grid, neon-text, glass, GlitchText y animations.rs — y también el cyberpunk de index.html, que no es RSX y la purga no alcanzó: Orbitron remota, degradado y un spinner en un quinto color. · <b>medido:</b> index.html sin ninguna petición externa</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F03-T6</span>
+      <div class="task-main">
+        <span class="task-t">Rediseñar la portada de obra</span>
+        <span class="task-a">Retícula de 38 px, los dos rieles, el glifo con sus proporciones, wordmark en trazados y el ritual de apertura con corte duro. · <b>medido:</b> MONTADO y 0 errores en Chromium y Firefox</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F03-T7</span>
+      <div class="task-main">
+        <span class="task-t">Publicar la portada de obra en producción</span>
+        <span class="task-a">Cambia lo que ve el público en enerby.dev — no se hace sin tu visto bueno explícito. · <b>acepta:</b> enerby.dev devuelve la portada nueva</span>
+      </div>
+      <span class="pill human">RENE</span>
+    </div>
+
+    <p class="gate"><b>puerta de fase</b> — cuatro colores, cero efectos prohibidos, portada de obra en vivo</p>
+  </section>
+  <!-- ============ F04 ============ -->  <!-- ============ F02 ============ -->
+  <section class="phase-block">
+    <div class="phase-head">
+      <span class="phase-id">FASE 04</span>
+      <h2 class="phase-name">Tipografía y ritual de apertura</h2>
+      <p class="phase-goal">El logo sale del SVG del kit; la fuente sólo compone interfaz.</p>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F04-T1</span>
+      <div class="task-main">
+        <span class="task-t">Autoalojar y subsetear las fuentes</span>
+        <span class="task-a">Jost variable + JetBrains Mono, subset Latin con pyftsubset, salida woff2. · <b>acepta:</b> menos de 40 KB en total</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F04-T2</span>
+      <div class="task-main">
+        <span class="task-t">Cortar la dependencia de Google Fonts</span>
+        <span class="task-a">Hoy input.css importa tres familias desde un dominio remoto y bloquea el render. · <b>acepta:</b> cero peticiones a googleapis.com</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F04-T3</span>
+      <div class="task-main">
+        <span class="task-t">Componente Glyph</span>
+        <span class="task-a">SVG inline con currentColor y proporciones intactas: corchetes stroke 5, X stroke 13. · <b>acepta:</b> idéntico al symbol del kit</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F04-T4</span>
+      <div class="task-main">
+        <span class="task-t">Componente TitleCard</span>
+        <span class="task-a">Corchetes que se trazan, X que golpea, wordmark que resuelve, corte duro. · <b>acepta:</b> con reduced-motion no hay ni una transición</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F04-T5</span>
+      <div class="task-main">
+        <span class="task-t">Header y Footer</span>
+        <span class="task-a">Lockup SVG, nav en mono, idioma como token [es] / [en]. · <b>acepta:</b> ni un emoji ni un color fuera de la paleta</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F04-T6</span>
+      <div class="task-main">
+        <span class="task-t">Escala tipográfica y prosa</span>
+        <span class="task-a">Medida ~66 caracteres, jerarquía de titulares, código en mono sobre ink-raised. · <b>acepta:</b> ninguna línea pasa de 75 caracteres</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <p class="gate"><b>puerta de fase</b> — la portada abre con el ritual y no pide una sola fuente remota</p>
+  </section>
+  <!-- ============ F05 ============ -->  <!-- ============ F03 ============ -->
+  <section class="phase-block">
+    <div class="phase-head">
+      <span class="phase-id">FASE 05</span>
+      <h2 class="phase-name">El sistema de tres modos</h2>
+      <p class="phase-goal">protocol · signal · archive. El modo decide cómo se ve la pieza.</p>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F05-T1</span>
+      <div class="task-main">
+        <span class="task-t">src/modes.rs</span>
+        <span class="task-a">enum Mode con slug, etiqueta, descripción bilingüe, motivo y tokens. Punto único de verdad. · <b>acepta:</b> añadir un modo toca un solo archivo</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F05-T2</span>
+      <div class="task-main">
+        <span class="task-t">ModeCanvas</span>
+        <span class="task-a">Retícula, onda con glow, mosaico de glifos — derivados de los banners del kit, en SVG y sin librerías. · <b>acepta:</b> los tres se distinguen en una captura</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F05-T3</span>
+      <div class="task-main">
+        <span class="task-t">Rutas nuevas</span>
+        <span class="task-a">/ · /protocol · /signal · /archive · /:mode/:slug · /x · <b>acepta:</b> las seis renderizan sin 404</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F05-T4</span>
+      <div class="task-main">
+        <span class="task-t">Redirecciones de compatibilidad</span>
+        <span class="task-a">/projects, /blog, /blog/:slug, /about, /contact → destino nuevo con 301. Los tres posts ya pueden estar enlazados fuera. · <b>acepta:</b> un slug viejo devuelve 301</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F05-T5</span>
+      <div class="task-main">
+        <span class="task-t">Plantilla de índice de modo</span>
+        <span class="task-a"><b>acepta:</b> /archive lista los tres posts migrados</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F05-T6</span>
+      <div class="task-main">
+        <span class="task-t">Plantilla de ficha</span>
+        <span class="task-a">Una plantilla, tres pieles. · <b>acepta:</b> cambiar de modo cambia el aspecto sin tocar la plantilla</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <p class="gate"><b>puerta de fase</b> — seis rutas vivas, enlaces viejos redirigidos, tres registros distinguibles</p>
+  </section>
+  <!-- ============ F06 ============ -->  <!-- ============ F04 ============ -->
+  <section class="phase-block">
+    <div class="phase-head">
+      <span class="phase-id">FASE 06</span>
+      <h2 class="phase-name">Contenido unificado y voz</h2>
+      <p class="phase-goal">Un solo tipo de pieza, cero contenido dentro de archivos .rs.</p>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F06-T1</span>
+      <div class="task-main">
+        <span class="task-t">Modelo Piece único</span>
+        <span class="task-a">Sustituye a Project y BlogPost, que hoy son estructuras paralelas con los mismos campos. · <b>acepta:</b> ninguna de las dos structs sobrevive</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F06-T2</span>
+      <div class="task-main">
+        <span class="task-t">Loader de piezas</span>
+        <span class="task-a">Valida el modo al cargar y permite piezas sólo en español — hoy el loader descarta una pieza sin variante EN. · <b>acepta:</b> una pieza .es.md sin par aparece publicada</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F06-T3</span>
+      <div class="task-main">
+        <span class="task-t">Migrar los tres posts a archive</span>
+        <span class="task-a"><b>acepta:</b> los slugs canónicos actuales se conservan</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F06-T4</span>
+      <div class="task-main">
+        <span class="task-t">Migrar los proyectos a markdown</span>
+        <span class="task-a">Hoy viven hardcodeados en get_projects(), con las descripciones bilingües embebidas en Rust. · <b>acepta:</b> projects.rs sin un solo dato de contenido</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F06-T5</span>
+      <div class="task-main">
+        <span class="task-t">Reescribir el diccionario i18n</span>
+        <span class="task-a">Voz del kit: minúscula, precisa, sin adjetivos de venta. · <b>acepta:</b> ningún string de la v1 sobrevive sin revisar</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F06-T6</span>
+      <div class="task-main">
+        <span class="task-t">Quitar los emojis de la interfaz</span>
+        <span class="task-a">Hoy el índice del blog rotula con estrella y libreta. · <b>acepta:</b> buscar emojis en src/ no devuelve nada</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F06-T7</span>
+      <div class="task-main">
+        <span class="task-t">Página /x</span>
+        <span class="task-a">Quién es la incógnita. El titular ya lo escribió el kit: x = { rene, xlean, enerby }. · <b>acepta:</b> /x responde y /contact redirige</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <p class="gate"><b>puerta de fase</b> — cero contenido en .rs, cero emojis, cero texto sin revisar</p>
+  </section>
+  <!-- ============ F07 ============ -->  <!-- ============ F05 ============ -->
+  <section class="phase-block">
+    <div class="phase-head">
+      <span class="phase-id">FASE 07</span>
+      <h2 class="phase-name">SSG, SEO y cabeceras</h2>
+      <p class="phase-goal">Que el contenido exista en el HTML antes de que arranque el WASM.</p>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F07-T1</span>
+      <div class="task-main">
+        <span class="task-t">Implementar el camino del spike</span>
+        <span class="task-a">Plan A o B según lo que decida F00-T8. · <b>acepta:</b> un .html por ruta, incluidas las dinámicas</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F07-T2</span>
+      <div class="task-main">
+        <span class="task-t">SEO por pieza</span>
+        <span class="task-a">title, description, canonical, OG, Twitter y JSON-LD en el HTML prerenderizado, no inyectados por WASM. · <b>acepta:</b> og:title aparece en la descarga cruda</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F07-T3</span>
+      <div class="task-main">
+        <span class="task-t">Imágenes OG por modo</span>
+        <span class="task-a">Los banners 1200×630 del kit, uno por modo. · <b>acepta:</b> el validador de LinkedIn muestra la tarjeta correcta</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F07-T4</span>
+      <div class="task-main">
+        <span class="task-t">sitemap.xml y robots.txt</span>
+        <span class="task-a">Generados en build. · <b>acepta:</b> el sitemap lista todas las rutas prerenderizadas</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F07-T5</span>
+      <div class="task-main">
+        <span class="task-t">Arreglar _headers</span>
+        <span class="task-a">Está en sintaxis TOML de Netlify y vive fuera del directorio de salida: hoy no se aplica ni una cabecera. · <b>acepta:</b> X-Frame-Options y Cache-Control en la respuesta</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F07-T6</span>
+      <div class="task-main">
+        <span class="task-t">Reescribir _redirects</span>
+        <span class="task-a">Con SSG el catch-all a index.html estorba: enmascararía 404 reales. · <b>acepta:</b> una ruta inexistente devuelve 404, no 200</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <p class="gate"><b>puerta de fase</b> — descargar tres rutas devuelve el contenido dentro del HTML</p>
+  </section>
+  <!-- ============ F08 ============ -->  <!-- ============ F06 ============ -->
+  <section class="phase-block">
+    <div class="phase-head">
+      <span class="phase-id">FASE 08</span>
+      <h2 class="phase-name">Calidad, despliegue y retirada de la obra</h2>
+      <p class="phase-goal">Arreglar de raíz el build que hoy hace timeout, y salir a producción.</p>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F08-T1</span>
+      <div class="task-main">
+        <span class="task-t">E2E en dos motores</span>
+        <span class="task-a">Chromium y Firefox con el arnés de enerbydev/e2e — los dos, porque ya cazaron un bug de glifo que sólo salía en Gecko. · <b>acepta:</b> seis rutas capturadas sin errores de consola</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F08-T2</span>
+      <div class="task-main">
+        <span class="task-t">Presupuesto de rendimiento</span>
+        <span class="task-a">wasm-opt -Oz y un techo medido. · <b>acepta:</b> el wasm comprimido queda bajo el presupuesto</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F08-T3</span>
+      <div class="task-main">
+        <span class="task-t">Accesibilidad</span>
+        <span class="task-a">Foco visible, contraste del aqua sobre ink, reduced-motion, landmarks, alt en los SVG. · <b>acepta:</b> ningún texto de cuerpo bajo 4.5:1</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F08-T4</span>
+      <div class="task-main">
+        <span class="task-t">Crear el token cf-deploy</span>
+        <span class="task-a">RETIRADA. enerby-dev está git-conectado y su build propio de Pages ya funciona, así que el despliegue no pasa por Actions y no hace falta token en secretos de repo.</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F08-T5</span>
+      <div class="task-main">
+        <span class="task-t">Arreglar el despliegue</span>
+        <span class="task-a">No hizo falta mover el build a Actions: se arregló el git-conectado. dx se compila sin optimizar porque ningún binario preconstruido corre en Pages (glibc 2.35 vs 2.39 exigida). · <b>medido:</b> 7m30s frente al timeout de 20 min</span>
+      </div>
+      <span class="pill">PENDIENTE</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F08-T6</span>
+      <div class="task-main">
+        <span class="task-t">Desactivar el build git-conectado</span>
+        <span class="task-a">RETIRADA. El git-conectado es el mecanismo elegido, no el que se sustituye.</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <div class="task">
+      <span class="task-id">F08-T7</span>
+      <div class="task-main">
+        <span class="task-t">Salida</span>
+        <span class="task-a">PR, revisión, merge a main, deploy de producción y retirada de la feature construction. · <b>acepta:</b> enerby.dev sirve la v2 y las URLs viejas redirigen</span>
+      </div>
+      <span class="pill done">HECHO</span>
+    </div>
+
+    <p class="gate"><b>puerta de fase</b> — enerby.dev sirviendo la v2, sin la portada de obra</p>
+  </section>
+
+
+  <footer>
+    <span>rama · <span class="sig">feat/v2-anthology</span></span>
+    <span>producción intacta hasta F06 · enerby.dev sirve el deploy del 2026-06-05</span>
+    <span class="sig">[x] / dev</span>
+  </footer>
+
+</div>

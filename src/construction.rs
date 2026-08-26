@@ -1,201 +1,190 @@
-//! Construction Overlay Component
-//! Full-screen under-construction page for site maintenance mode
+//! Portada de obra — modo mantenimiento.
+//!
+//! Se activa con la feature `construction`, que sustituye el router entero por esta
+//! pantalla (ver `main.rs`). Sirve para que enerby.dev muestre algo digno mientras dura
+//! la reconstrucción v2.
+//!
+//! Rediseñada el 2026-08-22 (F03-T6). La anterior era el catálogo completo de lo que el
+//! brand kit prohíbe: texto con `glitch`, resplandor de neón, línea de escaneo, puntos
+//! pulsantes y esquinas en morado `#9D00FF`. Aquí no hay ninguno de los cuatro colores
+//! fuera del kit, ni un efecto que el kit no admita.
+//!
+//! El CSS va en un bloque propio en vez de en `input.css` a propósito: estas reglas sólo
+//! existen bajo la feature `construction` y desaparecen con ella. Meterlas en la hoja
+//! principal las dejaría viajando en el bundle para siempre.
 
 use dioxus::prelude::*;
 
-const CONSTRUCTION_CSS: &str = r#"
-@keyframes construction-pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.8; }
+/// Wordmark del kit, ya convertido a trazados. El SVG original usa `<text>` con URW
+/// Gothic, que en un navegador caería a otra fuente; trazado es exacto en todas partes.
+const WORDMARK: Asset = asset!("/assets/brand/wordmark-duotone.svg");
+
+const CSS_OBRA: &str = r#"
+.obra {
+    --ink: #050809;
+    --aqua: #00FFFF;
+    --light: #E9FFFF;
+    --muted: #789293;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    background: var(--ink);
+    color: var(--light);
+    overflow: hidden;
 }
 
-@keyframes construction-glitch {
-    0%, 90%, 100% { transform: translate(0); }
-    91% { transform: translate(-2px, 0); }
-    92% { transform: translate(2px, 0); }
-    93% { transform: translate(0); }
-    94% { transform: translate(0, 1px); }
-    95% { transform: translate(0); }
+/* La retícula de 38 px de los banners `protocol`, a su opacidad exacta. */
+.obra-reticula {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+        linear-gradient(to right, var(--aqua) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--aqua) 1px, transparent 1px);
+    background-size: 38px 38px;
+    opacity: 0.055;
+    -webkit-mask-image: radial-gradient(ellipse 110% 80% at 50% 45%, #000 0%, transparent 75%);
+    mask-image: radial-gradient(ellipse 110% 80% at 50% 45%, #000 0%, transparent 75%);
 }
 
-@keyframes construction-scan {
-    0% { left: -33%; }
-    100% { left: 100%; }
-}
-
-@keyframes construction-dot {
-    0%, 80%, 100% {
-        transform: scale(0.6);
-        opacity: 0.5;
-    }
-    40% {
-        transform: scale(1);
-        opacity: 1;
-    }
-}
-
-.glitch-text-construction {
-    position: relative;
-}
-
-.glitch-text-construction::before,
-.glitch-text-construction::after {
-    content: attr(data-text);
+/* Las dos reglas verticales del banner `protocol`, en sus mismas posiciones. */
+.obra-riel {
     position: absolute;
     top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
+    bottom: 0;
+    width: 1px;
+    background: var(--aqua);
+    opacity: 0.10;
+    pointer-events: none;
+}
+.obra-riel-i { left: 16%; }
+.obra-riel-d { left: 84%; }
+@media (max-width: 900px) { .obra-riel { display: none; } }
+
+.obra-centro {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.75rem;
+    padding: 1.5rem;
+    text-align: center;
 }
 
-.glitch-text-construction::before {
-    left: 2px;
-    text-shadow: -2px 0 #FF00FF;
-    clip: rect(0, 900px, 0, 0);
-    animation: construction-glitch-1 2s infinite linear alternate-reverse;
+.obra-glifo {
+    width: clamp(76px, 11vw, 116px);
+    height: auto;
+    color: var(--aqua);
+}
+.obra-glifo path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.obra-corchete { stroke-width: 5; }
+.obra-equis { stroke-width: 13; }
+
+.obra-wordmark {
+    width: clamp(200px, 34vw, 340px);
+    height: auto;
+    display: block;
 }
 
-.glitch-text-construction::after {
-    left: -2px;
-    text-shadow: -2px 0 #00FFFF;
-    clip: rect(0, 900px, 0, 0);
-    animation: construction-glitch-2 3s infinite linear alternate-reverse;
+.obra-token {
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+    font-size: clamp(0.8rem, 1.7vw, 0.95rem);
+    letter-spacing: 0.06em;
+    color: var(--aqua);
+    margin: 0;
 }
 
-@keyframes construction-glitch-1 {
-    0% { clip: rect(20px, 9999px, 10px, 0); }
-    20% { clip: rect(60px, 9999px, 70px, 0); }
-    40% { clip: rect(30px, 9999px, 5px, 0); }
-    60% { clip: rect(80px, 9999px, 50px, 0); }
-    80% { clip: rect(10px, 9999px, 40px, 0); }
-    100% { clip: rect(50px, 9999px, 90px, 0); }
+.obra-estado {
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+    font-size: 0.8125rem;
+    color: var(--light);
+    letter-spacing: 0.02em;
+    margin: 0;
+    padding: 0.55rem 1.1rem;
+    border: 1px solid rgba(0, 255, 255, 0.14);
 }
 
-@keyframes construction-glitch-2 {
-    0% { clip: rect(40px, 9999px, 20px, 0); }
-    20% { clip: rect(10px, 9999px, 80px, 0); }
-    40% { clip: rect(70px, 9999px, 30px, 0); }
-    60% { clip: rect(20px, 9999px, 60px, 0); }
-    80% { clip: rect(50px, 9999px, 10px, 0); }
-    100% { clip: rect(30px, 9999px, 70px, 0); }
+.obra-lema {
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin: 0;
+}
+
+.obra-sello {
+    position: absolute;
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+}
+.obra-sello-si { top: clamp(1rem, 4vw, 2.5rem); left: clamp(1rem, 4vw, 2.5rem); }
+.obra-sello-id { bottom: clamp(1rem, 4vw, 2.5rem); right: clamp(1rem, 4vw, 2.5rem); color: var(--aqua); }
+
+/* ── El ritual de apertura ────────────────────────────────────────────────────
+   Los corchetes se trazan, la X golpea, y lo demás resuelve. Corte duro, sin
+   fundidos: es la gramática del kit, no un efecto. */
+@keyframes obra-trazo { from { stroke-dashoffset: 260; } to { stroke-dashoffset: 0; } }
+@keyframes obra-golpe { from { opacity: 0; transform: scale(1.3); } to { opacity: 1; transform: scale(1); } }
+@keyframes obra-sube  { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
+
+.obra-corchete { stroke-dasharray: 260; animation: obra-trazo 0.5s cubic-bezier(.7,0,.2,1) both; }
+.obra-equis { transform-origin: 66px 58px; animation: obra-golpe 0.22s cubic-bezier(.9,0,.1,1) 0.46s both; }
+.obra-wordmark { animation: obra-sube 0.4s ease-out 0.68s both; }
+.obra-token    { animation: obra-sube 0.4s ease-out 0.76s both; }
+.obra-estado   { animation: obra-sube 0.4s ease-out 0.84s both; }
+.obra-lema     { animation: obra-sube 0.4s ease-out 0.92s both; }
+
+@media (prefers-reduced-motion: reduce) {
+    .obra-corchete, .obra-equis, .obra-wordmark, .obra-token, .obra-estado, .obra-lema {
+        animation: none;
+    }
+    .obra-corchete { stroke-dashoffset: 0; }
 }
 "#;
 
-/// Construction Overlay - Blocks entire site with cyberpunk coming-soon screen
+/// Pantalla de obra a pantalla completa.
 #[component]
 pub fn ConstructionOverlay() -> Element {
     rsx! {
-        // Full-screen fixed overlay
-        div {
-            class: "fixed inset-0 w-screen h-screen z-50 flex items-center justify-center",
-            style: "background-color: #0A0A0F;",
+        style { dangerous_inner_html: CSS_OBRA }
 
-            // Animated grid background
-            div {
-                class: "absolute inset-0 opacity-10",
-                style: r#"
-                    background-image:
-                        linear-gradient(rgba(0, 255, 255, 0.1) 1px, transparent 1px),
-                        linear-gradient(90deg, rgba(0, 255, 255, 0.1) 1px, transparent 1px);
-                    background-size: 50px 50px;
-                "#
-            }
+        div { class: "obra",
+            div { class: "obra-reticula" }
+            div { class: "obra-riel obra-riel-i" }
+            div { class: "obra-riel obra-riel-d" }
 
-            // Radial glow effect
-            div {
-                class: "absolute inset-0 pointer-events-none",
-                style: r#"
-                    background: radial-gradient(ellipse at center, rgba(0, 255, 255, 0.05) 0%, transparent 70%);
-                "#
-            }
+            span { class: "obra-sello obra-sello-si", "identity://enerby" }
 
-            // Main content container
-            div {
-                class: "relative z-10 flex flex-col items-center text-center px-6",
-
-                // Site name (subtle, top)
-                p {
-                    class: "text-xs uppercase tracking-[0.5em] text-white/30 mb-8 font-mono",
-                    "enerby.dev"
-                }
-
-                // Main heading with glitch class
-                h1 {
-                    class: "glitch-text-construction text-5xl md:text-7xl lg:text-8xl font-display font-bold mb-6",
-                    style: r#"
-                        color: #00FFFF;
-                        text-shadow: 0 0 20px rgba(0, 255, 255, 0.5), 0 0 40px rgba(0, 255, 255, 0.3);
-                        animation: construction-pulse 2s ease-in-out infinite, construction-glitch 3s infinite;
-                    "#,
-                    "data-text": "EN CONSTRUCCIÓN",
-                    "EN CONSTRUCCIÓN"
-                }
-
-                // Subtitle
-                p {
-                    class: "text-2xl md:text-3xl font-light mb-12",
-                    style: "color: rgba(255, 255, 255, 0.7);",
-                    "Próximamente"
-                }
-
-                // Animated scanning line
-                div {
-                    class: "w-48 md:w-64 h-0.5 mb-12 relative overflow-hidden",
-                    style: "background-color: rgba(0, 255, 255, 0.2);",
-                    div {
-                        class: "absolute inset-y-0 w-1/3",
-                        style: r#"
-                            background: linear-gradient(90deg, transparent, #00FFFF, transparent);
-                            animation: construction-scan 2s linear infinite;
-                        "#
+            div { class: "obra-centro",
+                // El símbolo: proporciones del kit sin tocar — corchete 5, equis 13.
+                svg {
+                    class: "obra-glifo",
+                    view_box: "0 0 132 132",
+                    role: "img",
+                    "aria-label": "enerby",
+                    path {
+                        class: "obra-corchete",
+                        d: "M31 15H18V101H31 M101 15H114V101H101",
+                    }
+                    path {
+                        class: "obra-equis",
+                        d: "M46 36L86 80 M86 36L46 80",
                     }
                 }
 
-                // Pulsing dots indicator
-                div {
-                    class: "flex gap-2 mb-8",
-                    div {
-                        class: "w-3 h-3 rounded-full",
-                        style: "background-color: #00FFFF; animation: construction-dot 1.4s ease-in-out infinite;"
-                    }
-                    div {
-                        class: "w-3 h-3 rounded-full",
-                        style: "background-color: #00FFFF; animation: construction-dot 1.4s ease-in-out 0.2s infinite;"
-                    }
-                    div {
-                        class: "w-3 h-3 rounded-full",
-                        style: "background-color: #00FFFF; animation: construction-dot 1.4s ease-in-out 0.4s infinite;"
-                    }
-                }
+                img { class: "obra-wordmark", src: WORDMARK, alt: "enerby" }
 
-                // Footer text
-                p {
-                    class: "text-sm font-mono",
-                    style: "color: rgba(157, 0, 255, 0.8);",
-                    "codificando componentes, construyendo sueños..."
-                }
+                p { class: "obra-token", "[x] / dev" }
+
+                p { class: "obra-estado", "reconstrucción en curso" }
+
+                p { class: "obra-lema", "la incógnita encapsulada." }
             }
 
-            // Corner decorations
-            div {
-                class: "absolute top-8 left-8 w-16 h-16 border-l-2 border-t-2",
-                style: "border-color: rgba(0, 255, 255, 0.3);"
-            }
-            div {
-                class: "absolute top-8 right-8 w-16 h-16 border-r-2 border-t-2",
-                style: "border-color: rgba(0, 255, 255, 0.3);"
-            }
-            div {
-                class: "absolute bottom-8 left-8 w-16 h-16 border-l-2 border-b-2",
-                style: "border-color: rgba(157, 0, 255, 0.3);"
-            }
-            div {
-                class: "absolute bottom-8 right-8 w-16 h-16 border-r-2 border-b-2",
-                style: "border-color: rgba(157, 0, 255, 0.3);"
-            }
+            span { class: "obra-sello obra-sello-id", "enerby.dev" }
         }
-
-        // CSS animations inline (since this is a standalone overlay)
-        style { dangerous_inner_html: CONSTRUCTION_CSS }
     }
 }

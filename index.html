@@ -5,86 +5,73 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <!-- Preload Orbitron for loading screen -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&display=swap" rel="stylesheet">
+    <!--
+      Pantalla de arranque, reescrita el 2026-08-26 (F03-T5, lo que faltaba).
+      La anterior era el resto de cyberpunk que la purga del RSX no alcanzó porque
+      vivía aquí: Orbitron traída de Google Fonts (petición remota bloqueante),
+      degradado #0a0a0f→#1a1a2e, triple resplandor de neón, y un spinner en #00f5d4
+      — un quinto color que no estaba ni en la paleta de la v1.
 
-    <!-- Critical CSS - Loading screen + FOUC prevention -->
+      Ahora: fondo System Ink, el glifo [x] del kit en trazados exactos, y nada más.
+      Sin fuentes remotas, sin animación de giro, sin texto. Desaparece del todo en
+      F07, cuando el SSG deje de haber un WASM en blanco que tapar.
+    -->
     <style>
-        /* CRITICAL: Hide app content until CSS loads - prevents FOUC */
-        #main {
-            visibility: hidden;
-        }
+        /* Oculta la app hasta que el CSS esté listo: evita el destello sin estilos. */
+        #main { visibility: hidden; }
 
-        /* Loading Screen - isolated styles */
-        #loading-screen {
+        #arranque {
             position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 100%);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
+            inset: 0;
             z-index: 9999;
-            transition: opacity 0.3s ease-out;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            display: grid;
+            place-items: center;
+            background: #050809;
+            transition: opacity 0.25s linear;
         }
 
-        #loading-screen.hidden {
+        #arranque.hidden {
             opacity: 0;
             pointer-events: none;
         }
 
-        .loading-brand {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 2.5rem;
-            font-weight: 700;
+        #arranque svg {
+            width: 84px;
+            height: 84px;
             color: #00FFFF;
-            text-shadow:
-                0 0 10px #00FFFF,
-                0 0 20px #00FFFF,
-                0 0 30px #00FFFF;
-            margin-bottom: 2rem;
-            letter-spacing: 0.05em;
         }
 
-        .loading-spinner {
-            width: 50px;
-            height: 50px;
-            border: 3px solid rgba(0, 245, 212, 0.1);
-            border-top-color: #00f5d4;
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
+        #arranque path {
+            fill: none;
+            stroke: currentColor;
+            stroke-linecap: round;
+            stroke-linejoin: round;
         }
 
-        .loading-text {
-            margin-top: 1.5rem;
-            color: rgba(255, 255, 255, 0.6);
-            font-size: 0.875rem;
-            letter-spacing: 0.1em;
-        }
+        /* Proporciones del kit, intactas: corchete 5, equis 13. */
+        #arranque .b { stroke-width: 5; }
+        #arranque .x { stroke-width: 13; }
 
-        @keyframes spin {
-            to {
-                transform: rotate(360deg);
-            }
+        /* Latido mínimo, sólo para que se note que algo ocurre. Sin giros ni glow. */
+        @keyframes arranque-latido { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+        #arranque svg { animation: arranque-latido 1.6s ease-in-out infinite; }
+
+        @media (prefers-reduced-motion: reduce) {
+            #arranque svg { animation: none; }
         }
     </style>
 </head>
 
 <body>
-    <!-- Loading Screen (visible mientras WASM carga) -->
-    <div id="loading-screen">
-        <div class="loading-brand">enerby.dev</div>
-        <div class="loading-spinner"></div>
-        <div class="loading-text">LOADING...</div>
+    <!-- Arranque: el glifo del kit mientras el WASM carga -->
+    <div id="arranque">
+        <svg viewBox="0 0 132 132" role="img" aria-label="enerby">
+            <path class="b" d="M31 15H18V101H31 M101 15H114V101H101" />
+            <path class="x" d="M46 36L86 80 M46 80L86 36" />
+        </svg>
     </div>
 
-    <!-- Dioxus monta aquí - HIDDEN by default to prevent FOUC -->
+    <!-- Dioxus monta aquí; oculto hasta que el CSS esté aplicado -->
     <div id="main"></div>
 
     <script>
@@ -119,7 +106,7 @@
 
         // Function to hide loading and show app with proper synchronization
         async function hideLoadingScreen() {
-            const loadingScreen = document.getElementById('loading-screen');
+            const loadingScreen = document.getElementById('arranque');
             const main = document.getElementById('main');
 
             if (loadingScreen && !loadingScreen.classList.contains('hidden')) {

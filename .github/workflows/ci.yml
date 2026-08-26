@@ -1,109 +1,67 @@
-# =============================================================================
-# GitHub Actions - Rust CI Workflow
-# =============================================================================
-# Runs on every push and PR to validate code quality
-# =============================================================================
+name: CI
 
-name: Rust CI
+# LA COSTURA (methodOS, LOOP-4): este workflow NO repite la lista de comandos del
+# justfile — la EJECUTA. `just ci` aquí y `just ci` en local son la misma orden, así
+# que no pueden divergir por descuido. Para cambiar el gate se edita el justfile.
+#
+# Sustituye (2026-08-22) al workflow anterior, que tenía cuatro jobs repitiendo los
+# comandos a mano y, peor, `continue-on-error: true` en clippy y fmt. Un gate que no
+# puede ponerse rojo no es un gate: el commit bd0e65f rompió la compilación y el CI lo
+# marcó como fallo sin que nadie lo mirara, mientras el sitio quedaba tres meses sin
+# desplegar.
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, "feat/**"]
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
+  # Mismas versiones que fija el devshell por flake.lock. Si cambia una, cambia la otra.
+  RUST_VERSION: "1.97.1"
+  GITLEAKS_VERSION: "8.30.1"
 
 jobs:
-  # ===========================================================================
-  # Check - Fast syntax and type checking
-  # ===========================================================================
-  check:
-    name: Check
+  gate:
+    name: just ci
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      
-      # FIXED: rust-toolchain, not rust-action
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
         with:
+          # gitleaks escanea el historial: sin esto sólo vería el último commit.
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          components: clippy, rustfmt
           targets: wasm32-unknown-unknown
 
-      - name: Cache Cargo
-        uses: actions/cache@v4
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: taiki-e/install-action@v2
         with:
-          path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-check-${{ hashFiles('**/Cargo.lock') }}
+          tool: just,cargo-audit
 
-      - name: Run cargo check
-        run: cargo check --all-features
+      # gitleaks NO está en el catálogo de taiki-e/install-action (verificado el
+      # 2026-08-22: manifests/gitleaks.json no existe), así que el paso anterior
+      # fallaría si se incluyera ahí. Se baja el release fijado por versión, que
+      # además es la misma que trae el devshell.
+      - name: Instalar gitleaks ${{ env.GITLEAKS_VERSION }}
+        run: |
+          curl -fsSL -o /tmp/gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          tar -xzf /tmp/gitleaks.tar.gz -C /usr/local/bin gitleaks
+          gitleaks version
 
-  # ===========================================================================
-  # Clippy - Linting
-  # ===========================================================================
-  clippy:
-    name: Clippy
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-          targets: wasm32-unknown-unknown
+      - name: Gate (idéntico a `just ci` en local)
+        run: just ci
 
-      - name: Run Clippy
-        run: cargo clippy --all-features -- -D warnings
-        continue-on-error: true  # Don't fail build on warnings for now
-
-  # ===========================================================================
-  # Format - Code formatting
-  # ===========================================================================
-  fmt:
-    name: Format
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-        continue-on-error: true  # Don't fail build on format issues
-
-  # ===========================================================================
-  # Test - Run tests
-  # ===========================================================================
-  test:
-    name: Test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Cargo
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-test-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Run tests
-        run: cargo test --all-features
+      - name: El gate detecta una regresión de contenido
+        run: just probar-gate

@@ -4,10 +4,10 @@
 use crate::components::atoms::{Badge, Button, ButtonVariant};
 use crate::components::layout_components::{Container, Grid, Section};
 use crate::components::molecules::{Card, SectionTitle};
+use crate::i18n::Language;
 use crate::routes::Route;
 use crate::utils::github_api::parse_github_url;
 use crate::utils::{ImageSource, get_project_image_url};
-use crate::i18n::Language;
 use dioxus::prelude::*;
 
 /// Project Status (P9-A4)
@@ -42,14 +42,14 @@ impl ProjectStatus {
 pub struct Project {
     pub id: &'static str,
     pub title: &'static str,
-    
+
     // Internal fields for localization - made pub for tests/construction
     pub description_en: &'static str,
     pub description_es: &'static str,
-    
+
     pub long_description_en: &'static str,
     pub long_description_es: &'static str,
-    
+
     pub technologies: Vec<&'static str>,
     pub status: ProjectStatus,
     pub github_url: Option<&'static str>,
@@ -81,13 +81,13 @@ pub fn get_projects() -> Vec<Project> {
         Project {
             id: "enerby-dev",
             title: "enerby.dev",
-            
+
             description_en: "Strategic SPA built with Rust and Dioxus (WASM). Demonstrating architecture-first frontend development.",
             description_es: "SPA estratégica construida con Rust y Dioxus (WASM). Demostrando desarrollo frontend basado en arquitectura.",
-            
+
             long_description_en: "More than a portfolio, this is a statement. Designed to bridge Systems Programming and UI/UX. \n\nStrategy: Leverage Rust's memory safety for bulletproof logic. \nPsychology: Sub-two-second interactivity to project immediate efficiency and trust. \nArchitecture: Strict Atomic Design where every component is an isolated, testable unit. It represents the fusion of 'Safe' and 'Fast'.",
             long_description_es: "Más que un portafolio, es una declaración de principios. Diseñado para unir la Programación de Sistemas con UI/UX. \n\nEstrategia: Utilizar la seguridad de memoria de Rust para una lógica a prueba de balas. \nPsicología: Interactividad instantánea para proyectar eficiencia y confianza absoluta. \nArquitectura: Diseño Atómico estricto donde cada componente es una unidad aislada. Representa la fusión de 'Seguro' y 'Rápido'.",
-            
+
             technologies: vec!["Rust", "Dioxus", "WASM", "Tailwind", "Atomic Design"],
             status: ProjectStatus::Featured,
             github_url: Some("https://github.com/enerBydev/enerby-dev"),
@@ -99,13 +99,13 @@ pub fn get_projects() -> Vec<Project> {
         Project {
             id: "oc-diagdoc",
             title: "oc_diagdoc",
-            
+
             description_en: "Advanced CLI for technical documentation. Includes integral verification and real-time dashboard.",
             description_es: "CLI avanzado para documentación técnica. Incluye verificación integral y dashboard en tiempo real.",
-            
+
             long_description_en: "Advanced CLI tool for extensive technical documentation projects. Features integral verification, real-time stats dashboard, hierarchical visualization, dependency analysis, and quantum diagnostics with auto-repair.",
             long_description_es: "Herramienta CLI avanzada para proyectos de documentación técnica extensos. Cuenta con verificación integral, panel de estadísticas en tiempo real, visualización jerárquica, análisis de dependencias y diagnóstico cuántico con auto-reparación.",
-            
+
             technologies: vec!["Rust", "CLI", "WalkDir", "Serde", "Clap"],
             status: ProjectStatus::Featured,
             github_url: Some("https://github.com/enerBydev/oc_diagdoc"),
@@ -117,13 +117,13 @@ pub fn get_projects() -> Vec<Project> {
         Project {
             id: "affinity-legacy-bridge",
             title: "Affinity Legacy Bridge",
-            
+
             description_en: "Bridge to run Affinity on Linux LTS using Bottles/Flatpak. Solution for systems with old GLIBC.",
             description_es: "Puente para ejecutar Affinity en Linux LTS usando Bottles/Flatpak. Solución para sistemas con GLIBC antiguo.",
-            
+
             long_description_en: "Installation kit using Bottles (Flatpak) as a bridge to run Affinity Photo/Designer/Publisher on Linux LTS systems with GLIBC 2.35. Contains isolated modern libraries (GLIBC 2.42+) without breaking the host system.",
             long_description_es: "Kit de instalación que usa Bottles (Flatpak) como puente para ejecutar Affinity Photo/Designer/Publisher en sistemas Linux LTS con GLIBC 2.35. Contiene bibliotecas aisladas modernas (GLIBC 2.42+) sin romper el sistema.",
-            
+
             technologies: vec!["Shell", "Flatpak", "Bottles", "Wine", "Linux"],
             status: ProjectStatus::Featured,
             github_url: Some("https://github.com/enerBydev/Affinity-Legacy-Bridge"),
@@ -135,13 +135,13 @@ pub fn get_projects() -> Vec<Project> {
         Project {
             id: "videoginiusai",
             title: "VideoGIniusAI",
-            
+
             description_en: "AI-powered video platform. Content automation with Nuxt 4, Vue.js, and Nitro/UnJS ecosystem.",
             description_es: "Plataforma de video con IA. Automatización con Nuxt 4, Vue.js y el ecosistema Nitro/UnJS.",
-            
+
             long_description_en: "Web application for video generation/edition using AI. Built with Nuxt 4 (Vue 3), utilizes Nitro for server-side logic and the UnJS toolchain for optimized performance. Integrates AI models to automate multimedia content creation.",
             long_description_es: "Aplicación web para generación/edición de video con IA. Construida con Nuxt 4 (Vue 3), utiliza Nitro para lógica de servidor y el toolchain UnJS para rendimiento optimizado. Integra modelos de IA para automatizar contenido.",
-            
+
             technologies: vec!["Nuxt 4", "Vue.js", "Nitro", "UnJS", "AI"],
             status: ProjectStatus::Active,
             github_url: Some("https://github.com/enerBydev/VideoGIniusAI"),
@@ -167,14 +167,14 @@ pub fn get_project_by_id(id: &str) -> Option<Project> {
 pub struct EnrichedProject {
     pub id: String,
     pub title: String,
-    
+
     // Localized fields
     pub description_en: String,
     pub description_es: String,
-    
+
     pub long_description_en: String,
     pub long_description_es: String,
-    
+
     pub technologies: Vec<String>,
     pub status: ProjectStatus,
     pub github_url: Option<String>,
@@ -218,20 +218,24 @@ impl From<Project> for EnrichedProject {
         Self {
             id: p.id.to_string(),
             title: p.title.to_string(),
-            
+
             description_en: p.description_en.to_string(),
             description_es: p.description_es.to_string(),
-            
+
             long_description_en: p.long_description_en.to_string(),
             long_description_es: p.long_description_es.to_string(),
-            
+
             technologies: p.technologies.iter().map(|t| t.to_string()).collect(),
             status: p.status,
             github_url: p.github_url.map(|s| s.to_string()),
             demo_url: p.demo_url.map(|s| s.to_string()),
             image_override: p.image_override.map(|s| s.to_string()),
             image_fallback: p.image_fallback.to_string(),
-            demo_url_source: if p.demo_url.is_some() { DemoUrlSource::Manual } else { DemoUrlSource::None },
+            demo_url_source: if p.demo_url.is_some() {
+                DemoUrlSource::Manual
+            } else {
+                DemoUrlSource::None
+            },
         }
     }
 }
@@ -257,50 +261,50 @@ pub fn enrich_project_with_github(project: Project) -> EnrichedProject {
     }
 
     // Try to get homepage from GitHub
-    if let Some(github_url) = &project.github_url {
-        if let Some((owner, repo)) = parse_github_url(github_url) {
-            // Trace logs
-            println!("enriching: {}", &project.id);
-            if let Ok(repo_info) = crate::utils::github_api::get_repo_info(&owner, &repo) {
-                println!("found repo: {}", &repo_info.full_name);
+    if let Some(github_url) = &project.github_url
+        && let Some((owner, repo)) = parse_github_url(github_url)
+    {
+        // Trace logs
+        println!("enriching: {}", project.id);
+        if let Ok(repo_info) = crate::utils::github_api::get_repo_info(&owner, &repo) {
+            println!("found repo: {}", repo_info.full_name);
 
-                // Enrich Homepage
-                if let Some(homepage) = repo_info.extract_homepage() {
-                    println!("updating demo_url: {}", &homepage);
-                    enriched.demo_url = Some(homepage);
-                    enriched.demo_url_source = DemoUrlSource::GitHub;
-                }
-
-                // Enrich Description (if available)
-                if let Some(desc) = &repo_info.description {
-                    println!("checking description: '{}'", desc);
-                    if !desc.is_empty() {
-                        println!("updating description");
-                        // GitHub descriptions are typically in English (or the repo's primary language)
-                        // We update the EN field and optionally sync ES or leave it
-                        enriched.description_en = desc.clone();
-                        // For now, if we get a better description from GitHub, we might want to use it for ES too 
-                        // if the original was empty or placeholder, but to be safe let's just update EN.
-                        // Or better: update both if we assume the GitHub desc is the "canonical" one.
-                        // Strategy: Update EN, leave ES as is (manual translation preserved).
-                    }
-                }
-
-                // Enrich Technologies/Topics (if available)
-                if !repo_info.topics.is_empty() {
-                    println!("merging topics: {:?}", &repo_info.topics);
-                    let mut new_techs = repo_info.topics.clone();
-                    for tech in &enriched.technologies {
-                        // Avoid duplicates (case-insensitive check)
-                        if !new_techs.iter().any(|t| t.eq_ignore_ascii_case(tech)) {
-                            new_techs.push(tech.clone());
-                        }
-                    }
-                    enriched.technologies = new_techs;
-                }
-            } else {
-                println!("repo not found: {}/{}", owner, repo);
+            // Enrich Homepage
+            if let Some(homepage) = repo_info.extract_homepage() {
+                println!("updating demo_url: {}", homepage);
+                enriched.demo_url = Some(homepage);
+                enriched.demo_url_source = DemoUrlSource::GitHub;
             }
+
+            // Enrich Description (if available)
+            if let Some(desc) = &repo_info.description {
+                println!("checking description: '{}'", desc);
+                if !desc.is_empty() {
+                    println!("updating description");
+                    // GitHub descriptions are typically in English (or the repo's primary language)
+                    // We update the EN field and optionally sync ES or leave it
+                    enriched.description_en = desc.clone();
+                    // For now, if we get a better description from GitHub, we might want to use it for ES too
+                    // if the original was empty or placeholder, but to be safe let's just update EN.
+                    // Or better: update both if we assume the GitHub desc is the "canonical" one.
+                    // Strategy: Update EN, leave ES as is (manual translation preserved).
+                }
+            }
+
+            // Enrich Technologies/Topics (if available)
+            if !repo_info.topics.is_empty() {
+                println!("merging topics: {:?}", repo_info.topics);
+                let mut new_techs = repo_info.topics.clone();
+                for tech in &enriched.technologies {
+                    // Avoid duplicates (case-insensitive check)
+                    if !new_techs.iter().any(|t| t.eq_ignore_ascii_case(tech)) {
+                        new_techs.push(tech.clone());
+                    }
+                }
+                enriched.technologies = new_techs;
+            }
+        } else {
+            println!("repo not found: {}/{}", owner, repo);
         }
     }
 
@@ -533,13 +537,13 @@ pub fn EnrichedProjectCard(
     let temp_project = Project {
         id: Box::leak(project.id.clone().into_boxed_str()),
         title: Box::leak(project.title.clone().into_boxed_str()),
-        
+
         description_en: Box::leak(project.description_en.clone().into_boxed_str()),
         description_es: Box::leak(project.description_es.clone().into_boxed_str()),
-        
+
         long_description_en: Box::leak(project.long_description_en.clone().into_boxed_str()),
         long_description_es: Box::leak(project.long_description_es.clone().into_boxed_str()),
-        
+
         technologies: project
             .technologies
             .iter()
@@ -567,7 +571,10 @@ pub fn EnrichedProjectCard(
     // Demo URL button label and tooltip based on source
     // Demo URL button label and tooltip based on source
     let (demo_label, demo_tooltip): (String, Option<&'static str>) = match project.demo_url_source {
-        DemoUrlSource::GitHub => (format!("{} 🔗", i18n.projects.btn_demo), Some(i18n.projects.tooltip_auto)),
+        DemoUrlSource::GitHub => (
+            format!("{} 🔗", i18n.projects.btn_demo),
+            Some(i18n.projects.tooltip_auto),
+        ),
         DemoUrlSource::Manual => (i18n.projects.btn_demo.to_string(), None),
         DemoUrlSource::None => ("".to_string(), None),
     };

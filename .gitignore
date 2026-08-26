@@ -53,10 +53,20 @@ coverage/
 # WASM Dev Artifacts
 *.wasm.map
 
-# AI / Editor Assistants
+# AI / Editor Assistants (methodOS: ningún CLAUDE.md; ver ARCHITECTURE.md)
 CLAUDE.md
 AGENTS.md
 .claude/
 
-# Local notes (project docs are tracked — only this file is personal)
-/docs/
+# docs/ SÍ se versiona: ahí vive la cola de trabajo (methodOS LOOP-3, el estado fuera
+# del contexto). La regla anterior ignoraba /docs/ entero mientras su propio comentario
+# decía que los docs del proyecto se trackean — y por eso docs/v2-estado.md llevaba tres
+# commits sin existir en git pese a que un mensaje afirmaba lo contrario (2026-08-22).
+
+# Nix / direnv
+.direnv/
+result
+result-*
+
+# Salida del prerenderizado (F02-T3)
+/dist-ssg/

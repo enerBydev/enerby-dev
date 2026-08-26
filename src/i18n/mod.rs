@@ -30,8 +30,8 @@ impl Language {
     /// Get the dictionary for this language
     pub fn dict(&self) -> Dictionary {
         match self {
-             Language::EN => locales::EN.clone(),
-             Language::ES => locales::ES.clone(),
+            Language::EN => locales::EN.clone(),
+            Language::ES => locales::ES.clone(),
         }
     }
     pub fn from_str(s: &str) -> Option<Self> {
@@ -48,7 +48,7 @@ impl Language {
 
 /// Global State for I18n
 /// Using a GlobalSignal to allow easy access and updates from anywhere.
-pub static I18N_CONFIG: GlobalSignal<I18nState> = Signal::global(|| I18nState::new());
+pub static I18N_CONFIG: GlobalSignal<I18nState> = Signal::global(I18nState::new);
 
 #[derive(Clone, Copy)]
 pub struct I18nState {
@@ -89,7 +89,10 @@ fn save_language_preference(_lang: Language) {
     #[cfg(target_arch = "wasm32")]
     if let Some(window) = web_sys::window() {
         if let Ok(Some(storage)) = window.local_storage() {
-            let val = match _lang { Language::EN => "en", Language::ES => "es" };
+            let val = match _lang {
+                Language::EN => "en",
+                Language::ES => "es",
+            };
             let _ = storage.set_item(STORAGE_KEY, val);
         }
     }
@@ -102,7 +105,7 @@ fn load_language_preference() -> Option<Language> {
             // Explicitly annotate type to avoid E0282 and E0277
             let item_result: Result<Option<String>, _> = storage.get_item(STORAGE_KEY);
             if let Ok(Some(val)) = item_result {
-               return Language::from_str(&val);
+                return Language::from_str(&val);
             }
         }
     }
@@ -113,11 +116,11 @@ fn load_language_preference() -> Option<Language> {
 #[cfg(target_arch = "wasm32")]
 fn detect_browser_language() -> Language {
     if let Some(window) = web_sys::window() {
-        let navigator = window.navigator(); 
+        let navigator = window.navigator();
         if let Some(lang) = navigator.language() {
-             if let Some(detected) = Language::from_str(&lang) {
-                 return detected;
-             }
+            if let Some(detected) = Language::from_str(&lang) {
+                return detected;
+            }
         }
     }
     Language::EN
@@ -143,7 +146,7 @@ mod tests {
     fn test_dict_mock_access() {
         let en_dict = Language::EN.dict();
         let es_dict = Language::ES.dict();
-        
+
         assert_eq!(en_dict.nav.home, "Home");
         assert_eq!(es_dict.nav.home, "Inicio");
     }
