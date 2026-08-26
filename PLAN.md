@@ -400,8 +400,9 @@ Objetivo: que no quede un solo color, fuente o efecto fuera de la marca. Fea per
   *Acepta:* una búsqueda de emojis sobre `src/` no devuelve nada.
 
 - [ ] **F06-T7 · Página `/x`** ⬜
-  Quién es la incógnita. El titular ya lo escribió el kit: `x = { rene, xlean, enerby }`.
-  Absorbe el contacto; `/contact` deja de ser ruta y pasa al pie.
+  Quién está detrás de la `x`. El titular ya lo escribió el kit:
+  `x = { rene, xlean, enerby }`. Absorbe el contacto; `/contact` deja de ser ruta y
+  pasa al pie.
   *Acepta:* `/x` responde y `/contact` redirige.
 
 **Puerta de fase:** cero contenido en `.rs`, cero emojis, cero texto sin revisar.

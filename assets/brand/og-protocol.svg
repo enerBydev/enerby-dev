@@ -1,7 +1,8 @@
 <!-- Copia vendorizada del banner `protocol` del kit, con una diferencia deliberada:
-     se retiró la línea "la incógnita encapsulada." a petición de Rene (2026-08-26).
-     El original en enerBydev/enerby-brand la conserva; si el kit se regenera, hay que
-     volver a retirarla aquí o regenerarlo sin ella. -->
+     se retiró su línea de lema (2026-08-26, decisión de Rene: era texto de ejemplo y
+     lo que importa del kit es el lenguaje visual, no esa frase). El original en
+     enerBydev/enerby-brand la conserva; si el kit se regenera hay que volver a
+     retirarla aquí, o regenerarlo sin ella. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <title>enerby brand asset</title>
   <desc>Original enerby identity based on the continuous rounded x enclosed in programming brackets.</desc>
