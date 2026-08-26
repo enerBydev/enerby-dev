@@ -285,8 +285,8 @@ Objetivo: que no quede un solo color, fuente o efecto fuera de la marca. Fea per
   *Acepta:* `rg 'glitch|scanline|grain' src/` no devuelve nada.
 
 - [ ] **F03-T6 · Rediseñar `construction.rs`** ⬜
-  Title card de marca: glifo `[x]`, wordmark SVG, `la incógnita encapsulada.`, y una línea
-  honesta de estado. Sin las animaciones de glitch actuales.
+  Title card de marca: glifo `[x]`, wordmark en SVG y una línea honesta de estado.
+  Sin las animaciones de glitch actuales.
   *Acepta:* `dx serve --features construction` muestra la portada nueva.
 
 - [ ] **F03-T7 · Publicar la portada de obra** 👤
@@ -391,7 +391,7 @@ Objetivo: que no quede un solo color, fuente o efecto fuera de la marca. Fea per
 
 - [ ] **F06-T5 · Reescribir el diccionario i18n** ⬜
   Con la voz del kit: minúscula, precisa, sin adjetivos de venta. El kit ya fijó el
-  registro — `identity://enerby`, `la incógnita encapsulada.`,
+  registro — `identity://enerby`, `[x] / dev`,
   `software · systems · ai · internet culture`.
   *Acepta:* ningún string de la v1 sobrevive sin revisar.
 

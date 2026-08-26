@@ -106,13 +106,6 @@ const CSS_OBRA: &str = r#"
     border: 1px solid rgba(0, 255, 255, 0.14);
 }
 
-.obra-lema {
-    font-family: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
-    font-size: 0.78rem;
-    color: var(--muted);
-    margin: 0;
-}
-
 .obra-sello {
     position: absolute;
     font-family: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
@@ -135,10 +128,9 @@ const CSS_OBRA: &str = r#"
 .obra-wordmark { animation: obra-sube 0.4s ease-out 0.68s both; }
 .obra-token    { animation: obra-sube 0.4s ease-out 0.76s both; }
 .obra-estado   { animation: obra-sube 0.4s ease-out 0.84s both; }
-.obra-lema     { animation: obra-sube 0.4s ease-out 0.92s both; }
 
 @media (prefers-reduced-motion: reduce) {
-    .obra-corchete, .obra-equis, .obra-wordmark, .obra-token, .obra-estado, .obra-lema {
+    .obra-corchete, .obra-equis, .obra-wordmark, .obra-token, .obra-estado {
         animation: none;
     }
     .obra-corchete { stroke-dashoffset: 0; }
@@ -180,8 +172,6 @@ pub fn ConstructionOverlay() -> Element {
                 p { class: "obra-token", "[x] / dev" }
 
                 p { class: "obra-estado", "reconstrucción en curso" }
-
-                p { class: "obra-lema", "la incógnita encapsulada." }
             }
 
             span { class: "obra-sello obra-sello-id", "enerby.dev" }
