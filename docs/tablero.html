@@ -193,13 +193,13 @@
     <div class="progress">
       <div class="progress-head">
         <span class="progress-label">PROGRESO GLOBAL</span>
-        <span class="progress-count"><b>23</b> / 56 hechas · 3 retiradas · fase activa: <b>03</b></span>
+        <span class="progress-count"><b>25</b> / 56 hechas · 3 retiradas · fase activa: <b>03</b></span>
       </div>
       <div class="bars">
         <div class="bar"><span class="bar-name">F00</span><span class="bar-track"><span class="bar-fill" style="width:86%"></span></span><span class="bar-n">6/7</span></div>
         <div class="bar"><span class="bar-name">F01</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><span class="bar-n">7/7</span></div>
         <div class="bar"><span class="bar-name">F02</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><span class="bar-n">3/3</span></div>
-        <div class="bar active"><span class="bar-name">F03</span><span class="bar-track"><span class="bar-fill" style="width:57%"></span></span><span class="bar-n">4/7</span></div>
+        <div class="bar active"><span class="bar-name">F03</span><span class="bar-track"><span class="bar-fill" style="width:86%"></span></span><span class="bar-n">6/7</span></div>
         <div class="bar"><span class="bar-name">F04</span><span class="bar-track"><span class="bar-fill" style="width:0%"></span></span><span class="bar-n">0/6</span></div>
         <div class="bar"><span class="bar-name">F05</span><span class="bar-track"><span class="bar-fill" style="width:0%"></span></span><span class="bar-n">0/6</span></div>
         <div class="bar"><span class="bar-name">F06</span><span class="bar-track"><span class="bar-fill" style="width:0%"></span></span><span class="bar-n">0/7</span></div>
@@ -233,8 +233,8 @@
 
     <div class="next">
       <span class="next-k">SIGUIENTE</span>
-      <p class="next-v">F03-T6 · desbloqueado — rediseñar la portada de obra</p>
-      <p class="next-d">Los tres pipelines verdes y verificados. El beacon de Web Analytics resultó <b style="color:var(--aqua);font-weight:400">no ser un defecto</b>: en producción responde 204 con CORS correcto, y sólo se rechaza en dominios de preview, que es su comportamiento esperado. Producción, verificada en los dos motores sin filtro: 0 errores de consola.</p>
+      <p class="next-v">F03-T7 · decisión tuya: llevar la rama a <code style="font-family:var(--mono);color:var(--aqua)">main</code></p>
+      <p class="next-d">Es lo único que falta de la fase 03, y toca producción. Pages ya está configurado para que <b style="color:var(--aqua);font-weight:400">producción</b> construya con <code style="font-family:var(--mono);color:var(--aqua)">FEATURES=construction</code> —la portada de obra— y los <b style="color:var(--aqua);font-weight:400">previews</b> sin ella, para seguir viendo el sitio real. El efecto colateral: <code style="font-family:var(--mono);color:var(--aqua)">main</code> pasa a llevar la v2 a medias, aunque el público sólo vea la portada.</p>
     </div>
   </header>
   <!-- ============ F00 ============ -->  <!-- ============ F00 ============ -->
@@ -448,9 +448,9 @@
       <span class="task-id">F03-T3</span>
       <div class="task-main">
         <span class="task-t">Favicon e iconos</span>
-        <span class="task-a">Derivados del símbolo, más manifest con theme_color #050809. · <b>acepta:</b> la pestaña muestra [x] en aqua sobre ink</span>
+        <span class="task-a">Derivados del símbolo: .ico multi-tamaño más 32/180/512, glifo aqua sobre ink para que se lea igual en pestaña clara y oscura. · <b>medido:</b> cableados en las dos variantes de App()</span>
       </div>
-      <span class="pill">PENDIENTE</span>
+      <span class="pill done">HECHO</span>
     </div>
 
     <div class="task">
@@ -466,7 +466,7 @@
       <span class="task-id">F03-T5</span>
       <div class="task-main">
         <span class="task-t">Purgar el RSX cyberpunk</span>
-        <span class="task-a">Fuera scanlines, grain, cyber-grid, neon-text, glass, GlitchText y los 169 renglones de animations.rs. · <b>medido:</b> rg no encuentra nada fuera de construction.rs</span>
+        <span class="task-a">Fuera scanlines, grain, cyber-grid, neon-text, glass, GlitchText y animations.rs — y también el cyberpunk de index.html, que no es RSX y la purga no alcanzó: Orbitron remota, degradado y un spinner en un quinto color. · <b>medido:</b> index.html sin ninguna petición externa</span>
       </div>
       <span class="pill done">HECHO</span>
     </div>
@@ -475,9 +475,9 @@
       <span class="task-id">F03-T6</span>
       <div class="task-main">
         <span class="task-t">Rediseñar la portada de obra</span>
-        <span class="task-a">Title card de marca en construction.rs: glifo, wordmark SVG, tagline, estado honesto. · <b>acepta:</b> dx serve --features construction la muestra</span>
+        <span class="task-a">Retícula de 38 px, los dos rieles, el glifo con sus proporciones, wordmark en trazados y el ritual de apertura con corte duro. · <b>medido:</b> MONTADO y 0 errores en Chromium y Firefox</span>
       </div>
-      <span class="pill">PENDIENTE</span>
+      <span class="pill done">HECHO</span>
     </div>
 
     <div class="task">
