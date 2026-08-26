@@ -3,15 +3,14 @@
 La cola vive aquí, fuera del contexto de cualquier sesión (methodOS LOOP-3).
 El detalle de cada tarea está en [`PLAN.md`](../PLAN.md); esto es sólo el estado.
 
-**Rama:** `feat/v2-anthology` · **Actualizado:** 2026-08-26 (VM on-demand, sin preempciones)
+**Rama:** `feat/v2-anthology` · **Actualizado:** 2026-08-26 · **Producción:** portada de obra en vivo
 
 ---
 
 ## Unidad en curso
 
-`F03-T7` — publicar la portada de obra en producción. Todo lo demás de la fase 03 está
-cerrado. Falta el único paso que toca producción: llevar la rama a `main` para que Pages
-construya con `FEATURES=construction`.
+`F04` — tipografía y ritual de apertura: autoalojar las fuentes y sacar el wordmark del
+hero a SVG. **La fase 03 está cerrada entera.**
 
 ## Hecho
 
@@ -39,10 +38,11 @@ construya con `FEATURES=construction`.
 | F03-T5 · Purgar el RSX cyberpunk | `559397e` · `fe8a1cf` | sin restos en RSX **ni en index.html** |
 | F03-T3 · Favicon e iconos | `fe8a1cf` | glifo aqua sobre ink en 32/180/512 + .ico |
 | F03-T6 · Rediseñar la portada de obra | `fe8a1cf` | MONTADO y 0 errores en Chromium y Firefox |
+| F03-T7 · Publicar la portada en producción | `805aace` | enerby.dev sirve la obra; cabeceras aplicándose |
 
 ## Pendiente de decisión humana
 
-- **F03-T7** · publicar la portada de obra en producción — cambia lo que ve el público.
+*(nada abierto)*
 - **F08-T4 · retirada.** Rene confirmó que `enerby-dev` no necesita `cf-deploy`: el proyecto está git-conectado y el build propio de Pages ya funciona (7m30s). El despliegue no pasa por Actions, así que no hace falta ningún token en secretos de repo.
 
 ---
@@ -274,3 +274,39 @@ directorio que el usuario no puede crear — venía con `/run/user/0`, el de roo
 Login dando un UID dinámico. Arreglado en dos capas (el `.bashrc` de la máquina y
 `cargar-secretos.sh` en methodOS), y el script ahora distingue «no puedo leer el secreto»
 de «gcloud no arranca».
+
+---
+
+## F03-T7 — producción, el 2026-08-26
+
+`feat/v2-anthology` fusionada a `main` (21 commits) y desplegada. **Producción no muestra
+la v2**: Pages tiene `FEATURES=construction` fijada por entorno, así que `main` construye
+la portada de obra para el público mientras los previews de rama siguen mostrando el sitio
+real. La v2 a medias viaja en el tronco pero no se ve.
+
+Lo que se arregló en producción de paso, y llevaba roto desde junio:
+
+- **El build volvía a funcionar.** Estaba en timeout desde el 2026-06-06; ahora compila en
+  7m30s porque `dx` se compila sin optimizar — ningún binario preconstruido corre sobre la
+  glibc 2.35 de la imagen de Pages.
+- **Las cabeceras de seguridad se aplican por primera vez.** Verificado contra
+  `enerby.dev`: `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` y
+  `COOP`, con cache diferenciado.
+- **`index.html` ya no pide Orbitron a Google Fonts.** La única petición externa que queda
+  es el beacon de analytics de Cloudflare.
+
+Verificado con motor real en los dos motores: `MONTADO`, **0 errores de consola**.
+
+## El origen del fallo de `XDG_RUNTIME_DIR`, resuelto
+
+No estaba arreglado: el shell seguía recibiendo `/run/user/0`. La fuente es
+`/etc/systemd/system/tmux-dev.service`, que usa `Environment=XDG_RUNTIME_DIR=/run/user/%U`
+con la intención correcta —no fijar el número, porque OS Login puede renumerar—, pero
+**systemd expande `%U` al cargar la unidad y cae a 0 cuando el usuario viene de NSS**
+(`google_oslogin`). El servidor tmux nace con el valor de root y todos sus paneles lo
+heredan.
+
+Arreglado en `/usr/local/bin/tmux-restaurar.sh`, resolviendo el UID en ejecución con
+`id -u`. **No se reinició el servicio**: eso mataría la sesión en curso; surte efecto al
+próximo arranque. Hasta entonces, y después, los dos guardias de `cargar-secretos.sh` lo
+cubren — el mío más el respaldo bajo `TMPDIR` que añadió Rene en `243aa66`.
