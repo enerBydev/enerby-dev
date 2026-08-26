@@ -43,7 +43,10 @@ mod prerender;
 use routes::Route;
 
 // Assets
+// Los iconos salen del símbolo [x] del kit: glifo aqua sobre System Ink, que se lee
+// igual en una pestaña clara y en una oscura. Generados el 2026-08-26 (F03-T3).
 const FAVICON: Asset = asset!("/assets/favicon.ico");
+const ICONO_APPLE: Asset = asset!("/assets/icons/icon-180.png");
 const TAILWIND_CSS: Asset = asset!("/assets/tailwind.css");
 
 #[cfg(not(feature = "prerender"))]
@@ -71,6 +74,8 @@ fn main() {
 fn App() -> Element {
     rsx! {
         document::Link { rel: "icon", href: FAVICON }
+        document::Link { rel: "apple-touch-icon", href: ICONO_APPLE }
+        document::Meta { name: "theme-color", content: "#050809" }
         document::Stylesheet { href: TAILWIND_CSS }
         document::Title { "{config::SITE.title}" }
         document::Meta {
@@ -92,6 +97,8 @@ fn App() -> Element {
 fn App() -> Element {
     rsx! {
         document::Link { rel: "icon", href: FAVICON }
+        document::Link { rel: "apple-touch-icon", href: ICONO_APPLE }
+        document::Meta { name: "theme-color", content: "#050809" }
         document::Stylesheet { href: TAILWIND_CSS }
         document::Title { "{config::SITE.title}" }
         document::Meta {
