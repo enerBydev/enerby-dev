@@ -267,8 +267,12 @@ tarde», no «se perdió». Un fallo del aviso no tumba la petición, porque el 
 
 **Turnstile se carga al primer foco**, no al abrir la página: es un script de un tercero con
 su propio iframe, y cargarlo siempre significa que todo el que pasa por Servicios lo
-descarga aunque nunca vaya a escribir. Y `enviar` espera al token hasta nueve segundos, para
-que quien rellena rápido no reciba un «no se pudo verificar» que no es culpa suya.
+descarga aunque nunca vaya a escribir. Y `enviar` espera al token **solo mientras el widget
+pueda entregarlo solo**: mientras carga, y un margen corto de 1,5 s justo después de pintarse,
+porque a mucha gente Turnstile la deja pasar sin casilla y ese token llega unos cientos de
+milisegundos más tarde. Pasado eso la pelota es de la persona y seguir esperando sería fingir.
+(La versión anterior esperaba nueve segundos fijos mirando solo el reloj, y ahí nació el
+defecto de «Enviando…» que no enviaba.)
 
 **Sin secreto de Turnstile, el formulario se CIERRA.** La primera versión envolvía la
 verificación en `if (config.turnstileSecret)`, así que un despliegue al que le faltara la
@@ -322,11 +326,32 @@ Medido en producción el 2026-08-27: quien no la marcaba y pulsaba Enviar veía 
 llegar— y después leía «No se pudo verificar que no eres un bot. Recarga la página». Recargar
 no arregla nada; lo que faltaba era marcar la casilla, y eso no se decía en ninguna parte.
 
-Tres piezas lo cierran. El widget tiene **estado** (`cargando · pendiente · listo · roto`) en
-vez de un booleano, porque con un booleano no se distingue «aún cargando» —donde esperar sí
-sirve— de «esperando a que marques» —donde no—. `enviar()` **no llama a la API sin token**:
-avisa y lleva la vista al widget. Y `error-callback` y `timeout-callback` existen, porque
-antes un widget que fallaba era silencio absoluto con el botón habilitado.
+Tres piezas lo cierran. El widget tiene **estado** (`inactivo · cargando · pendiente · listo ·
+roto`) en vez de un booleano, porque con un booleano no se distingue «aún cargando» —donde
+esperar sí sirve— de «esperando a que marques» —donde no—. `enviar()` **no llama a la API sin
+token**: avisa, lleva la vista al widget y le pone el foco al aviso. Y `error-callback` y
+`timeout-callback` existen, porque antes un widget que fallaba era silencio absoluto con el
+botón habilitado.
+
+Y tres más que salieron de una revisión adversarial, todas medidas:
+
+- **El guardia de doble envío**, que la primera versión de este arreglo quitó sin querer al
+  mover `enviando = true` detrás de la espera. Tres clics durante la carga producían **tres
+  POST con el mismo token**: el primero llegaba a la base y avisaba, los otros dos lo quemaban
+  y devolvían «caducó, vuelve a enviarlo» — así que lo último que veía la persona era un error
+  pidiéndole reenviar un mensaje ya recibido. Ahora el botón se bloquea también durante la
+  espera, pero diciendo «Comprobando…» y no «Enviando…»: bloqueado sí, mintiendo no.
+- **Un plazo de carga de 8 s.** El `onerror` de un `<script>` solo cubre el fallo de red: un
+  proxy que responde 200 con una página de bloqueo se parsea y falla por otra vía. Sin plazo,
+  el estado se quedaba en `cargando` para siempre y el aviso mandaba a marcar una casilla que
+  no estaba en la página — el mismo defecto con otra lengua, y otra vez a los 9,4 s.
+- **`error-callback` mira el código.** Los `300***` y `600***` son transitorios y Turnstile los
+  reintenta solo; tratarlos como `roto` convertía un parpadeo de red en un formulario muerto
+  para el resto de la sesión.
+
+El mensaje del servidor para un token caducado ya no promete que «se renueva sola»: en modo
+*managed* eso era **falso** —`reset` repinta la casilla sin marcar— y quien lo leía pulsaba
+Enviar para recibir «te falta marcar la casilla». Dos mensajes seguidos que se contradicen.
 
 En el servidor, `missing-input-response` tiene rama propia: no es un token que caducó, es que
 no hubo ninguno, y mandar a «reenviar, se renueva sola» invita a repetir lo que acaba de

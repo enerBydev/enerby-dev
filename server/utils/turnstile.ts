@@ -207,9 +207,12 @@ export function clasificarFalloTurnstile(codigos: string[]): FalloTurnstile {
   if (hay(TOKEN_MUERTO)) {
     return {
       statusCode: 400,
-      // Es cierto que se renueva sola: al fallar, el formulario limpia el token y
-      // llama a `turnstile.reset`, que vuelve a disparar el callback.
-      message: 'La verificación caducó o ya se usó. Vuelve a enviarlo: se renueva sola.',
+      // «Se renueva sola» era FALSO en modo *managed*, que es el que usa este sitio:
+      // `turnstile.reset` repinta la casilla SIN MARCAR, no entrega un token nuevo.
+      // Quien leía «vuelve a enviarlo» pulsaba Enviar y recibía «te falta marcar la
+      // casilla» — dos mensajes seguidos que se contradicen. El comentario afirmaba
+      // que era cierto, que es la peor clase de error: nadie vuelve a mirarlo.
+      message: 'La verificación caducó. Vuelve a marcar la casilla y envía otra vez.',
       registrar: false,
     }
   }

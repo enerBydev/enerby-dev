@@ -46,11 +46,11 @@ describe('clasificarFalloTurnstile', () => {
     // es «inválido O CADUCADO»; `timeout-or-duplicate` es reutilización.
     const r = clasificarFalloTurnstile(['invalid-input-response'])
     assert.equal(r.statusCode, 400)
-    assert.match(r.message, /caducó o ya se usó/)
+    assert.match(r.message, /caducó/i)
   })
 
   it('un token reutilizado da el mismo mensaje', () => {
-    assert.match(clasificarFalloTurnstile(['timeout-or-duplicate']).message, /caducó o ya se usó/)
+    assert.match(clasificarFalloTurnstile(['timeout-or-duplicate']).message, /caducó/i)
   })
 
   it('un token que nunca llegó manda a MARCAR LA CASILLA, no a reenviar', () => {
@@ -70,12 +70,30 @@ describe('clasificarFalloTurnstile', () => {
     assert.equal(r.registrar, false)
   })
 
-  it('un token caducado NO manda a marcar la casilla: ya está marcada', () => {
-    // El espejo de la anterior. Sin esto, un arreglo perezoso —dar el mensaje de
-    // la casilla a los tres códigos— dejaría las dos pruebas verdes y le diría a
-    // quien SÍ marcó que marque otra vez.
+  it('un token caducado dice que CADUCÓ; el que nunca existió, no', () => {
+    // El espejo de la anterior. Sin esto, un arreglo perezoso —dar el mismo mensaje
+    // a los tres códigos— dejaría las dos pruebas verdes y le diría a quien SÍ marcó
+    // exactamente lo mismo que a quien no marcó.
+    //
+    // Los dos mencionan la casilla, porque en modo *managed* los dos se resuelven
+    // marcándola; lo que NO pueden compartir es el diagnóstico.
     for (const c of ['invalid-input-response', 'timeout-or-duplicate']) {
-      assert.doesNotMatch(clasificarFalloTurnstile([c]).message, /casilla/i, c)
+      assert.match(clasificarFalloTurnstile([c]).message, /caducó/i, c)
+    }
+    assert.doesNotMatch(clasificarFalloTurnstile(['missing-input-response']).message, /caducó/i)
+  })
+
+  it('ningún mensaje promete que la verificación «se renueva sola»', () => {
+    // Lo prometía, y era falso en modo *managed*: `reset` repinta la casilla sin
+    // marcar. El comentario del código afirmaba que sí era cierto.
+    for (const c of [
+      'invalid-input-response',
+      'timeout-or-duplicate',
+      'missing-input-response',
+      'invalid-input-secret',
+      'internal-error',
+    ]) {
+      assert.doesNotMatch(clasificarFalloTurnstile([c]).message, /se renueva sola/i, c)
     }
   })
 

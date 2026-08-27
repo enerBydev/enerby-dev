@@ -241,6 +241,33 @@ Arreglado en las dos capas: el cliente no envía sin token y dice qué falta; el
 «no hubo token» de «el token caducó». Con gate en el recorrido, probado en rojo — y el primer
 intento de ese gate era un falso verde que hubo que rehacer.
 
+### Y una cuarta revisión, sobre el arreglo del formulario
+
+Encontró que **mi arreglo introducía dos defectos nuevos**, los dos medidos con un doble de
+`window.turnstile`:
+
+- **Quité sin querer el guardia de doble envío.** Al mover `enviando = true` detrás de la
+  espera, el botón quedaba habilitado durante ella: tres clics separados 300 ms daban **tres
+  POST con el mismo token**. El primero llegaba; los otros dos lo quemaban y devolvían
+  «caducó, vuelve a enviarlo», de modo que la persona reenviaba un mensaje ya recibido.
+- **El estado se quedaba en `cargando` para siempre** con un proxy que responde 200 con una
+  página de bloqueo, o si `render` lanzaba — y ahí el aviso mandaba a marcar una casilla que
+  no existía, a los 9,4 s. El mismo defecto con otra lengua.
+
+Y que **mi gate no servía**: solo comprobaba ausencias, así que pasaba en verde con cuatro
+regresiones distintas, incluida `if (true)` en el guardia — o sea, con el formulario incapaz
+de enviar nada nunca. Rehecho con un doble de Turnstile y casos positivos: hoy son **doce**
+comprobaciones, y cada una se ha visto fallar.
+
+Escribir bien ese gate destapó **un defecto que nadie había reportado**: quien pulsaba Enviar
+mientras el widget cargaba recibía «marca la casilla» aunque el widget se auto-resolviera 300
+ms después, sin casilla ninguna. De ahí el margen de 1,5 s tras pintarse.
+
+Queda un hueco declarado y sin gate, dicho en el propio código: el default de
+`faltaVerificacion()` es defensa en profundidad y no se puede cazar con una prueba de
+comportamiento, porque el estado que protegería ya es inalcanzable gracias al plazo de carga.
+Un ⊘ honesto vale más que un ✅ falso.
+
 ### Un hueco heredado que conviene saber
 
 `just typecheck` **no comprueba tipos**. `tsconfig.json` tiene `"files": []` y solo
