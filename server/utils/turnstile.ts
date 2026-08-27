@@ -36,18 +36,31 @@ export const SIN_RESPUESTA = 'sin-respuesta'
 const REINTENTABLE = [SIN_RESPUESTA, 'internal-error']
 
 /**
- * El token no vale: caducado, ya usado, o nunca llegó.
+ * No hubo token: el visitante no llegó a completar la verificación.
+ *
+ * ═══ POR QUÉ NO ES LO MISMO QUE UN TOKEN MUERTO ═══
+ *
+ * Porque la instrucción que resuelve cada caso es distinta, y darle la del otro no
+ * lleva a ninguna parte. En modo *managed* el widget pinta una casilla que HAY QUE
+ * MARCAR; quien no la marca y pulsa Enviar no tiene un token caducado, no tiene
+ * ninguno. Decirle «caducó o ya se usó, vuelve a enviarlo» le invita a repetir
+ * exactamente lo que acaba de fallar, y a repetirlo indefinidamente.
+ *
+ * Medido en producción el 2026-08-27: rellenar, no marcar la casilla y enviar daba
+ * diez segundos de «Enviando…» y después una acusación de bot. Ese es el defecto
+ * que este reparto separa.
+ */
+const SIN_MARCAR = ['missing-input-response']
+
+/**
+ * El token no vale: caducado o ya usado.
  *
  * `invalid-input-response` es el código de «inválido O CADUCADO» — no
  * `timeout-or-duplicate`, que es el de reutilización. La primera versión colgó el
  * mensaje de «caducó» del código equivocado, así que el caso más común —dejar el
  * formulario abierto más de cinco minutos— no llegaba a él.
- *
- * `missing-input-response` es el token vacío: el widget nunca llegó a pintarse.
- * Es exactamente lo que pasaba cuando a `enerbydev.pages.dev` le faltaba estar en
- * la lista de dominios, y entonces el visitante recibía la acusación de bot.
  */
-const TOKEN_MUERTO = ['timeout-or-duplicate', 'invalid-input-response', 'missing-input-response']
+const TOKEN_MUERTO = ['timeout-or-duplicate', 'invalid-input-response']
 
 /**
  * Los códigos de una respuesta de `siteverify`, o el centinela si no hubo respuesta
@@ -176,6 +189,18 @@ export function clasificarFalloTurnstile(codigos: string[]): FalloTurnstile {
         'La verificación no responde ahora mismo. Vuelve a intentarlo en un minuto, o escríbeme al correo que hay debajo.',
       reintentarEn: 60,
       registrar: true,
+    }
+  }
+
+  // Antes que TOKEN_MUERTO: «no hay token» es más específico que «el token no
+  // vale», y si por lo que sea llegaran los dos códigos, la instrucción útil es la
+  // de marcar la casilla.
+  if (hay(SIN_MARCAR)) {
+    return {
+      statusCode: 400,
+      message:
+        'Te falta marcar la casilla «Verifique que es un ser humano», justo encima del botón. Márcala y vuelve a enviar.',
+      registrar: false,
     }
   }
 

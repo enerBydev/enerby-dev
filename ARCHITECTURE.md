@@ -315,6 +315,29 @@ sin romper producción. La primera versión colgaba el mensaje de «caducó» de
 `invalid-input-response`, caía en el genérico de «no eres un bot». Nada lo delataba. Ahora
 lo cubre una tabla de casos en `pruebas/`, probada también en rojo.
 
+**El formulario NO se envía sin verificación, y dice qué falta.** El widget está en modo
+*managed*: para muchos visitantes no se resuelve solo, pinta una casilla que hay que marcar.
+Medido en producción el 2026-08-27: quien no la marcaba y pulsaba Enviar veía el botón en
+«Enviando…» **diez segundos y medio** —sin enviar nada, esperando un token que ya no iba a
+llegar— y después leía «No se pudo verificar que no eres un bot. Recarga la página». Recargar
+no arregla nada; lo que faltaba era marcar la casilla, y eso no se decía en ninguna parte.
+
+Tres piezas lo cierran. El widget tiene **estado** (`cargando · pendiente · listo · roto`) en
+vez de un booleano, porque con un booleano no se distingue «aún cargando» —donde esperar sí
+sirve— de «esperando a que marques» —donde no—. `enviar()` **no llama a la API sin token**:
+avisa y lleva la vista al widget. Y `error-callback` y `timeout-callback` existen, porque
+antes un widget que fallaba era silencio absoluto con el botón habilitado.
+
+En el servidor, `missing-input-response` tiene rama propia: no es un token que caducó, es que
+no hubo ninguno, y mandar a «reenviar, se renueva sola» invita a repetir lo que acaba de
+fallar.
+
+Lo vigila el recorrido, y el gate se probó en rojo: con el defecto de vuelta, las tres
+comprobaciones fallan y el reloj marca 9,4 s. La **primera** versión de ese gate no se ponía
+roja —buscaba la palabra «casilla» en todo el formulario, y ese texto ya estaba antes de
+pulsar— así que ancla en `[data-aviso="error"]` y espera 13 s antes de dar por buena la
+ausencia de peticiones, porque el defecto tardaba diez en producirla.
+
 **Los dominios del widget son los que de verdad sirven el sitio**: el apex, `pages.dev` y
 los dos locales. `www` no está porque redirige, y allí el widget no llega a pintarse. Con
 `pages.dev` fuera de la lista, el formulario fallaba ahí con «no es posible conectarse al

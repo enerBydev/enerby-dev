@@ -224,6 +224,23 @@ no se renderizaba como fila.
 *declaraba* una propiedad que no tenía. No fallos de lógica: fallos de honestidad del
 comentario. Y el comentario es lo único que la siguiente persona va a leer.
 
+### Y el defecto que Rene cazó: el formulario acusaba a quien no había hecho nada
+
+Reportado el 2026-08-27 y reproducido en producción con motores reales antes de tocar nada:
+rellenar el formulario, no marcar la casilla de Turnstile y pulsar Enviar daba **10,6 segundos
+de «Enviando…»** —sin enviar nada— y después *«No se pudo verificar que no eres un bot.
+Recarga la página e inténtalo otra vez.»* Salía una petición real, HTTP 400.
+
+Antes de culparlo al sitio se descartó el entorno: en el mismo navegador headless, la misma
+IP y el mismo instante, la clave de prueba pública de Cloudflare entregaba token en 3 s y la
+real no lo entregaba nunca. Y la clave real dibuja bien su casilla —comprobado ampliando la
+captura; a escala 1:1 yo la había dado por ausente, y me equivoqué—. O sea: el widget
+funciona; lo roto era el flujo alrededor.
+
+Arreglado en las dos capas: el cliente no envía sin token y dice qué falta; el servidor separa
+«no hubo token» de «el token caducó». Con gate en el recorrido, probado en rojo — y el primer
+intento de ese gate era un falso verde que hubo que rehacer.
+
 ### Un hueco heredado que conviene saber
 
 `just typecheck` **no comprueba tipos**. `tsconfig.json` tiene `"files": []` y solo

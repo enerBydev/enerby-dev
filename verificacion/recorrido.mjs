@@ -324,5 +324,87 @@ if (!BASE.includes('127.0.0.1') && !BASE.includes('localhost')) {
   await nav.close()
 }
 
+// ── el formulario NO puede enviarse sin verificación ────────────────────────
+//
+// ═══ EL DEFECTO QUE ESTO CAZA (medido en producción el 2026-08-27) ═══
+//
+// El widget de Turnstile está en modo *managed*: pinta una casilla que hay que
+// marcar. Quien no la marcaba y pulsaba Enviar veía el botón en «Enviando…»
+// durante DIEZ SEGUNDOS —sin estar enviando nada— y luego recibía «No se pudo
+// verificar que no eres un bot. Recarga la página». Recargar no arregla nada.
+//
+// Ninguna de las capas que ya existían podía verlo: el gate compila, las pruebas
+// de unidad no tienen navegador, y el resto del recorrido nunca pulsaba Enviar.
+// La comprobación que lo caza es de comportamiento: PULSAR y mirar si sale una
+// petición. Aquí la casilla nunca se marca —Turnstile rechaza a los automatizados
+// a propósito— y eso es exactamente el escenario que hay que probar.
+{
+  const nav = await chromium.launch()
+  const p = await nav.newPage({ viewport: { width: 1440, height: 1000 } })
+  const peticiones = []
+  p.on('request', (r) => {
+    if (/\/api\/contacto/.test(r.url())) peticiones.push(r.method())
+  })
+
+  await p.goto(`${BASE}/servicios/`, { waitUntil: 'domcontentloaded' })
+  await p.waitForTimeout(3000)
+  await p.locator('form input[type="text"]').first().fill('Recorrido automatico')
+  await p.locator('form input[type="email"]').first().fill('recorrido@example.com')
+  await p
+    .locator('form textarea')
+    .first()
+    .fill('Comprobacion automatica de que el formulario no se envia sin verificacion.')
+  await p.waitForTimeout(6000)
+
+  const comienzo = Date.now()
+  await p.locator('form button[type="submit"]').click()
+
+  // Se espera al AVISO DE ERROR, localizado por `data-aviso` y no por el texto de
+  // estado del widget. La primera versión de esta comprobación buscaba «casilla» en
+  // todo el formulario, y ese texto YA ESTABA antes de pulsar —es la etiqueta bajo el
+  // widget—, así que el reloj marcaba 0,1 s y las tres comprobaciones daban verde con
+  // el defecto reintroducido. Un gate que no puede ponerse rojo es lo que este
+  // archivo existe para no tener, y estuvo a punto de entrar uno.
+  const salioAviso = await p
+    .waitForSelector('[data-aviso="error"]', { timeout: 20000 })
+    .then(() => true)
+    .catch(() => false)
+  const transcurrido = Date.now() - comienzo
+  const aviso = salioAviso
+    ? await p.evaluate(() => document.querySelector('[data-aviso="error"]')?.textContent ?? '')
+    : ''
+
+  // Y NO se juzga «no hubo petición» antes de que el defecto tuviera tiempo de
+  // producirla: con el fallo original salía a los ~10 s, después de fingir que
+  // enviaba. Medir a los 0,7 s habría dado un verde falso.
+  const margen = 13000 - (Date.now() - comienzo)
+  if (margen > 0) await p.waitForTimeout(margen)
+
+  // 1. No sale ninguna petición: sin token no hay nada que enviar.
+  const mudo = peticiones.length === 0
+  if (!mudo) fallos++
+  console.log(
+    `${'form'.padEnd(8)} ${'no envia sin token'.padEnd(24)} ${mudo ? 'OK ' : 'MAL'} ${peticiones.length} peticion(es)`,
+  )
+
+  // 2. Y se dice QUÉ falta, sin acusar de nada y sin mandar a recargar.
+  const util = /marcar la casilla/i.test(aviso) || /no se ha podido cargar/i.test(aviso)
+  const acusa = /no eres un bot/i.test(aviso) || /Recarga la p/i.test(aviso)
+  if (!util || acusa) fallos++
+  console.log(
+    `${'form'.padEnd(8)} ${'dice que falta marcar'.padEnd(24)} ${util && !acusa ? 'OK ' : 'MAL'} ${JSON.stringify(aviso.slice(0, 70))}`,
+  )
+
+  // 3. Y se dice DEPRISA. Diez segundos de «Enviando…» que no envían nada es la
+  //    parte del defecto que hacía que pareciera un fallo del servidor.
+  const rapido = salioAviso && transcurrido < 4000
+  if (!rapido) fallos++
+  console.log(
+    `${'form'.padEnd(8)} ${'responde sin fingir'.padEnd(24)} ${rapido ? 'OK ' : 'MAL'} ${(transcurrido / 1000).toFixed(1)}s`,
+  )
+
+  await nav.close()
+}
+
 console.log(fallos === 0 ? '\nRECORRIDO: TODO OK' : `\nRECORRIDO: ${fallos} PROBLEMAS`)
 process.exit(fallos === 0 ? 0 : 1)

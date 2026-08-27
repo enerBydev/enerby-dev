@@ -53,11 +53,36 @@ describe('clasificarFalloTurnstile', () => {
     assert.match(clasificarFalloTurnstile(['timeout-or-duplicate']).message, /caducó o ya se usó/)
   })
 
-  it('un token que nunca llegó tampoco acusa de bot', () => {
-    // Pasa cuando el widget no se pinta — por ejemplo, con el dominio fuera de la
-    // lista permitida. Antes el visitante recibía la acusación.
+  it('un token que nunca llegó manda a MARCAR LA CASILLA, no a reenviar', () => {
+    // El caso más frecuente con un widget en modo *managed*: la casilla está ahí
+    // sin marcar. Medido en producción el 2026-08-27.
+    //
+    // La versión anterior de esta prueba solo comprobaba que no dijera «no eres un
+    // bot», y por eso pasaba EN VERDE mientras el mensaje era «caducó o ya se usó»
+    // — que es falso (no caducó: nunca existió) y manda a repetir exactamente lo
+    // que acaba de fallar. Una prueba que no distingue el defecto del arreglo no
+    // es un gate, es decoración.
     const r = clasificarFalloTurnstile(['missing-input-response'])
+    assert.equal(r.statusCode, 400)
+    assert.match(r.message, /casilla/i)
+    assert.doesNotMatch(r.message, /caducó|ya se usó/i)
     assert.doesNotMatch(r.message, /no eres un bot/)
+    assert.equal(r.registrar, false)
+  })
+
+  it('un token caducado NO manda a marcar la casilla: ya está marcada', () => {
+    // El espejo de la anterior. Sin esto, un arreglo perezoso —dar el mensaje de
+    // la casilla a los tres códigos— dejaría las dos pruebas verdes y le diría a
+    // quien SÍ marcó que marque otra vez.
+    for (const c of ['invalid-input-response', 'timeout-or-duplicate']) {
+      assert.doesNotMatch(clasificarFalloTurnstile([c]).message, /casilla/i, c)
+    }
+  })
+
+  it('sin token pero con la clave rota, manda la clave: lo otro es consecuencia', () => {
+    const r = clasificarFalloTurnstile(['missing-input-response', 'invalid-input-secret'])
+    assert.equal(r.statusCode, 503)
+    assert.match(r.message, /por mi parte/)
   })
 
   it('con varios códigos manda el nuestro: si el despliegue está roto, lo demás es ruido', () => {
