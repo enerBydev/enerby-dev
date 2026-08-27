@@ -118,6 +118,32 @@ API responde 200 y `sinBase: false`; el formulario escribió una fila en D1 desd
 despliegue de preview y el panel la leyó; y `just ci` más el recorrido en dos motores siguen
 verdes con las siete páginas.
 
+### v7 — 2026-08-27 · los tres dominios
+
+Rene inició sesión en el panel, Access le dejó pasar, y el origen le devolvió 404. Dos
+errores encadenados, y el segundo era mío.
+
+1. **`enerby.dev` y `www.enerby.dev` servían el sitio entero, los dos con 200.** Contenido
+   duplicado, sí, pero sobre todo identidades separadas: una cookie es de su host, así que
+   una sesión de Access en `www` no valía en el apex. Ahora `www` redirige **todo** al apex
+   con 301, conservando ruta y consulta, mediante una Page Rule.
+2. **Mi guardia comprobaba el host contra una lista de uno** y cerraba con 404 dominios que
+   Access **sí** protege. Ahora comprueba si Access dejó pasar, que es la pregunta correcta.
+
+**Lo que costó descubrir:** Cloudflare Pages sirve los archivos estáticos **antes** de
+invocar al worker, así que un middleware de redirección solo alcanza las rutas dinámicas.
+La primera versión parecía funcionar porque `/panel` sí redirigía — y `www/servicios/`
+seguía dando 200. De ahí que la redirección viva en una Page Rule y el middleware quede solo
+como respaldo.
+
+También: `www` sale de los destinos de Access (evita un doble inicio de sesión), se añade un
+proveedor de **código por correo** para no depender de tener cuenta en Cloudflare, y las
+políticas admiten ya `hola@enerby.dev`.
+
+**Verificado contra producción**: los siete casos de dominio en verde, el panel abre en el
+apex y en pages.dev con sesión real de Access —seis proyectos y el CV cargados, cero errores
+de consola— y sigue cerrado sin ella.
+
 Pendiente, y por qué no está:
 
 - [ ] **BLOQUEANTE — reemitir el token de GitHub con `Contents: Read and write`.** El actual
