@@ -251,31 +251,31 @@
   <div class="rule"></div>
 
   <section>
-    <p class="eyebrow"><span>06 · lo que necesito de ti</span></p>
-    <h2>Tres cosas, y las tres son de navegador.</h2>
-    <p class="lede">Ninguna se puede hacer desde esta máquina, y no por falta de herramientas: los tokens de esta máquina <em style="font-style:normal">a propósito</em> no pueden acuñar otros tokens ni tocar identidades. Es la frontera correcta.</p>
+    <p class="eyebrow"><span>06 · los tres pasos de navegador</span></p>
+    <h2>Los tres, dados. Y ninguno lo podía dar yo.</h2>
+    <p class="lede">Los tokens de esta máquina <em style="font-style:normal">a propósito</em> no pueden acuñar otros tokens ni tocar identidades. Es la frontera correcta, y es la razón por la que estos tres pasos eran de Rene y no míos.</p>
 
     <div class="tuyo">
       <div class="item">
-        <span class="marca">bloqueante · hoy</span>
-        <h3>Crear el buzón <code>admin@enerby.dev</code></h3>
-        <p>El sitio ya publica esa dirección. La zona tiene los MX de Google Workspace, así que funcionará en cuanto exista como cuenta o como alias — y <b style="color:var(--alerta);font-weight:400">hasta entonces cada correo que te escriban rebota</b> sin que ninguno de los dos se entere. Es lo único urgente de esta lista.</p>
+        <span class="marca" style="color:var(--aqua)">hecho</span>
+        <h3>El buzón público existe</h3>
+        <p><code>hola@enerby.dev</code>, activo en Google Workspace. Es la única dirección pública del sitio y sale de un solo sitio del código: web, CV, PDF, pie, formulario y datos estructurados.</p>
       </div>
       <div class="item">
-        <span class="marca">para el panel</span>
-        <h3>Activar Cloudflare Access sobre <code>/panel/*</code></h3>
-        <p>En el panel de Zero Trust: una aplicación autoalojada, con tu correo como única política, y un service token para la automatización. Diez minutos, gratis, y una sola vez.</p>
+        <span class="marca" style="color:var(--aqua)">hecho</span>
+        <h3>Cloudflare Access, configurado</h3>
+        <p>Dos aplicaciones —el panel y su API— con cuatro destinos cada una, comodín de preview incluido. Rene concedió el permiso al token de la máquina y el resto se hizo por API: políticas de correo y token de servicio para automatización.</p>
       </div>
       <div class="item">
-        <span class="marca">para el panel</span>
-        <h3>Un token de GitHub de un solo repositorio</h3>
-        <p>Fine-grained, con permiso <code>contents: write</code> únicamente sobre <code>enerBydev/enerby-dev</code>. Es lo que le permite al panel hacer commits. Si algún día se filtra, lo peor que puede hacer es escribir en un repositorio privado — no acuñar más tokens ni tocar otros repos.</p>
+        <span class="marca" style="color:var(--aqua)">hecho</span>
+        <h3>El token de GitHub, con escritura</h3>
+        <p>Reemitido con <code>Contents: Read and write</code> sobre un único repositorio, y puesto directamente como secreto del despliegue. El anterior, que solo tenía lectura, quedó revocado.</p>
       </div>
     </div>
 
     <div class="aviso">
-      <p class="titulo">lo que NO voy a pedirte</p>
-      <p>Un token con permiso para crear tokens. Ni de Cloudflare, ni de GitHub. Un token que acuña otros tokens sobrevive a su propia revocación: es una puerta trasera permanente, y no hay comodidad que lo justifique.</p>
+      <p class="titulo">lo que sigo sin pedir</p>
+      <p>Un token con permiso para crear tokens. Ni de Cloudflare, ni de GitHub. Un token que acuña otros sobrevive a su propia revocación: es una puerta trasera permanente, y no hay comodidad que lo justifique.</p>
     </div>
   </section>
 
@@ -349,8 +349,8 @@
     </div>
 
     <div class="veredicto">
-      <p class="titulo">recomendación</p>
-      <p><strong style="color:var(--light);font-weight:400">Una sola dirección pública, con tu nombre: <code>rene@enerby.dev</code></strong>, en el sitio y en el CV. <code>admin@</code> se queda para la operación y no aparece en ningún sitio público. Y <em style="font-style:normal">no</em> tres direcciones: un <code>trabajo@</code> más un <code>clientes@</code> son dos bandejas más que revisar, y la que se te olvide hace más daño que no haberla creado. Si algún día quieres separar el etiquetado, hazlo con <strong style="color:var(--aqua);font-weight:400">alias</strong> que caigan en el mismo buzón — separas la etiqueta sin separar la revisión.</p>
+      <p class="titulo">decidido · en producción desde el 2026-08-27</p>
+      <p><strong style="color:var(--light);font-weight:400">Una sola dirección pública: <code>hola@enerby.dev</code></strong>, en el sitio y en el CV. Se dicta sin deletrear, no tiene números ni guiones, y no expone el nombre. <code>admin@</code> se queda para la operación y no aparece en ningún sitio público. Y <em style="font-style:normal">no</em> tres direcciones: un <code>trabajo@</code> más un <code>clientes@</code> son dos bandejas más que revisar, y la que se te olvide hace más daño que no haberla creado. Si algún día quieres separar el etiquetado, hazlo con <strong style="color:var(--aqua);font-weight:400">alias</strong> que caigan en el mismo buzón — separas la etiqueta sin separar la revisión.</p>
     </div>
 
     <p class="muted">Cambiarlo cuesta una línea: la dirección vive en un solo sitio del código y de ahí sale a la web, al CV, al PDF y a los datos estructurados. Dilo y está hecho.</p>

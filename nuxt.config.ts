@@ -94,7 +94,7 @@ export default defineNuxtConfig({
       // La clave de sitio de Turnstile es PÚBLICA por diseño: va incrustada en la
       // página. La que no puede salir de aquí es el secreto, y ese vive arriba.
       turnstileSiteKey: '0x4AAAAAAEde92sO3uHJDX4Z',
-      correoAviso: 'admin@enerby.dev',
+      correoAviso: 'hola@enerby.dev',
       // El host canónico, en un solo sitio: lo usa el guardia que hace que el
       // panel no exista fuera de él.
       sitioUrl: 'https://enerby.dev',
