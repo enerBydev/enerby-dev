@@ -142,6 +142,71 @@ una línea de código.
 
 ---
 
+## El panel interno
+
+**Está en `/panel`, detrás de Cloudflare Access, y publica haciendo commits.** No hay base
+de datos de contenido ni CMS: el panel edita `content/*.json` y, al publicar, lo escribe en
+este repositorio con la API de GitHub. El push dispara el despliegue que ya existe. Cada
+cambio del portafolio es un commit con fecha, diff y marcha atrás — y el contenido nunca
+sale del repositorio.
+
+**Los datos viven en `content/`, los tipos en `app/data/`.** Los módulos conservan las
+interfaces e importan el JSON, así que un JSON que se salga del contrato lo rompe
+`just typecheck` y no un visitante. Cuando se movieron, los datos se extrajeron
+**ejecutando** los módulos —una ruta temporal que los volcaba— y no transcribiéndolos:
+copiar 470 líneas a mano introduce errores que nadie revisa.
+
+**Un commit por publicación, con la API de árboles.** Con la API de `contents` cada archivo
+sería un commit distinto, el historial se llenaría de ruido y un fallo a mitad dejaría el
+repositorio en un estado que nadie pidió. El `PATCH` de la rama va **sin `force`**: si
+alguien empujó mientras editabas, falla en vez de pisar su trabajo.
+
+**Valida antes de escribir**, y el mensaje dice qué campo falla: slug repetido —que
+generaría dos rutas iguales y el prerenderizado escribiría una encima de la otra, en
+silencio—, estado inválido, lista vacía. Nada de eso llega a git.
+
+### La cerradura: por qué no hay contraseña que teclear
+
+Cloudflare Access va delante de **dos** aplicaciones: `enerby.dev/panel` y
+`enerby.dev/api/panel`. La segunda hace falta porque no cuelga del prefijo de la primera y
+se habría quedado fuera — el panel estaría protegido y su API, no.
+
+Cuando Access deja pasar, adjunta un JWT firmado en `Cf-Access-Jwt-Assertion`, y el
+servidor lo **verifica**: firma contra las claves públicas del equipo, emisor, caducidad y
+`aud` contra estas aplicaciones concretas.
+
+**Por qué se verifica, si Access ya bloqueó:** porque confiar en una cabecera es confiar en
+que nadie llega a la aplicación por otro camino, y el worker también responde en
+`*.pages.dev`, donde la política de `enerby.dev/panel` no aplica. Sin verificar la firma
+habría una puerta de atrás. Y solo se acepta **RS256**: leer el `alg` del propio token es
+la vulnerabilidad clásica de JWT — un atacante pone `alg: none` y se salta la firma entera.
+
+`NUXT_PANEL_TOKEN` **no existe en producción**. El bearer queda como vía de desarrollo
+local, donde no hay Access delante. Si está vacío, esa vía no existe: se falla **cerrado**.
+
+### El formulario de contacto
+
+**Está en Servicios y no en Contrátame**, y la distinción no es estética. A un reclutador el
+correo le sobra: escribe desde su buzón a propósito, porque necesita el hilo para reenviarlo
+al equipo. A un cliente con un proyecto en la cabeza, un correo en blanco le intimida, y los
+campos son el guion que le falta.
+
+El orden importa: Turnstile → **guardar en D1** → avisar. Al revés, un fallo al guardar
+dejaría un aviso sin mensaje detrás. Guardar primero hace que el peor caso sea «te enteras
+tarde», no «se perdió». Un fallo del aviso no tumba la petición, porque el mensaje ya está.
+
+**Turnstile se carga al primer foco**, no al abrir la página: es un script de un tercero con
+su propio iframe, y cargarlo siempre significa que todo el que pasa por Servicios lo
+descarga aunque nunca vaya a escribir. Y `enviar` espera al token hasta nueve segundos, para
+que quien rellena rápido no reciba un «no se pudo verificar» que no es culpa suya.
+
+**El correo sigue visible debajo del formulario.** Un formulario es una promesa —«esto
+llega»— y quien no se fía necesita una salida. La dirección va siempre en el DOM y **no**
+dentro de un `<noscript>`: un `<noscript>` en una plantilla de Vue rompe la hidratación,
+porque con JS activo el navegador trata su contenido como texto plano.
+
+---
+
 ## Plataforma
 
 **Híbrido, no estático puro.** Preset `cloudflare_pages` con `prerender.crawlLinks`: las
