@@ -1,92 +1,113 @@
-# Estado — enerby.dev v3 (Nuxt)
+# Estado — enerby.dev v4 (multipágina)
 
-Actualizado: **2026-08-27**. Rama: `v3-nuxt`. El estado vive aquí y no en el contexto de
-una conversación (methodOS LOOP-3): si mañana se abre una sesión limpia, esto es lo que hay
-que leer.
+Actualizado: **2026-08-27**. Rama: `main`. El estado vive aquí y no en el contexto de una
+conversación (methodOS LOOP-3): si mañana se abre una sesión limpia, esto es lo que hay que
+leer.
 
-## Qué cambió y por qué
+## Qué cambió
 
-El 2026-08-27 se abandonó Rust/Dioxus. No por rendimiento — por **madurez del ecosistema**.
-Dioxus obligaba a reimplementar lo que Nuxt ya trae resuelto (enrutado, SEO, prerender,
-hidratación) y su build en Cloudflare Pages compilaba `dioxus-cli` desde fuente en cada
-despliegue, rozando el límite de 20 minutos.
+El sitio pasó de **una columna** a **cinco páginas**, tomando la arquitectura de
+`emilyridge.ie` —navegación superior, catálogo en rejilla de tarjetas con icono, una llamada
+a la acción por tarjeta— y nada de su estética. La paleta, la tipografía y el registro son
+los de enerby.
 
-| | v2 (Dioxus) | v3 (Nuxt) |
+| | v3 (una columna) | v4 (multipágina) |
 |---|---|---|
-| Build local | 96 s en frío / 34 s en caliente | **10 s** |
-| Build en Cloudflare | 7 min 30 s | **58 s** |
-| Gate completo (`just ci`) | 3.1 s | **15.4 s** |
-| Peso publicado | — | 1.3 MB (224 KB gzip) |
+| Páginas | 1 + fichas | 5 + fichas |
+| Rutas prerrenderizadas | 6 | 10 |
+| Iconos | ninguno | 19, dibujados desde cero |
+| Animaciones | ninguna | 3, escritas a mano |
+| Fuentes | 3 · 34 KB | 4 · 56 KB (entra Jost 300 para display) |
+| Build local | 10 s | 10,7 s |
+| Gate `just ci` | 13,4 s | 15 s |
+| Peso | 224 KB gzip | 346 KB gzip (código y marcado) |
 
-Todo el trabajo anterior es recuperable desde el tag **`v1-dioxus`**.
-
-También cambió el concepto. Se descartó la antología de tres modos: era un CMS disfrazado
-de portafolio. Se conserva la **estética** —System Ink de fondo, aqua como único acento, el
-glifo `[x]`, geométrica + mono, separación por filete, retícula de 38 px, precisión fría— y
-se reformula el propósito: una sola columna que responde en un scroll la única pregunta que
-hace quien contrata.
+## La estructura, y por qué
 
 ```
-quién  →  qué has hecho  →  con qué  →  quién eres  →  cómo te escriben
+/            quién soy, cómo trabajo, y a dónde ir después   (el «sobre mí» va aquí)
+/portafolio  todas las piezas, sin recortar
+/contratame  para empresas que contratan
+/servicios   para clientes con un proyecto
+/recursos    notas técnicas — detrás de un interruptor, APAGADO
 ```
 
-El trabajo va **antes** que la biografía a propósito: la biografía la lee quien ya decidió
-que le interesas; el trabajo es lo que provoca esa decisión.
+**`Contrátame` y `Servicios` no son la misma página con otro título.** A quien contrata le
+importa cómo te comportas dentro de un equipo durante dos años; a un cliente, qué recibe y
+cuándo. Confundirlas obliga a las dos audiencias a leer la mitad que no les toca.
+
+**El «sobre mí» no tiene página propia** porque una página «Acerca de» es donde va el texto
+que nadie sabe dónde poner. Puesto en la portada, entre lo que haces y lo que has hecho, ese
+mismo texto se lee.
+
+## El diseño
+
+Tríada **azul · negro · blanco**, con el aqua del kit como puntuación. Se añadió —decisión de
+Rene el 2026-08-27— una familia de azules profundos que hace de estructura: superficies,
+filetes, halos y gradientes. Aqua dejó de pintar cajas y pasó a pintar solo señales, que es
+lo que lo devuelve a ser una señal.
+
+**Los 19 iconos se dibujaron desde cero** y heredan la frase del logotipo: si `[x]` es una x
+entre corchetes, cada icono es **algo entre corchetes**. Es lo que hace que no puedan
+confundirse con iconos comprados.
+
+**Tres animaciones y ninguna más**: la entrada al entrar en pantalla, el glifo que se dibuja
+una vez en la portada, y una marea azul de 48 s detrás de la retícula. Todo se apaga con
+`prefers-reduced-motion`.
+
+## Tres defectos silenciosos, cazados y cerrados
+
+Los tres producían HTML y CSS válidos. Ninguno se veía leyendo el código.
+
+1. **`border-[--color-x]` es sintaxis de Tailwind v3.** La v4 no la resuelve: el borde cae a
+   `currentColor` (blanco) y el fondo a transparente. **42 ocurrencias.** Cerrado con
+   `just estilos`, dentro del gate, y probado en rojo.
+2. **Los estilos `scoped` de Vue vencen a las utilidades de Tailwind** pase lo que pase con
+   la especificidad, porque las utilidades viven en una `@layer` y ellos no. Un `width: 100%`
+   en `Icono.vue` anulaba el `w-4` del sitio de llamada: una flecha de 16 px salía de 144.
+3. **Un `Revelar` con `display: contents` no tiene caja**, así que el IntersectionObserver no
+   dispara nunca y el contenido queda marcado como pendiente para siempre.
+
+Y una regresión de la que conviene acordarse: los iconos «se veían grandes y bonitos» *por*
+el defecto nº 2. Al arreglarlo aparecieron a su tamaño real, que era demasiado pequeño, y
+hubo que subirlos a propósito. Un defecto puede estar tapando una decisión que nunca se tomó.
 
 ## Dónde está
 
 Hecho:
 
-- Nuxt 4.5.2 + Vue 3.5.41 + Tailwind v4.3.3, preset `cloudflare_pages`, 6 rutas
-  prerrenderizadas con `failOnError: true`.
-- Contenido real en `app/data/`: 4 proyectos verificables, sin métricas inventadas y sin
-  barras de porcentaje.
-- Sistema de diseño en `app/assets/css/main.css` con los 4 colores del kit y `@theme static`.
-- Marca convertida a trazados, fuentes subseteadas (34 KB), `_headers`, `robots.txt`,
-  `sitemap.xml` generado de los mismos datos que la página.
-- Gate completo en verde: `instalar · lint · typecheck · secretos · build · audit`.
-- Repositorio en **privado**; proyecto de Pages reconfigurado para Nuxt (comando, `dist`,
-  `NODE_VERSION`, `PNPM_VERSION`; retiradas las variables `FEATURES` y `RUSTUP_TOOLCHAIN`
-  del stack anterior — esta última tenía un tabulador en el nombre y nunca se aplicó).
-- `wrangler.toml` versionado con `nodejs_compat`: la configuración de Cloudflare deja de
-  vivir solo en un panel que nadie revisa en un diff (LOOP-2).
-- Canonical, `og:url` y `sitemap.xml` centralizados en `app/data/rutas.ts` y apuntando a la
-  URL que de verdad se sirve — Pages responde 308 a la forma sin barra final.
-- **Desplegado y verificado en producción** con dos motores reales, y los dos tableros
-  publicados reescritos para v3.
+- Cinco páginas, 10 rutas prerrenderizadas con `failOnError: true`.
+- Interruptor de Recursos: una línea apaga navegación, portada, prerender, sitemap y ruta
+  (que devuelve 404 real, no una página vacía con 200).
+- 19 iconos propios, 3 animaciones a mano, sistema de panel con un solo gesto de hover.
+- `just estilos` en el gate y `just antes-de-subir` (recorrido en dos motores) antes de
+  desplegar. Los dos probados **en rojo**, no solo en verde.
+- Documentación reescrita: `ARCHITECTURE.md`, `README.md` y esto.
 
 Pendiente, y por qué no está:
 
-- [ ] **Confirmar el enlace de LinkedIn.** La sección de contacto publica
-      `in/enerbydev`. Hay que confirmar que es el perfil correcto antes de que lo lea
-      alguien que contrata.
-- [ ] **Errata en el nombre del repo de VideoGeniusAI.** En GitHub se llama
-      `VideoGIniusAI`, así que el enlace funciona pero la errata se ve en la URL.
-      Renombrarlo es decisión de Rene; no se toca un repo ajeno en silencio.
-- [ ] **Proyecto propio en ClickUp.** El trabajo se registró en el inbox de `enerbydev`
-      (tarea `86bbn9wua`) porque no existe `enerbydev/enerby-dev`, y crear proyectos no
-      se hace sin pedirlo.
-- [ ] **Una segunda tanda de contenido.** Cuatro piezas es un mínimo digno, no un techo.
-      Se añaden al módulo de datos y el sitemap se actualiza solo.
-
-## Medido en producción el 2026-08-27
-
-| | |
-|---|---|
-| Build en Cloudflare | 58,3 s (cola 72,8 s · despliegue 11,1 s) |
-| Push → producción | 2 min 25 s |
-| Firefox y Chromium contra `enerby.dev` | montado · 0 errores de consola |
-| Móvil a 390 px | 0 px de desbordamiento horizontal |
-| Rutas en el edge | portada 200 · fichas 200 · sitemap 200 · inexistente 404 |
-| Cabeceras de seguridad | las cinco aplicadas |
-| Canonical, `og:url` y sitemap | apuntan a la URL servida, con barra final |
+- [ ] **Confirmar el enlace de LinkedIn.** La sección de contacto publica `in/enerbydev`. Hay
+      que confirmar que es el perfil correcto antes de que lo lea alguien que contrata.
+- [ ] **Errata en el nombre del repo de VideoGeniusAI.** En GitHub se llama `VideoGIniusAI`,
+      así que el enlace funciona pero la errata se ve en la URL. Renombrarlo es decisión de
+      Rene; no se toca un repo ajeno en silencio.
+- [ ] **Proyecto propio en ClickUp.** El trabajo se registra en el inbox de `enerbydev`
+      (tareas `86bbn9wua` y `86bbnb3fz`) porque no existe `enerbydev/enerby-dev`, y crear
+      proyectos no se hace sin pedirlo.
+- [ ] **Contenido para Recursos.** El interruptor está listo; faltan las piezas. Se enciende
+      cuando haya algo medido que contar, no antes.
+- [ ] **Revisar los textos de Servicios con Rene.** Los seis servicios y sus entregables los
+      redacté yo a partir del stack y del portafolio. Son plausibles y coherentes, pero
+      comprometen a Rene con un alcance: conviene que los lea antes de que un cliente los use
+      como referencia.
 
 ## Reglas que este repo no negocia
 
 - **El gate es el `justfile`.** El CI lo invoca; no lo copia.
 - **Secretos bloquean, vulnerabilidades avisan** (ADR-0009).
-- **Ningún CLAUDE.md** (LOOP-5). Lo que hay que saber está en `ARCHITECTURE.md` y aquí.
-- **Nada se declara verificado sin haberlo medido.** Una captura headless no cuenta.
+- **Ningún CLAUDE.md** (LOOP-5).
+- **Nada se declara verificado sin haberlo medido.** Una captura headless no cuenta, y una
+  captura de página completa miente el doble.
 
 ## Los dos tableros publicados
 

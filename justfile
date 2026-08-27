@@ -12,7 +12,7 @@ default:
     @just --list --unsorted
 
 # ── El gate ──────────────────────────────────────────────────────────────────────
-ci: instalar lint typecheck secretos build audit
+ci: instalar lint estilos typecheck secretos build audit
 
 # ── Los verbos del gate ──────────────────────────────────────────────────────────
 
@@ -26,6 +26,25 @@ instalar:
 # archivo solo produce falsos rojos.
 lint:
     biome check .
+
+# Guarda contra una sintaxis de Tailwind que la v4 ya no resuelve.
+#
+# En la v3, `border-[--color-x]` funcionaba. En la v4 NO: el borde cae a
+# `currentColor` y el fondo a transparente, SIN NINGÚN ERROR — ni de build, ni de
+# lint, ni de tipos. Medido el 2026-08-27: 42 ocurrencias pintaban bordes blancos
+# donde debían ser filetes azules casi invisibles, y solo se vio preguntándole al
+# navegador por el valor computado.
+#
+# Como estos tokens viven en @theme, Tailwind ya genera `border-filete-suave` y
+# `bg-panel`. La forma correcta no es arreglar el corchete: es no escribirlo.
+estilos:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if grep -rn -- '-\[--color-' app/ 2>/dev/null; then
+      echo "^^ sintaxis de Tailwind v3: usa la utilidad del tema (border-filete-suave), no -[--color-x]" >&2
+      exit 1
+    fi
+    echo "estilos: sin sintaxis obsoleta"
 
 # Tipos. `nuxt prepare` es lo que genera .nuxt/tsconfig.json y los tipos de los
 # auto-imports; sin él vue-tsc no encuentra ni `useSeoMeta`.
@@ -57,6 +76,38 @@ dev:
 # Arregla lo que biome puede arreglar solo
 formato:
     biome check --write .
+
+# El recorrido: el sitio entero en dos motores reales, con las comprobaciones que
+# ningún compilador puede hacer (bordes que caen a currentColor, iconos cuyo tamaño
+# se lo come el componente, contenido que se queda invisible). Ver la cabecera de
+# verificacion/recorrido.mjs para los tres defectos que ya ha cazado.
+#
+# NO está en `just ci` a propósito: levanta dos navegadores y tarda ~25 s. El gate
+# tiene que ser barato para que se ejecute antes de cada commit; esto se ejecuta
+# antes de cada despliegue. Mezclarlos hace que se salte el barato.
+#
+#   just recorrido                          contra el build local
+#   BASE=https://enerby.dev just recorrido    contra producción
+recorrido *ARGS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p verificacion/capturas
+    export PLAYWRIGHT_BROWSERS_PATH="$(nix build --no-link --print-out-paths nixpkgs#playwright-driver.browsers)"
+    export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1
+    node verificacion/recorrido.mjs {{ARGS}}
+
+# Construye, sirve y recorre en un solo comando. Lo que se ejecuta antes de subir.
+antes-de-subir: build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    fuser -k 8099/tcp 2>/dev/null || true
+    (cd dist && python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1) &
+    servidor=$!
+    # Se libera el puerto pase lo que pase: un servidor zombi en 8099 hace que el
+    # siguiente recorrido mida el build ANTERIOR y dé un verde que no significa nada.
+    trap 'kill $servidor 2>/dev/null || true; fuser -k 8099/tcp 2>/dev/null || true' EXIT
+    sleep 1
+    just recorrido
 
 # Sirve el build de producción en :8099 para verificarlo con un navegador real.
 # Se mata por PUERTO, nunca con pkill -f: ese patrón puede matchear el propio shell.

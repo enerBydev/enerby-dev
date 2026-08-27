@@ -1,4 +1,5 @@
 import tailwindcss from '@tailwindcss/vite'
+import { sitio } from './app/data/sitio'
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -25,6 +26,12 @@ export default defineNuxtConfig({
     prerender: {
       crawlLinks: true,
       routes: ['/', '/404.html', '/sitemap.xml'],
+      // Nitro prerrenderiza TODAS las rutas estáticas del router, aunque nada las
+      // enlace. Sin esta exclusión, /recursos se prerrenderizaba con el interruptor
+      // apagado, la página lanzaba su 404 legítimo y `failOnError` tumbaba el build
+      // — un fallo correcto por una razón equivocada. Apagado, la ruta no se genera
+      // y el worker responde 404 en vivo, que es lo que debe pasar.
+      ignore: sitio.recursos.activo ? [] : ['/recursos'],
       // Un prerender que falla debe TUMBAR el build. Con `false` la ruta rota se
       // publicaba igual —vacía— y el despliegue salía verde: un gate que no puede
       // ponerse rojo no informa de nada.
@@ -38,7 +45,17 @@ export default defineNuxtConfig({
       link: [
         { rel: 'icon', href: '/favicon.ico', sizes: 'any' },
         { rel: 'apple-touch-icon', href: '/icons/icon-180.png' },
-        // Las fuentes se autoalojan y son críticas para el primer pintado.
+        // Las fuentes se autoalojan y son críticas para el primer pintado. Se
+        // precargan las DOS que aparecen en la primera pantalla: la ligera compone
+        // todos los titulares y la mono, las etiquetas. La 500 no se precarga
+        // porque no aparece hasta bien entrada la página.
+        {
+          rel: 'preload',
+          as: 'font',
+          type: 'font/woff2',
+          href: '/fonts/jost-300.woff2',
+          crossorigin: '',
+        },
         {
           rel: 'preload',
           as: 'font',
@@ -55,7 +72,7 @@ export default defineNuxtConfig({
         },
       ],
       meta: [
-        { name: 'theme-color', content: '#050809' },
+        { name: 'theme-color', content: '#04070b' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       ],
     },

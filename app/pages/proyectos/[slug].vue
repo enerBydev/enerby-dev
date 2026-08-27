@@ -1,7 +1,8 @@
 <!--
   Ficha de proyecto.
-  Existe para quien ya se interesó por la tarjeta y quiere el detalle: qué
-  problema había, qué hice yo, y dónde comprobarlo. Nada más.
+
+  Para quien ya se interesó por la tarjeta y quiere el detalle: qué problema
+  había, qué hice yo, y dónde comprobarlo. Nada más.
 -->
 <script setup lang="ts">
 import { perfil } from '~/data/perfil'
@@ -15,7 +16,7 @@ const route = useRoute()
 // que la comprobación se escribe como función que devuelve `never`: así el compilador
 // estrecha el tipo solo y no hace falta un aserto `!` que apaga el chequeo.
 function noEncontrado(): never {
-  throw createError({ statusCode: 404, statusMessage: 'Proyecto no encontrado', fatal: true })
+  throw createError({ statusCode: 404, message: 'Proyecto no encontrado', fatal: true })
 }
 
 const p = proyectoPorSlug(String(route.params.slug)) ?? noEncontrado()
@@ -34,89 +35,103 @@ useSeoMeta({
 useHead({ link: [{ rel: 'canonical', href: urlCanonica(`/proyectos/${p.slug}`) }] })
 
 // No hace falta declarar estas rutas para el prerrenderizado: `crawlLinks` está
-// activo en nuxt.config y el índice enlaza a cada ficha, así que Nitro las
-// descubre solo. Declararlas otra vez seria una segunda lista que se
-// desincroniza.
+// activo y el portafolio enlaza a cada ficha, así que Nitro las descubre solo.
+// Declararlas otra vez sería una segunda lista que se desincroniza.
+const etiquetaEstado = { activo: 'en curso', entregado: 'entregado', archivado: 'archivado' }[
+  p.estado
+]
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-3xl px-5 sm:px-8">
-    <header class="pt-16 sm:pt-24">
-      <NuxtLink
-        to="/#trabajo"
-        class="etiqueta inline-block border-b border-transparent transition-colors duration-150 hover:border-aqua"
-      >
-        ← volver al trabajo
-      </NuxtLink>
+  <div class="mx-auto w-full max-w-4xl px-5 sm:px-8">
+    <header class="pb-14 pt-10 sm:pt-16">
+      <Revelar>
+        <NuxtLink to="/portafolio" class="etiqueta inline-flex items-center gap-2.5 group">
+          <Icono
+            nombre="flecha"
+            :contenedor="false"
+            class="w-4 rotate-180 transition-transform duration-200 group-hover:-translate-x-1"
+          />
+          volver al portafolio
+        </NuxtLink>
+      </Revelar>
 
-      <p class="etiqueta mt-12 text-muted">{{ p.clave }}</p>
-      <h1 class="mt-3 text-4xl sm:text-5xl">{{ p.nombre }}</h1>
-      <p class="medida mt-5 text-lg leading-relaxed text-light/85">{{ p.resumen }}</p>
+      <Revelar :i="1">
+        <p class="etiqueta etiqueta-señal mt-12">{{ p.clave }}</p>
+        <h1 class="titular mt-4">{{ p.nombre }}</h1>
+      </Revelar>
 
-      <div class="mt-8 flex flex-wrap gap-3">
-        <a
-          v-if="p.demo"
-          :href="p.demo"
-          rel="noopener noreferrer"
-          target="_blank"
-          class="border border-aqua bg-aqua px-4 py-2.5 font-mono text-xs uppercase tracking-[0.14em] text-ink transition-colors duration-150 hover:border-light hover:bg-light"
-        >
-          Ver en vivo
-        </a>
-        <a
-          v-if="p.repo"
-          :href="p.repo"
-          rel="noopener noreferrer"
-          target="_blank"
-          class="border border-hair px-4 py-2.5 font-mono text-xs uppercase tracking-[0.14em] text-aqua transition-colors duration-150 hover:border-aqua hover:bg-aqua/5"
-        >
-          Código
-        </a>
-      </div>
+      <Revelar :i="2">
+        <p class="medida mt-6 text-lg leading-relaxed text-light/82">{{ p.resumen }}</p>
+      </Revelar>
+
+      <Revelar :i="3">
+        <p class="mt-6 font-mono text-xs tracking-wider text-muted">
+          {{ etiquetaEstado }} · {{ p.anio }}
+        </p>
+        <div class="mt-7 flex flex-wrap gap-3">
+          <Boton v-if="p.demo" :a="p.demo" tipo="señal">Ver en vivo</Boton>
+          <Boton v-if="p.repo" :a="p.repo">Código</Boton>
+        </div>
+      </Revelar>
     </header>
 
-    <main id="contenido" class="py-14 sm:py-20">
+    <div class="pb-8">
       <section class="mb-14">
-        <p class="etiqueta mb-4 flex items-center gap-4">
-          <span>el problema</span>
-          <span class="h-px flex-1 bg-hair" />
-        </p>
-        <p class="medida leading-relaxed text-light/85">{{ p.problema }}</p>
+        <Revelar>
+          <p class="etiqueta mb-4 flex items-center gap-4">
+            <span>el problema</span>
+            <span class="h-px flex-1 bg-filete-suave" />
+          </p>
+          <p class="medida leading-relaxed text-light/82">{{ p.problema }}</p>
+        </Revelar>
       </section>
 
       <section class="mb-14">
-        <p class="etiqueta mb-4 flex items-center gap-4">
-          <span>qué hice</span>
-          <span class="h-px flex-1 bg-hair" />
-        </p>
-        <ul class="medida space-y-3">
-          <li
+        <Revelar>
+          <p class="etiqueta mb-5 flex items-center gap-4">
+            <span>qué hice</span>
+            <span class="h-px flex-1 bg-filete-suave" />
+          </p>
+        </Revelar>
+        <ul class="medida flex flex-col gap-4">
+          <Revelar
             v-for="(a, i) in p.aporte"
             :key="i"
-            class="grid grid-cols-[1.25rem_1fr] leading-relaxed text-light/85"
+            como="li"
+            :i="i"
+            class="grid grid-cols-[1.1rem_1fr] gap-4 leading-relaxed text-light/82"
           >
-            <span class="font-mono text-aqua">—</span>
+            <svg viewBox="0 0 10 10" aria-hidden="true" class="mt-[0.62rem] w-3 shrink-0 text-aqua">
+              <path d="M0 5 H10" stroke="currentColor" stroke-width="1.6" />
+            </svg>
             <span>{{ a }}</span>
-          </li>
+          </Revelar>
         </ul>
       </section>
 
-      <section>
-        <p class="etiqueta mb-4 flex items-center gap-4">
-          <span>stack</span>
-          <span class="h-px flex-1 bg-hair" />
-        </p>
-        <ul class="flex flex-wrap gap-x-4 gap-y-2 font-mono text-sm text-muted">
-          <li v-for="t in p.stack" :key="t">{{ t }}</li>
-        </ul>
+      <section class="mb-16">
+        <Revelar>
+          <p class="etiqueta mb-4 flex items-center gap-4">
+            <span>stack</span>
+            <span class="h-px flex-1 bg-filete-suave" />
+          </p>
+          <ul class="flex flex-wrap gap-x-4 gap-y-2 font-mono text-sm text-muted">
+            <li v-for="t in p.stack" :key="t">{{ t }}</li>
+          </ul>
+        </Revelar>
       </section>
-    </main>
 
-    <footer class="flex flex-wrap items-center justify-between gap-4 border-t border-hair py-10 font-mono text-xs text-muted">
-      <NuxtLink to="/" class="transition-colors duration-150 hover:text-aqua">
-        {{ perfil.nombre }}
-      </NuxtLink>
-      <span class="text-aqua">[x] / dev</span>
-    </footer>
+      <Revelar class="panel flex flex-wrap items-center justify-between gap-6 p-7 sm:p-8">
+        <div>
+          <p class="etiqueta mb-2">siguiente</p>
+          <p class="text-lg font-light text-light">¿Quieres algo parecido?</p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <Boton a="/servicios" tipo="señal">Servicios</Boton>
+          <Boton a="/contratame">Contratarme</Boton>
+        </div>
+      </Revelar>
+    </div>
   </div>
 </template>

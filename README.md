@@ -2,8 +2,31 @@
 
 Portafolio personal de **Rene Mendoza** (`enerby`). Nuxt 4 sobre Cloudflare Pages.
 
-Su único trabajo: que quien contrata sepa en treinta segundos quién soy y si puedo hacer
-lo que necesita. Todo lo que no sirva a eso sobra.
+Cinco páginas, cada una escrita para una sola audiencia:
+
+| Ruta | Para quién | Qué hace |
+|---|---|---|
+| `/` | todos | quién soy, cómo trabajo, y a dónde ir después |
+| `/portafolio` | quien quiere ver trabajo | todas las piezas, sin recortar |
+| `/contratame` | empresas que contratan | cómo me comporto en un equipo, qué busco y qué no encaja |
+| `/servicios` | clientes con un proyecto | seis servicios con entregable concreto |
+| `/recursos` | todos | notas técnicas — **detrás de un interruptor** |
+
+`Contrátame` y `Servicios` no son la misma página con otro título, y esa distinción es la
+que sostiene la estructura entera. Ver `ARCHITECTURE.md`.
+
+## El interruptor de Recursos
+
+Una línea, en `app/data/sitio.ts`:
+
+```ts
+export const sitio = { recursos: { activo: false, … } }
+```
+
+Apaga o enciende a la vez el enlace de la navegación y del pie, la tarjeta de la portada, el
+prerrenderizado de la ruta, su entrada en el sitemap y la propia página —que responde **404
+de verdad** cuando está apagada. Encenderlo es cambiar `false` por `true`, hacer commit y
+esperar a que despliegue. Arranca apagado a propósito.
 
 ---
 
@@ -34,8 +57,9 @@ remoto no pueden divergir. Para cambiar el gate se edita el `justfile`, nunca el
 | `instalar` | El lockfile está sincronizado con `package.json` | sí |
 | `lint` | Formato y reglas (biome) | sí |
 | `typecheck` | Tipos de Vue y TypeScript (`vue-tsc`) | sí |
+| `estilos` | Ninguna sintaxis de Tailwind v3 (`-[--color-x]`), que la v4 no resuelve y falla en silencio | sí |
 | `secretos` | Ningún secreto en **todo** el historial (gitleaks) | sí |
-| `build` | El sitio construye y las 6 rutas se prerrenderizan | sí |
+| `build` | El sitio construye y todas las rutas se prerrenderizan | sí |
 | `audit` | Vulnerabilidades de dependencias | no — avisa |
 
 Que `audit` no bloquee es deliberado (methodOS ADR-0009): un secreto filtrado no se
@@ -43,16 +67,22 @@ arregla revocándolo después; una CVE publicada de madrugada sí puede esperar 
 
 ## Verificar de verdad
 
-Un `curl` prueba que los bytes llegan. Una captura headless de una SPA **no prueba casi
-nada**. Lo que prueba que la página funciona es un motor real esperando a un selector que
-solo existe si montó:
+`just ci` prueba que el sitio **compila**. No prueba que se **vea**. Para eso está el
+recorrido: las cinco páginas en Firefox y Chromium, con las comprobaciones que ningún
+compilador puede hacer.
 
 ```bash
-just servir &                                   # sirve dist/ en :8099
-cd /workspace/proyectos/enerbydev/e2e
-just capturar 'http://127.0.0.1:8099/' '#trabajo' /tmp/portada.png
-just parar                                      # libera el puerto (fuser, nunca pkill -f)
+just antes-de-subir            # construye, sirve y recorre. Lo que se ejecuta antes de subir.
+BASE=https://enerby.dev just recorrido   # el mismo recorrido contra producción
 ```
+
+Comprueba, en cada página y en los dos motores: cero errores de consola, cero desborde
+horizontal, que las variables del tema resuelven, que ningún borde cayó a `currentColor`
+(blanco), que ningún icono se salió de tamaño y que nada quedó invisible. En una tarde cazó
+tres defectos que producían HTML y CSS perfectamente válidos — están documentados en
+`ARCHITECTURE.md`.
+
+Las capturas quedan en `verificacion/capturas/` (no se versionan).
 
 ## Desplegar
 
@@ -65,17 +95,23 @@ proyecto, no en un script del repo:
 | Comando | `pnpm install --frozen-lockfile && pnpm run build` |
 | Salida | `dist` |
 | Node / pnpm | fijados por `NODE_VERSION=22` y `PNPM_VERSION=11.20.0` |
+| Runtime | `wrangler.toml` versionado, con `nodejs_compat` |
 
 ## Estructura
 
 ```
 app/
-  data/         perfil, proyectos y stack — la única fuente de verdad del contenido
-  components/   glifo, retícula, bloque de sección, tarjeta de proyecto
-  pages/        index.vue y proyectos/[slug].vue
-  assets/css/   main.css: los tokens del brand kit y las utilidades de marca
-server/routes/  sitemap.xml.ts — se genera de los mismos datos que la página
-public/         marca, fuentes subseteadas, iconos, _headers
+  data/         sitio (el interruptor y la navegación), perfil, proyectos,
+                servicios, contratame, stack, rutas — la única fuente del contenido
+  components/   Icono (el sistema propio), Revelar, Fondo, GlifoX, Boton,
+                CabeceraSitio, PieSitio, Seccion, EncabezadoPagina, Tarjeta*
+  layouts/      default.vue — fondo, cabecera fija, contenido, pie
+  pages/        index · portafolio · contratame · servicios · recursos ·
+                proyectos/[slug]
+  assets/css/   main.css: tokens, base, utilidades de marca, animación y .panel
+server/routes/  sitemap.xml.ts — se genera de los mismos datos que las páginas
+verificacion/   recorrido.mjs — el paseo por el sitio con dos motores reales
+public/         marca, fuentes subseteadas (56 KB), iconos, _headers, robots
 docs/           el estado del proyecto y los dos tableros HTML
 ```
 

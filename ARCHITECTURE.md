@@ -3,88 +3,173 @@
 Lo que no se deduce leyendo el código. Todo lo demás se aprende ejecutando `just ci`.
 
 **Qué es.** Portafolio de enerby.dev: Nuxt 4 (Vue 3, TypeScript) prerrenderizado y servido
-por Cloudflare Pages. El stack anterior era Rust/Dioxus compilado a WASM; vive en el tag
-**`v1-dioxus`** y se abandonó el 2026-08-27 por madurez del ecosistema, no por rendimiento:
-Nuxt trae enrutado, SEO, prerender e hidratación resueltos, y el build pasó de **7 min 30 s
-en Cloudflare** a **10 segundos en local**.
+por Cloudflare Pages. Cinco páginas, cada una escrita para una sola audiencia. El stack
+Rust/Dioxus anterior vive en el tag **`v1-dioxus`**; la versión de una sola columna, en el
+historial hasta el 2026-08-27.
+
+**El sitio reparte, no acumula.** Portada, Portafolio, Contrátame, Servicios y Recursos. La
+distinción que sostiene todo: **Contrátame habla a quien contrata para un puesto y Servicios
+a quien llega con un proyecto**, y no son la misma página con otro título. Al primero le
+importa cómo te comportas dentro de un equipo durante dos años; al segundo, qué recibe y
+cuándo. El «sobre mí» vive dentro de la portada porque una página «Acerca de» es donde va el
+texto que nadie sabe dónde poner.
+
+**El interruptor de Recursos es una línea.** `app/data/sitio.ts` → `recursos.activo`. Apaga
+o enciende a la vez el enlace en la navegación, la tarjeta de la portada, el
+prerrenderizado, la entrada del sitemap y la propia ruta —que responde **404 de verdad**
+cuando está apagada, no una página vacía con código 200. Está en el código y no como un
+botón en la página porque un visitante no decide si tu blog existe. Arranca apagado: una
+sección de recursos vacía dice algo de ti, y lo que dice no es bueno.
+
+**Trampa que costó un build:** Nitro prerrenderiza **todas** las rutas estáticas del router,
+aunque nada las enlace. Con el interruptor apagado, `/recursos` se prerrenderizaba, lanzaba
+su 404 legítimo y `failOnError` tumbaba el build — un fallo correcto por una razón
+equivocada. De ahí el `prerender.ignore` condicional en `nuxt.config.ts`.
 
 **El pipeline es el `justfile`.** `just ci` es el gate, y `.github/workflows/ci.yml` lo
-*ejecuta* —vía la acción `gate` de methodOS— en vez de copiarlo, así que local y remoto no
-pueden divergir. Para cambiar el gate se edita el justfile, nunca el workflow.
+*ejecuta* —vía la acción `gate` de methodOS— en vez de copiarlo. Para cambiar el gate se
+edita el justfile, nunca el workflow.
 
 **El entorno lo declara el proyecto.** `flake.nix` + `.envrc`. Fuera del devshell no hay
 `node`, ni `pnpm`, ni `biome`, ni `gitleaks`: esta máquina no tiene Node instalado a
 propósito, para que ningún build dependa del perfil del sistema.
 
-**No hay CLAUDE.md, a propósito.** Existió uno el 2026-08-22 y a las pocas horas ya
-afirmaba tres cosas falsas. Un documento enciclopédico no envejece neutro: empieza a
-mentirle al agente (methodOS LOOP-5). Lo que hay que saber está aquí y en `docs/estado.md`,
-que son cortos y por tanto revisables.
+**No hay CLAUDE.md, a propósito.** Existió uno el 2026-08-22 y a las pocas horas ya afirmaba
+tres cosas falsas. Un documento enciclopédico no envejece neutro: empieza a mentirle al
+agente (methodOS LOOP-5).
 
-**Híbrido, no estático puro.** El preset es `cloudflare_pages` con `prerender.crawlLinks`:
-las seis rutas salen como HTML en el build —un reclutador y un buscador las leen sin
-ejecutar nada— pero queda un worker vivo por si algo necesita servidor. `failOnError` está
-en `true`: una ruta que no prerrenderiza **tumba el build**. Con `false` se publicaba vacía
-y el despliegue salía verde, que es la peor combinación posible.
+---
 
-**El contenido es TypeScript, no un CMS.** `app/data/{perfil,proyectos,stack}.ts`. Con
-cuatro proyectos, un CMS es infraestructura que se administra a cambio de nada; un módulo
-tipado da autocompletado y lo rompe el `typecheck` si se desincroniza. `server/routes/
-sitemap.xml.ts` lee esos mismos datos, así que el sitemap no puede quedarse atrás cuando se
-añade un proyecto — que es lo que pasa siempre con un `sitemap.xml` escrito a mano.
+## Diseño
 
-**Cuatro colores, y ninguno más.** aqua `#00FFFF`, System Ink `#050809`, light `#E9FFFF`,
-muted `#789293`. Cualquier otro valor de `main.css` es uno de esos cuatro con alfa. El kit
-prohíbe explícitamente el glitch RGB, el arcoíris, el cyberpunk genérico y —sobre todo—
-sustituir aqua por un cian aproximado.
+**La tríada es azul · negro · blanco, y el aqua es la puntuación.** El brand kit fija cuatro
+colores y sigue mandando: aqua `#00FFFF` es el único acento de máximo brillo y no se
+sustituye por un cian aproximado. Lo que se añadió —a propósito, por decisión de Rene el
+2026-08-27— es una familia de **azules profundos** que hacen de estructura: superficies,
+filetes, halos y gradientes. Aqua dejó de pintar cajas y pasó a pintar solo señales.
 
-**`@theme static` no es opcional.** Tailwind v4 **poda** toda variable de tema que ninguna
-utilidad use, y aquí las consume CSS escrito a mano. Medido el 2026-08-26 en el proyecto
-anterior: las variables salían vacías, el `body` sin fondo y los botones en negro, mientras
-el sitio *parecía* correcto porque las utilidades generan sus propios valores. Solo se vio
-preguntándole al navegador por los valores computados.
+**Los iconos se dibujaron desde cero y heredan la frase del logotipo.** El logotipo es una x
+contenida entre corchetes; cada icono es **algo contenido entre corchetes**. Lienzo 56×56,
+corchetes a trazo 2, contenido a trazo 3, el contenido nunca toca los corchetes. No es un
+adorno: es lo que hace que un icono de este sitio no pueda confundirse con uno comprado,
+porque su contenedor es la marca. Los iconos de utilidad —flecha, externo, correo— no llevan
+corchetes, porque los corchetes significan «esto es un concepto del catálogo».
 
-**`--color-raise` es opaco a propósito.** Con alfa, los raíles verticales de la retícula se
-veían atravesar las tarjetas de lado a lado. Una tarjeta debe leerse como un panel apoyado
-sobre el fondo, no como una película. `#050f10` es exactamente ink compuesto con 3 % de
-aqua: el mismo color, pero que ocluye.
+**Tres animaciones, escritas a mano, y ninguna más.** `revelar` (entrada al entrar en
+pantalla, 520 ms, escalonada por CSS), `trazo` (el glifo `[x]` se dibuja una vez, solo en la
+portada) y `marea` (barrido azul de 48 s detrás de la retícula, que es lo que impide que el
+fondo parezca una imagen fija). Todo se apaga con `prefers-reduced-motion`, la marea
+incluida: una animación ambiental infinita es justo lo que esa preferencia existe para
+detener.
 
-**El logotipo NUNCA es texto.** El kit compone el wordmark en URW Gothic, una fuente de
-sistema que no existe en el navegador de nadie. Los SVG de `public/brand/` están
-**convertidos a trazados** con `usvg` (RMSE 0 contra el render de referencia). Por eso da
-igual que Jost no sea idéntica: nunca compone la marca, solo el texto que la rodea.
+**`Revelar` no puede ser `display: contents`.** Un elemento sin caja no intersecta nunca, así
+que el IntersectionObserver no dispara y el contenido se queda marcado como pendiente para
+siempre. Cuando envuelve una tarjeta dentro de una rejilla, el `Revelar` **es** la celda
+—lleva `h-full`— en vez de desaparecer con `contents`.
 
-**Las fuentes van en `public/`, no en `assets/`.** Están subseteadas a Latin + Latin-1 +
-puntuación (34 KB las tres) y las referencia `@font-face` con URL absoluta. En el stack
-anterior esto fue un bug real: `dx` no copiaba los archivos referenciados *desde dentro*
-del CSS y las `url()` daban 404 en producción. Vite sí sirve `public/` desde la raíz.
+**El contenido nunca se oculta desde el CSS estático.** La clase que pone `opacity: 0` la
+añade el propio JavaScript al montar. Sin JS, o sin `IntersectionObserver`, la página se ve
+entera. Una animación no puede ser el motivo de que alguien vea una web en blanco.
 
-**biome no mira el CSS ni las plantillas Vue.** No entiende la sintaxis de Tailwind v4
-(`@theme`, `@layer`) y no parsea el `<template>` de un SFC — de ahí el `override` que apaga
-`noUnusedImports`, `noUnusedVariables` y `useVueMultiWordComponentNames` en `*.vue`. Un
-linter que no puede ver el archivo solo produce falsos rojos, y un gate con falsos rojos
-deja de leerse.
+**Un panel, un gesto.** Tarjetas de acción, de servicio y de proyecto son el mismo objeto con
+distinto contenido, así que su hover se define una vez en `.panel`: un filete de aqua que
+crece desde la izquierda, el mismo gesto que el subrayado de la navegación. Un sitio con un
+solo verbo de interacción se siente hecho por una mano, no por un comité.
 
-**`public/_headers` es texto plano, no TOML.** Si se escribe con `[[headers]]` (sintaxis de
-Netlify), Pages no lo lee y **no se aplica ninguna cabecera**, sin avisar. Nitro le añade
-después su propia regla de reserva.
+**La legibilidad no depende de `backdrop-filter`.** La cabecera fija es opaca al 97 %; el
+desenfoque suma pero no garantiza. Medido a 82 % y a 93 %: en los dos se leían los titulares
+de las tarjetas *a través* de la cabecera. El panel del menú móvil es directamente opaco.
 
-**Verificación: qué prueba cada herramienta.** Está medido, no es opinión.
+---
+
+## Las tres trampas de Tailwind v4 y Vue que ya se pagaron
+
+**1. `border-[--color-x]` es sintaxis de la v3 y la v4 no la resuelve.** El borde cae a
+`currentColor` —blanco— y el fondo a transparente, **sin ningún error**: ni de build, ni de
+lint, ni de tipos. Eran 42 ocurrencias pintando bordes blancos donde debían ser filetes
+azules casi invisibles. Como estos tokens viven en `@theme`, Tailwind ya genera
+`border-filete-suave` y `bg-panel`: la forma correcta no es arreglar el corchete, es no
+escribirlo. Lo vigila `just estilos`, que está **dentro** del gate.
+
+**2. Los estilos `scoped` de Vue vencen a las utilidades de Tailwind pase lo que pase.** Las
+utilidades viven en una `@layer` y los estilos con scope no, y la capa implícita gana a
+cualquier `@layer` sin importar la especificidad. Un `width: 100%` dentro de `Icono.vue`
+anulaba el `w-4` del sitio de llamada: una flecha de 16 px salía de 144. Por eso el
+componente **no fija ancho**; lo pone quien lo coloca, que es quien sabe cuánto mide el
+hueco.
+
+**3. `@theme static` no es opcional.** Tailwind v4 **poda** toda variable de tema que ninguna
+utilidad use, y aquí las consume CSS escrito a mano. Medido el 2026-08-26: las variables
+salían vacías, el `body` sin fondo y los botones en negro, mientras el sitio *parecía*
+correcto porque las utilidades generan sus propios valores.
+
+Las tres producen HTML y CSS válidos. Ninguna se ve leyendo el código.
+
+---
+
+## Verificación: qué prueba cada capa
+
+| Capa | Cuándo | Qué caza |
+|---|---|---|
+| `just ci` | antes de cada commit, y en CI | que compila, tipa, no filtra secretos y no usa sintaxis obsoleta |
+| `just antes-de-subir` | antes de cada despliegue | el **síntoma visible**: bordes blancos, iconos desbocados, contenido invisible, desborde horizontal, errores de consola — en Firefox **y** Chromium |
+
+La división importa y está medida, no supuesta. Se probó rompiendo `bg-filete-suave` en un
+separador de 1 px: el guardia estático lo cazó y el recorrido no, porque un fondo que cae a
+transparente en una línea de un píxel no se ve por ninguna medida razonable. Con un borde, al
+revés: los dos lo cazan. Ninguna capa sustituye a la otra.
+
+**Y qué prueba cada herramienta**, que también está pagado:
 
 | Herramienta | Qué prueba de verdad |
 |---|---|
 | `curl` | que los bytes llegan |
-| captura headless de una SPA | casi nada: puede mentir en ambos sentidos |
+| captura headless de una SPA | casi nada: puede mentir en los dos sentidos |
+| captura de **página completa** | menos aún aquí: el motor infla el viewport a la altura del documento y las unidades `svh` se disparan |
 | `--dump-dom` | que el framework montó |
-| Playwright esperando un selector que solo existe si montó | que la página **funciona** |
+| motor real esperando un selector que solo existe si montó | que la página **funciona** |
 
-Un `screenshot --virtual-time-budget` mostró esta misma web «congelada en la pantalla de
-carga» en Chromium *y* en Firefox a la vez, y estaba perfecta: `requestAnimationFrame` no
-dispara de forma útil bajo presupuesto virtual. Subir el presupuesto no arregla nada porque
-el problema no es tiempo.
+Un `screenshot --virtual-time-budget` mostró este mismo sitio «congelado en la pantalla de
+carga» en Chromium *y* en Firefox a la vez, y estaba perfecto: `requestAnimationFrame` no
+dispara de forma útil bajo presupuesto virtual, y subirlo no arregla nada porque el problema
+no es tiempo.
 
-**Y una captura de página completa también miente aquí.** Firefox redimensiona el viewport
-a la altura del documento antes de disparar, y el hero usa `min-h-[88svh]`: con el viewport
-inflado a 3400 px, `88svh` pasa a valer ~3000 px y el hero se come la página entera. Las
-secciones se verifican con viewport fijo y `scrollIntoView`, o midiendo alturas reales con
-`getBoundingClientRect`.
+**La versión de Playwright está clavada sin rango.** Los navegadores salen de
+`nixpkgs#playwright-driver.browsers` y playwright los busca por número de **revisión**
+(`firefox-1532`), atada a la versión exacta del paquete. Con 1.62.1 pedía `firefox-1538`, que
+en el store no existe. Un `^` dejaría que un `pnpm update` rompiera el recorrido sin tocar
+una línea de código.
+
+---
+
+## Plataforma
+
+**Híbrido, no estático puro.** Preset `cloudflare_pages` con `prerender.crawlLinks`: las
+rutas salen como HTML en el build —un reclutador y un buscador las leen sin ejecutar nada—
+pero queda un worker vivo. `failOnError` está en `true`: una ruta que no prerrenderiza
+**tumba el build**. Con `false` se publicaba vacía y el despliegue salía verde.
+
+**El contenido es TypeScript, no un CMS.** `app/data/`. Con cuatro proyectos y seis
+servicios, un CMS es infraestructura que se administra a cambio de nada; un módulo tipado da
+autocompletado y lo rompe el `typecheck` si se desincroniza. `server/routes/sitemap.xml.ts`
+lee `navegacion` y `proyectos`, así que el sitemap no puede quedarse atrás — ni cuando se
+añade un proyecto ni cuando se enciende el interruptor de recursos.
+
+**La URL canónica es la que se sirve.** Cloudflare responde **308** a la forma sin barra
+final. Anunciar en el sitemap una URL que redirige, y declarar canónica justo esa, es un
+bucle de señales contradictorias que ningún error deja ver. Lo decide `app/data/rutas.ts`,
+una vez, para la portada, las páginas, las fichas y el sitemap.
+
+**`public/_headers` es texto plano, no TOML.** Si se escribe con `[[headers]]` (sintaxis de
+Netlify), Pages no lo lee y **no se aplica ninguna cabecera**, sin avisar.
+
+**`wrangler.toml` está versionado.** Lleva `nodejs_compat`: sin él, Nitro avisa en cada build
+y cualquier dependencia que toque un builtin de Node revienta en runtime —es decir, en
+producción y sin que el despliegue salga rojo.
+
+**El logotipo nunca es texto.** El kit lo compone en URW Gothic, una fuente de sistema que no
+existe en el navegador de nadie. Los SVG de `public/brand/` están convertidos a trazados con
+`usvg` (RMSE 0 contra el render de referencia). Las cuatro fuentes web —Jost 300/400/500 y
+JetBrains Mono— están subseteadas a Latin + Latin-1 + puntuación: **56 KB las cuatro**.
+Ninguna flecha ni marca de lista va en la fuente: se dibujan en SVG, porque un glifo que
+falte se ve como una caja en un motor y bien en el otro.

@@ -1,0 +1,176 @@
+/**
+ * El recorrido: verificación visual del sitio entero con motores reales.
+ *
+ * ═══ POR QUÉ EXISTE ═══
+ *
+ * `just ci` prueba que el sitio COMPILA. No prueba que se VEA. En una sola tarde
+ * este recorrido cazó tres defectos que ningún compilador, linter ni chequeo de
+ * tipos podía ver, porque los tres producían HTML y CSS perfectamente válidos:
+ *
+ *   1. Tailwind v4 retiró el atajo `border-[--color-x]` de la v3. El borde caía a
+ *      `currentColor` (blanco) y el fondo a transparente. 42 ocurrencias.
+ *   2. Los estilos `scoped` de Vue no viven en una @layer y las utilidades de
+ *      Tailwind sí, así que un `width: 100%` en un componente ganaba al `w-4` del
+ *      sitio de llamada. Una flecha de 16 px salía de 144.
+ *   3. Un `Revelar` con `display: contents` no tiene caja, y un
+ *      IntersectionObserver sobre un elemento sin caja no dispara nunca.
+ *
+ * Los tres se ven preguntándole al navegador por valores computados y tamaños
+ * reales. Ninguno se ve leyendo el código.
+ *
+ * ═══ QUÉ CAZA CADA CAPA (medido, no supuesto) ═══
+ *
+ *   `just estilos`     el ORIGEN: cualquier `-[--color-x]` en el árbol, sea borde,
+ *                      fondo o texto. Es estático y va DENTRO del gate.
+ *   `just recorrido`   el SÍNTOMA visible: bordes que salieron blancos, iconos
+ *                      fuera de tamaño, contenido que sigue invisible, desborde
+ *                      horizontal y errores de consola.
+ *
+ * La división importa. Se probó rompiendo `bg-filete-suave` en un separador de
+ * 1 px: el guardia estático lo cazó y el recorrido NO, porque un fondo que cae a
+ * transparente en una línea de un píxel no se ve por ninguna medida razonable.
+ * Con un borde, al revés: los dos lo cazan. Ninguna de las dos capas sustituye a
+ * la otra, y decir que sí sería exactamente el falso verde que ambas evitan.
+ *
+ * ═══ POR QUÉ NO ESTÁ EN `just ci` ═══
+ *
+ * Levanta dos navegadores y tarda ~25 s. El gate tiene que ser barato para que se
+ * ejecute antes de cada commit; esto se ejecuta antes de cada despliegue. Son dos
+ * ritmos distintos y mezclarlos hace que se salte el barato.
+ *
+ *   just recorrido                        (contra el build local)
+ *   BASE=https://enerby.dev just recorrido  (contra producción)
+ *
+ * ═══ LA VERSIÓN DE PLAYWRIGHT ESTÁ CLAVADA, Y NO ES CAPRICHO ═══
+ *
+ * Los navegadores salen de `nixpkgs#playwright-driver.browsers`, y playwright los
+ * busca por número de REVISIÓN (`firefox-1532`), no por versión de Firefox. Esa
+ * revisión va atada a la versión exacta del paquete: con playwright 1.62.1 pedía
+ * `firefox-1538`, que en el store no existe, y fallaba pidiendo un
+ * `npx playwright install` que en esta máquina no debe ejecutarse nunca. Por eso
+ * el package.json lo fija sin rango (`1.61.1`, no `^1.61.1`): un `^` deja que un
+ * `pnpm update` rompa el recorrido sin tocar una línea de código.
+ */
+import { chromium, firefox } from 'playwright'
+
+const BASE = (process.env.BASE || 'http://127.0.0.1:8099').replace(/\/$/, '')
+const DIR = process.env.DIR || './verificacion/capturas'
+const MOTORES = (process.env.MOTORES || 'firefox,chromium').split(',')
+
+const paginas = [
+  ['portada', '/'],
+  ['portafolio', '/portafolio/'],
+  ['contratame', '/contratame/'],
+  ['servicios', '/servicios/'],
+  ['ficha', '/proyectos/oc-diagdoc/'],
+]
+
+let fallos = 0
+
+for (const nombreMotor of MOTORES) {
+  const motor = nombreMotor === 'chromium' ? chromium : firefox
+  const browser = await motor.launch({
+    args: nombreMotor === 'chromium' ? ['--no-sandbox', '--disable-dev-shm-usage'] : [],
+  })
+
+  for (const [nombre, ruta] of paginas) {
+    const errores = []
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    page.on('console', (m) => m.type() === 'error' && errores.push(m.text()))
+    page.on('pageerror', (e) => errores.push(String(e)))
+
+    await page.goto(BASE + ruta, { waitUntil: 'load' })
+    // El selector es la prueba de que montó. Un `load` llega antes de la hidratación.
+    await page.waitForSelector('#contenido', { timeout: 20000 })
+    // Las entradas duran 520 ms con escalonado: sin esperar, la captura fotografía
+    // el fotograma cero y la página parece vacía aunque esté perfecta.
+    await page.waitForTimeout(1400)
+
+    const m = await page.evaluate(() => {
+      const visible = (e) => e.getBoundingClientRect().width > 0
+      const iconos = [...document.querySelectorAll('.icono')].filter(visible)
+      const raiz = getComputedStyle(document.documentElement)
+      return {
+        desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        // Si Tailwind poda las variables del tema, esto sale vacío y el sitio es negro.
+        aqua: raiz.getPropertyValue('--color-aqua').trim(),
+        azul: raiz.getPropertyValue('--color-azul').trim(),
+        // Un icono fuera de 8..96 px significa que el `width` del componente venció
+        // a la utilidad del sitio de llamada. Es el defecto nº 2 de la cabecera: con
+        // el `width: 100%` del componente ganando, la flecha salía de 144 px. El
+        // techo son 96 porque el icono más grande del sitio mide 80 (recursos); no
+        // está para vetar un icono grande a propósito, sino uno que se desbocó.
+        iconosRaros: iconos.filter((e) => {
+          const w = e.getBoundingClientRect().width
+          return w < 8 || w > 96
+        }).length,
+        // Un Revelar que sigue pendiente dentro del viewport es contenido invisible.
+        // El 0.86 sale del rootMargin del observador, que recorta el 12 % inferior.
+        pendientes: [...document.querySelectorAll('.revelar-listo')].filter((e) => {
+          const b = e.getBoundingClientRect()
+          return !e.classList.contains('revelar-dentro') && b.top < innerHeight * 0.86 && b.bottom > 0
+        }).length,
+        // Un borde que cae a currentColor es blanco. Es el defecto nº 1.
+        bordesBlancos: [...document.querySelectorAll('*')].filter((e) => {
+          const c = getComputedStyle(e)
+          return (
+            c.borderTopWidth !== '0px' &&
+            c.borderTopColor === 'rgb(233, 255, 255)' &&
+            visible(e)
+          )
+        }).length,
+      }
+    })
+
+    const ok =
+      errores.length === 0 &&
+      m.desborde === 0 &&
+      m.aqua !== '' &&
+      m.azul !== '' &&
+      m.iconosRaros === 0 &&
+      m.pendientes === 0 &&
+      m.bordesBlancos === 0
+    if (!ok) fallos++
+
+    console.log(`${nombreMotor.padEnd(8)} ${nombre.padEnd(11)} ${ok ? 'OK ' : 'MAL'} ${JSON.stringify(m)}`)
+    errores.slice(0, 4).forEach((e) => console.log(`         console.error: ${e.slice(0, 170)}`))
+
+    await page.screenshot({ path: `${DIR}/${nombreMotor}-${nombre}.png` })
+    await page.close()
+  }
+
+  // Móvil: sin desbordamiento horizontal y con el menú abierto y opaco.
+  const mov = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+  const errMov = []
+  mov.on('console', (c) => c.type() === 'error' && errMov.push(c.text()))
+  mov.on('pageerror', (e) => errMov.push(String(e)))
+  await mov.goto(`${BASE}/`, { waitUntil: 'load' })
+  await mov.waitForSelector('#contenido')
+  await mov.waitForTimeout(1400)
+  const mm = await mov.evaluate(() => ({
+    desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }))
+  await mov.screenshot({ path: `${DIR}/${nombreMotor}-movil.png` })
+
+  await mov.click('button[aria-controls="menu-movil"]')
+  await mov.waitForTimeout(400)
+  const panel = await mov.evaluate(() => {
+    const p = document.getElementById('menu-movil')
+    const c = getComputedStyle(p)
+    // Un panel de navegación translúcido deja competir dos textos y no se lee ninguno.
+    const alfa = c.backgroundColor.match(/[\d.]+\)$/)
+    return { opaco: !c.backgroundColor.startsWith('rgba') || Number(alfa?.[0].slice(0, -1)) >= 0.99 }
+  })
+  await mov.screenshot({ path: `${DIR}/${nombreMotor}-movil-menu.png` })
+
+  const okMov = mm.desborde === 0 && errMov.length === 0 && panel.opaco
+  if (!okMov) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'móvil'.padEnd(11)} ${okMov ? 'OK ' : 'MAL'} ${JSON.stringify({ ...mm, ...panel })} errores=${errMov.length}`,
+  )
+
+  await browser.close()
+}
+
+console.log(fallos === 0 ? '\nRECORRIDO: TODO OK' : `\nRECORRIDO: ${fallos} PROBLEMAS`)
+process.exit(fallos === 0 ? 0 : 1)
