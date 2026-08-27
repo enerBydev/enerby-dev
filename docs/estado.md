@@ -14,7 +14,7 @@ despliegue, rozando el límite de 20 minutos.
 | | v2 (Dioxus) | v3 (Nuxt) |
 |---|---|---|
 | Build local | 96 s en frío / 34 s en caliente | **10 s** |
-| Build en Cloudflare | 7 min 30 s | pendiente de medir |
+| Build en Cloudflare | 7 min 30 s | **58 s** |
 | Gate completo (`just ci`) | 3.1 s | **15.4 s** |
 | Peso publicado | — | 1.3 MB (224 KB gzip) |
 
@@ -48,15 +48,38 @@ Hecho:
 - Repositorio en **privado**; proyecto de Pages reconfigurado para Nuxt (comando, `dist`,
   `NODE_VERSION`, `PNPM_VERSION`; retiradas las variables `FEATURES` y `RUSTUP_TOOLCHAIN`
   del stack anterior — esta última tenía un tabulador en el nombre y nunca se aplicó).
+- `wrangler.toml` versionado con `nodejs_compat`: la configuración de Cloudflare deja de
+  vivir solo en un panel que nadie revisa en un diff (LOOP-2).
+- Canonical, `og:url` y `sitemap.xml` centralizados en `app/data/rutas.ts` y apuntando a la
+  URL que de verdad se sirve — Pages responde 308 a la forma sin barra final.
+- **Desplegado y verificado en producción** con dos motores reales, y los dos tableros
+  publicados reescritos para v3.
 
-Pendiente:
+Pendiente, y por qué no está:
 
-- [ ] Fusionar `v3-nuxt` en `main` y medir el primer build git-conectado en Cloudflare.
-- [ ] Verificar producción con motor real (`enerby.dev`, `www.enerby.dev`, una ficha y el
-      404) y comprobar las cabeceras de seguridad ya publicadas.
-- [ ] Revisar la página en viewport móvil: hasta ahora solo se ha verificado a 1280 px.
-- [ ] Actualizar los dos artefactos publicados (dirección y tablero) al concepto v3.
-- [ ] Decidir si el enlace de LinkedIn (`in/enerbydev`) es el correcto antes de publicarlo.
+- [ ] **Confirmar el enlace de LinkedIn.** La sección de contacto publica
+      `in/enerbydev`. Hay que confirmar que es el perfil correcto antes de que lo lea
+      alguien que contrata.
+- [ ] **Errata en el nombre del repo de VideoGeniusAI.** En GitHub se llama
+      `VideoGIniusAI`, así que el enlace funciona pero la errata se ve en la URL.
+      Renombrarlo es decisión de Rene; no se toca un repo ajeno en silencio.
+- [ ] **Proyecto propio en ClickUp.** El trabajo se registró en el inbox de `enerbydev`
+      (tarea `86bbn9wua`) porque no existe `enerbydev/enerby-dev`, y crear proyectos no
+      se hace sin pedirlo.
+- [ ] **Una segunda tanda de contenido.** Cuatro piezas es un mínimo digno, no un techo.
+      Se añaden al módulo de datos y el sitemap se actualiza solo.
+
+## Medido en producción el 2026-08-27
+
+| | |
+|---|---|
+| Build en Cloudflare | 58,3 s (cola 72,8 s · despliegue 11,1 s) |
+| Push → producción | 2 min 25 s |
+| Firefox y Chromium contra `enerby.dev` | montado · 0 errores de consola |
+| Móvil a 390 px | 0 px de desbordamiento horizontal |
+| Rutas en el edge | portada 200 · fichas 200 · sitemap 200 · inexistente 404 |
+| Cabeceras de seguridad | las cinco aplicadas |
+| Canonical, `og:url` y sitemap | apuntan a la URL servida, con barra final |
 
 ## Reglas que este repo no negocia
 
@@ -64,3 +87,11 @@ Pendiente:
 - **Secretos bloquean, vulnerabilidades avisan** (ADR-0009).
 - **Ningún CLAUDE.md** (LOOP-5). Lo que hay que saber está en `ARCHITECTURE.md` y aquí.
 - **Nada se declara verificado sin haberlo medido.** Una captura headless no cuenta.
+
+## Los dos tableros publicados
+
+- Dirección — https://claude.ai/code/artifact/aef8ee5d-ff24-4495-8946-0c045fa0b171
+- Tablero de obra — https://claude.ai/code/artifact/64dd0789-0f4c-41b3-bb0a-ead2e94df2dd
+
+Sus fuentes son `docs/direccion.html` y `docs/tablero.html`, versionadas: se perdieron una
+vez con una preempción por vivir solo en disco efímero.

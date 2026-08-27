@@ -1,17 +1,18 @@
-<title>Antología enerby</title>
+<title>enerby en una columna</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 
 <style>
   /* ============================================================
-     enerby v2 · dirección de diseño
+     enerby v3 · dirección de diseño
      Paleta: la del brand kit. Cuatro colores. Sin excepciones.
+     Tema único a propósito: la marca ES oscura. Todo se pinta
+     explícito para que la página no herede el fondo del anfitrión.
      ============================================================ */
   :root {
     --ink:        #050809;
-    --ink-raised: #0A1013;
-    --ink-sunk:   #030506;
+    --ink-raised: #050F10;   /* ink compuesto con 3 % de aqua, opaco */
     --aqua:       #00FFFF;
     --light:      #E9FFFF;
     --muted:      #789293;
@@ -19,12 +20,11 @@
     --hair:       rgba(0, 255, 255, 0.14);
     --hair-soft:  rgba(0, 255, 255, 0.07);
     --aqua-dim:   rgba(0, 255, 255, 0.55);
-    --muted-dim:  rgba(120, 146, 147, 0.45);
 
     --display: "Jost", "Century Gothic", "URW Gothic", sans-serif;
     --mono: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
 
-    --grid: 38px;              /* la retícula exacta del banner protocol */
+    --grid: 38px;
     --rail-l: 16%;
     --rail-r: 84%;
 
@@ -47,418 +47,165 @@
     overflow-x: hidden;
   }
 
-  /* ---- retícula ambiental: 38px, opacidad 0.11, como el kit ---- */
   .field {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
     background-image:
       linear-gradient(to right, var(--aqua) 1px, transparent 1px),
       linear-gradient(to bottom, var(--aqua) 1px, transparent 1px);
     background-size: var(--grid) var(--grid);
     opacity: 0.055;
+    -webkit-mask-image: radial-gradient(ellipse 120% 80% at 50% 0%, #000 0%, transparent 78%);
     mask-image: radial-gradient(ellipse 120% 80% at 50% 0%, #000 0%, transparent 78%);
   }
-  /* ---- las dos reglas verticales del banner protocol ---- */
-  .rails {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-  }
+  .rails { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
   .rails::before, .rails::after {
-    content: "";
-    position: absolute;
-    top: 0; bottom: 0;
-    width: 1px;
-    background: var(--aqua);
-    opacity: 0.10;
+    content: ""; position: absolute; top: 0; bottom: 0;
+    width: 1px; background: var(--aqua); opacity: 0.10;
   }
   .rails::before { left: var(--rail-l); }
   .rails::after  { left: var(--rail-r); }
   @media (max-width: 900px) { .rails { display: none; } }
 
-  .page { position: relative; z-index: 1; }
+  .page {
+    position: relative; z-index: 1;
+    max-width: 62rem; margin: 0 auto; padding: 0 var(--pad);
+  }
 
-  /* ============================================================
-     TITLE CARD
-     ============================================================ */
+  /* ---- portada ---- */
   .card {
     min-height: 100svh;
-    display: grid;
-    place-items: center;
-    padding: var(--pad);
+    display: grid; place-items: center;
+    padding: var(--pad) 0;
     position: relative;
   }
   .card-inner {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 1.75rem;
-    text-align: center;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 1.75rem; text-align: center;
   }
-  .glyph { width: clamp(84px, 12vw, 132px); height: auto; color: var(--aqua); display: block; }
+  .glyph { width: clamp(84px, 12vw, 128px); height: auto; color: var(--aqua); display: block; }
   .glyph .bracket, .glyph .cross {
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round;
   }
   .glyph .bracket { stroke-width: 5; }
   .glyph .cross   { stroke-width: 13; }
 
   .wordmark {
-    font-family: var(--display);
-    font-weight: 400;
-    font-size: clamp(3.25rem, 11vw, 7rem);
-    line-height: 0.9;
-    letter-spacing: -0.055em;
-    margin: 0;
-    color: var(--light);
+    font-family: var(--display); font-weight: 400;
+    font-size: clamp(3.25rem, 11vw, 6.5rem);
+    line-height: 0.9; letter-spacing: -0.055em;
+    margin: 0; color: var(--light);
   }
   .wordmark em { font-style: normal; color: var(--aqua); }
 
   .token {
-    font-family: var(--mono);
-    font-size: clamp(0.8rem, 1.6vw, 0.95rem);
-    color: var(--aqua);
-    letter-spacing: 0.02em;
-  }
-  .tagline {
-    font-family: var(--mono);
-    font-size: 0.8125rem;
-    color: var(--muted);
-    margin: 0;
-    letter-spacing: 0.01em;
+    font-family: var(--mono); font-size: 0.78rem;
+    letter-spacing: 0.16em; color: var(--aqua-dim);
+    margin: 0; text-transform: lowercase;
   }
   .card-thesis {
-    max-width: 46ch;
-    margin: 1rem auto 0;
-    font-size: clamp(1.05rem, 2.2vw, 1.3rem);
-    line-height: 1.55;
-    color: var(--light);
+    max-width: 46ch; margin: 0; color: var(--light);
+    font-size: clamp(1.05rem, 2.2vw, 1.35rem); line-height: 1.55;
     text-wrap: balance;
-    font-weight: 300;
   }
-  .card-thesis strong { font-weight: 500; color: var(--aqua); }
+  .card-thesis strong { color: var(--aqua); font-weight: 400; }
 
-  .slug-tl, .slug-br {
-    position: absolute;
-    font-family: var(--mono);
-    font-size: 0.75rem;
-    color: var(--muted);
-    letter-spacing: 0.04em;
-  }
-  .slug-tl { top: var(--pad); left: var(--pad); }
-  .slug-br { bottom: var(--pad); right: var(--pad); color: var(--aqua); opacity: 0.8; }
+  /* ---- estructura de sección ---- */
+  .rule { height: 1px; background: var(--hair); margin: 0; }
 
-  /* animación de entrada: trazo → golpe → resolución. Corte duro. */
-  @keyframes draw   { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
-  @keyframes strike { 0% { opacity: 0; transform: scale(1.35); } 100% { opacity: 1; transform: scale(1); } }
-  @keyframes rise   { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-
-  .glyph .bracket { --len: 260; stroke-dasharray: var(--len); animation: draw 0.5s cubic-bezier(.7,0,.2,1) both; }
-  .glyph .cross   { transform-origin: 66px 58px; animation: strike 0.22s cubic-bezier(.9,0,.1,1) 0.46s both; }
-  .card-inner > :nth-child(2) { animation: rise 0.4s ease-out 0.68s both; }
-  .card-inner > :nth-child(3) { animation: rise 0.4s ease-out 0.76s both; }
-  .card-inner > :nth-child(4) { animation: rise 0.4s ease-out 0.82s both; }
-  .card-inner > :nth-child(5) { animation: rise 0.4s ease-out 0.9s both; }
-
-  @media (prefers-reduced-motion: reduce) {
-    * { animation: none !important; transition: none !important; }
-    .glyph .bracket { stroke-dashoffset: 0; }
-  }
-
-  /* ============================================================
-     ESTRUCTURA DE SECCIÓN
-     ============================================================ */
-  section {
-    padding: clamp(4rem, 9vw, 7.5rem) var(--pad);
-    max-width: 1180px;
-    margin: 0 auto;
-  }
-  .rule {
-    height: 1px;
-    background: var(--hair);
-    max-width: 1180px;
-    margin: 0 auto;
-  }
+  section { padding: clamp(3.5rem, 9vw, 7rem) 0; }
 
   .eyebrow {
-    font-family: var(--mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.14em;
-    text-transform: lowercase;
-    color: var(--aqua);
-    margin: 0 0 1.25rem;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
+    display: flex; align-items: center; gap: 1rem;
+    font-family: var(--mono); font-size: 0.72rem;
+    letter-spacing: 0.16em; text-transform: lowercase;
+    color: var(--aqua); margin: 0 0 1.25rem;
   }
-  .eyebrow::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--hair);
-  }
+  .eyebrow::after { content: ""; flex: 1; height: 1px; background: var(--hair); }
 
   h2 {
-    font-family: var(--display);
-    font-weight: 400;
-    font-size: clamp(1.9rem, 4.4vw, 3rem);
-    line-height: 1.05;
-    letter-spacing: -0.04em;
-    margin: 0 0 1.25rem;
-    text-wrap: balance;
-    color: var(--light);
+    font-family: var(--display); font-weight: 400;
+    font-size: clamp(1.75rem, 4.5vw, 2.75rem);
+    line-height: 1.08; letter-spacing: -0.04em;
+    margin: 0 0 1.25rem; text-wrap: balance; color: var(--light);
   }
   h3 {
-    font-family: var(--display);
-    font-weight: 500;
-    font-size: 1.3rem;
-    letter-spacing: -0.025em;
-    margin: 0 0 0.5rem;
-    color: var(--light);
+    font-family: var(--display); font-weight: 500;
+    font-size: 1.05rem; letter-spacing: -0.02em;
+    margin: 0 0 0.4rem; color: var(--light);
   }
-  p { margin: 0 0 1.1rem; max-width: var(--measure); color: var(--light); }
-  .lede { font-size: 1.1rem; color: var(--muted); max-width: 60ch; font-weight: 300; }
-  strong { font-weight: 500; color: var(--aqua); }
-  em { font-style: italic; color: var(--muted); }
+  p { max-width: var(--measure); margin: 0 0 1.1rem; }
+  .lede { color: rgba(233, 255, 255, 0.85); font-size: 1.08rem; }
+  .muted { color: var(--muted); }
+  code {
+    font-family: var(--mono); font-size: 0.88em; color: var(--aqua);
+  }
 
-  /* ============================================================
-     PRIMITIVAS DE MARCA
-     ============================================================ */
+  /* ---- paleta ---- */
   .primitives {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 1px;
-    background: var(--hair-soft);
-    border: 1px solid var(--hair-soft);
-    margin-top: 2rem;
+    display: grid; gap: 1px; background: var(--hair-soft);
+    border: 1px solid var(--hair-soft); margin-top: 2rem;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   }
-  .prim { background: var(--ink); padding: 1.4rem; display: flex; flex-direction: column; gap: 0.6rem; }
-  .swatch { height: 56px; border: 1px solid rgba(0, 255, 255, 0.28); }
-  .prim-name { font-family: var(--mono); font-size: 0.8125rem; color: var(--light); letter-spacing: 0.02em; }
-  .prim-hex { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .prim-role { font-size: 0.875rem; color: var(--muted); line-height: 1.45; }
+  .prim { background: var(--ink); padding: 1.4rem; display: flex; flex-direction: column; gap: 0.45rem; }
+  .swatch { width: 100%; height: 44px; border: 1px solid var(--hair-soft); }
+  .prim-name { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.14em; color: var(--aqua); }
+  .prim-hex  { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .prim-role { font-size: 0.9rem; color: rgba(233,255,255,0.75); line-height: 1.5; }
 
-  .type-specimen { display: grid; gap: 1.5rem; margin-top: 2rem; }
-  .spec {
-    border-left: 1px solid var(--hair);
-    padding-left: 1.25rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
+  /* ---- la columna: los cinco tiempos ---- */
+  .spine { display: grid; gap: 1px; background: var(--hair-soft); border: 1px solid var(--hair-soft); margin-top: 2rem; }
+  .beat {
+    background: var(--ink); padding: 1.3rem 1.5rem;
+    display: grid; grid-template-columns: 3.5rem 1fr; gap: 1.25rem; align-items: baseline;
   }
-  .spec-sample-display {
-    font-family: var(--display);
-    font-size: clamp(2rem, 6vw, 3.4rem);
-    font-weight: 400;
-    letter-spacing: -0.055em;
-    line-height: 1;
-    color: var(--light);
-  }
-  .spec-sample-display em { font-style: normal; color: var(--aqua); }
-  .spec-sample-mono { font-family: var(--mono); font-size: 1rem; color: var(--aqua); }
-  .spec-meta { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); letter-spacing: 0.04em; }
+  .beat-n { font-family: var(--mono); font-size: 0.75rem; color: var(--aqua); letter-spacing: 0.12em; }
+  .beat-q { font-size: 1.1rem; color: var(--light); margin: 0 0 0.25rem; letter-spacing: -0.02em; }
+  .beat-a { font-size: 0.92rem; color: var(--muted); margin: 0; max-width: 60ch; line-height: 1.55; }
+  @media (max-width: 560px) { .beat { grid-template-columns: 1fr; gap: 0.4rem; } }
 
-  /* ============================================================
-     TENSIÓN: TOMAR / NO TOMAR
-     ============================================================ */
-  .ledger {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 2.5rem;
-    margin-top: 2.5rem;
-  }
-  .ledger-col > h3 {
-    font-family: var(--mono);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    letter-spacing: 0.1em;
-    padding-bottom: 0.75rem;
-    border-bottom: 1px solid var(--hair);
-    margin-bottom: 1.25rem;
-  }
-  .take > h3 { color: var(--aqua); }
-  .leave > h3 { color: var(--muted); }
-  .ledger ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.85rem; }
-  .ledger li { display: grid; grid-template-columns: 1.5rem 1fr; align-items: start; font-size: 0.95rem; line-height: 1.5; }
-  .ledger li::before { font-family: var(--mono); font-size: 0.8125rem; line-height: 1.75; }
-  .take li::before { content: "+"; color: var(--aqua); }
-  .leave li::before { content: "−"; color: var(--muted-dim); }
-  .leave li { color: var(--muted); }
+  /* ---- decisiones ---- */
+  .decisions { display: grid; gap: 1px; background: var(--hair-soft); border: 1px solid var(--hair-soft); margin-top: 2rem; }
+  .dec { background: var(--ink); padding: 1.3rem 1.5rem; }
+  .dec p { margin: 0; max-width: 62ch; color: var(--muted); font-size: 0.93rem; line-height: 1.6; }
+  .dec p strong { color: var(--aqua-dim); font-weight: 400; }
 
-  .quote-rule {
-    margin: 2.5rem 0 0;
-    padding: 1.4rem 1.6rem;
-    border: 1px solid var(--hair);
-    background: var(--ink-raised);
-    font-family: var(--mono);
-    font-size: 0.9rem;
-    line-height: 1.65;
-    color: var(--light);
+  /* ---- medidas ---- */
+  .table-wrap { overflow-x: auto; margin-top: 2rem; border: 1px solid var(--hair-soft); }
+  table { border-collapse: collapse; width: 100%; min-width: 30rem; background: var(--ink); }
+  th, td { text-align: left; padding: 0.85rem 1.2rem; border-bottom: 1px solid var(--hair-soft); }
+  th {
+    font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.14em;
+    text-transform: lowercase; color: var(--aqua); font-weight: 400;
   }
-  .quote-rule span { color: var(--muted); display: block; margin-top: 0.6rem; font-size: 0.8rem; }
+  td { font-size: 0.93rem; color: rgba(233,255,255,0.8); }
+  td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+  td.win { color: var(--aqua); }
+  tr:last-child td { border-bottom: none; }
 
-  /* ============================================================
-     LOS TRES MODOS
-     ============================================================ */
-  .modes { display: grid; gap: 1.5rem; margin-top: 2.5rem; }
-  @media (min-width: 900px) { .modes { grid-template-columns: repeat(3, 1fr); } }
+  /* ---- prohibiciones ---- */
+  .nope { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; gap: 0.75rem; }
+  .nope li {
+    display: grid; grid-template-columns: 1.5rem 1fr; gap: 0.75rem;
+    color: var(--muted); font-size: 0.95rem; line-height: 1.6; max-width: 64ch;
+  }
+  .nope li::before { content: "×"; font-family: var(--mono); color: var(--aqua-dim); }
+  .nope strong { color: rgba(233,255,255,0.9); font-weight: 400; }
 
-  .mode {
-    border: 1px solid var(--hair);
-    background: var(--ink-raised);
-    display: flex;
-    flex-direction: column;
-    position: relative;
-    overflow: hidden;
-    transition: border-color 0.18s linear, background 0.18s linear;
-  }
-  .mode:hover, .mode:focus-within { border-color: var(--aqua-dim); background: var(--ink-sunk); }
-
-  .mode-canvas { height: 132px; position: relative; overflow: hidden; border-bottom: 1px solid var(--hair-soft); background: var(--ink-sunk); }
-  .mode-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-
-  .mode-body { padding: 1.4rem; display: flex; flex-direction: column; gap: 0.65rem; flex: 1; }
-  .mode-name {
-    font-family: var(--mono);
-    font-size: 0.8125rem;
-    letter-spacing: 0.12em;
-    color: var(--aqua);
-    margin: 0;
-  }
-  .mode-title { font-size: 1.45rem; font-weight: 400; letter-spacing: -0.035em; margin: 0; color: var(--light); }
-  .mode-desc { font-size: 0.925rem; color: var(--muted); margin: 0; line-height: 1.55; }
-  .mode-holds {
-    margin-top: auto;
-    padding-top: 1rem;
-    border-top: 1px solid var(--hair-soft);
-    font-family: var(--mono);
-    font-size: 0.75rem;
-    color: var(--muted);
-    letter-spacing: 0.02em;
-    line-height: 1.7;
-  }
-  .mode-holds b { color: var(--light); font-weight: 400; display: block; margin-bottom: 0.2rem; }
-
-  /* ============================================================
-     MAPA DE RUTAS
-     ============================================================ */
-  .routes { margin-top: 2.5rem; border: 1px solid var(--hair); }
-  .route {
-    display: grid;
-    grid-template-columns: minmax(120px, 180px) 1fr;
-    gap: 1.5rem;
-    padding: 1rem 1.4rem;
-    border-bottom: 1px solid var(--hair-soft);
-    align-items: baseline;
-  }
-  .route:last-child { border-bottom: none; }
-  .route-path { font-family: var(--mono); font-size: 0.875rem; color: var(--aqua); letter-spacing: 0.01em; }
-  .route-desc { font-size: 0.95rem; color: var(--light); line-height: 1.5; }
-  .route-desc span { color: var(--muted); }
-  @media (max-width: 640px) { .route { grid-template-columns: 1fr; gap: 0.3rem; } }
-
-  /* ============================================================
-     REUTILIZAR / DESCARTAR
-     ============================================================ */
-  .inventory { display: grid; gap: 1px; background: var(--hair-soft); border: 1px solid var(--hair-soft); margin-top: 2.5rem; }
-  .inv-row {
-    background: var(--ink);
-    display: grid;
-    grid-template-columns: 90px minmax(180px, 240px) 1fr;
-    gap: 1.25rem;
-    padding: 0.95rem 1.3rem;
-    align-items: baseline;
-  }
-  .inv-tag {
-    font-family: var(--mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.12em;
-    padding: 0.15rem 0;
-  }
-  .inv-keep .inv-tag { color: var(--aqua); }
-  .inv-kill .inv-tag { color: var(--muted-dim); }
-  .inv-file { font-family: var(--mono); font-size: 0.8125rem; color: var(--light); word-break: break-word; }
-  .inv-kill .inv-file { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--muted-dim); }
-  .inv-why { font-size: 0.9rem; color: var(--muted); line-height: 1.5; }
-  @media (max-width: 780px) {
-    .inv-row { grid-template-columns: 1fr; gap: 0.35rem; }
-    .inv-tag { padding: 0; }
-  }
-
-  /* ============================================================
-     FASES
-     ============================================================ */
-  .phases { margin-top: 2.5rem; display: grid; gap: 0; }
-  .phase {
-    display: grid;
-    grid-template-columns: 72px 1fr;
-    gap: 1.75rem;
-    padding: 1.6rem 0;
-    border-top: 1px solid var(--hair);
-    align-items: start;
-  }
-  .phase:last-child { border-bottom: 1px solid var(--hair); }
-  .phase-n {
-    font-family: var(--mono);
-    font-size: 0.8125rem;
-    color: var(--aqua);
-    letter-spacing: 0.08em;
-    font-variant-numeric: tabular-nums;
-    padding-top: 0.35rem;
-  }
-  .phase-body h3 { margin-bottom: 0.4rem; }
-  .phase-body p { margin: 0; font-size: 0.95rem; color: var(--muted); max-width: 62ch; }
-  .phase-gate {
-    margin-top: 0.7rem;
-    font-family: var(--mono);
-    font-size: 0.75rem;
-    color: var(--light);
-    letter-spacing: 0.02em;
-  }
-  .phase-gate b { color: var(--aqua); font-weight: 400; }
-  @media (max-width: 640px) { .phase { grid-template-columns: 1fr; gap: 0.5rem; } }
-
-  /* ============================================================
-     DECISIONES
-     ============================================================ */
-  .decisions { display: grid; gap: 1.25rem; margin-top: 2.5rem; }
-  .decision {
-    border: 1px solid var(--hair);
-    padding: 1.3rem 1.5rem;
-    display: grid;
-    gap: 0.5rem;
-    background: var(--ink-raised);
-  }
-  .decision-q { font-size: 1.05rem; font-weight: 500; letter-spacing: -0.02em; color: var(--light); margin: 0; }
-  .decision-rec { font-size: 0.925rem; color: var(--muted); margin: 0; line-height: 1.55; }
-  .decision-rec b { color: var(--aqua); font-weight: 400; font-family: var(--mono); font-size: 0.8125rem; letter-spacing: 0.06em; }
-
-  /* ============================================================
-     PIE
-     ============================================================ */
   footer {
-    padding: 3.5rem var(--pad) 4.5rem;
-    border-top: 1px solid var(--hair);
-    max-width: 1180px;
-    margin: 0 auto;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 1rem;
-    font-family: var(--mono);
-    font-size: 0.75rem;
-    color: var(--muted);
-    letter-spacing: 0.04em;
+    display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between;
+    border-top: 1px solid var(--hair); padding: 2.5rem 0 4rem;
+    font-family: var(--mono); font-size: 0.72rem; color: var(--muted);
+    letter-spacing: 0.08em;
   }
-  footer .sig { color: var(--aqua); }
+  footer .mark { color: var(--aqua); }
 
-  ::selection { background: var(--aqua); color: var(--ink); }
-  :focus-visible { outline: 2px solid var(--aqua); outline-offset: 3px; }
+  a { color: var(--aqua); text-decoration: none; border-bottom: 1px solid var(--hair); }
+  a:hover { border-bottom-color: var(--aqua); }
+  a:focus-visible { outline: 2px solid var(--aqua); outline-offset: 3px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
 </style>
 
 <div class="field" aria-hidden="true"></div>
@@ -466,29 +213,50 @@
 
 <div class="page">
 
-  <!-- ========================= TITLE CARD ========================= -->
   <header class="card">
-    <span class="slug-tl">identity://enerby</span>
     <div class="card-inner">
       <svg class="glyph" viewBox="0 0 132 132" role="img" aria-label="Símbolo enerby: una x continua contenida por corchetes">
         <path class="bracket" d="M31 15H18V101H31 M101 15H114V101H101"/>
         <path class="cross" d="M46 36L86 80 M86 36L46 80"/>
       </svg>
       <h1 class="wordmark">ener<em>by</em></h1>
-      <p class="token">[x] / dev · v2</p>
-      <p class="card-thesis">El portafolio deja de ser una página con secciones y pasa a ser una <strong>antología</strong>: piezas autocontenidas, cada una con su propio registro, sostenidas por un solo glifo.</p>
-      <p class="tagline">software · systems · ai · internet culture</p>
+      <p class="token">[x] / dev · v3 · 2026-08-27</p>
+      <p class="card-thesis">El portafolio deja de ser una antología y pasa a ser <strong>una columna</strong>: un solo scroll que responde la única pregunta que hace quien contrata.</p>
     </div>
-    <span class="slug-br">enerby.dev</span>
   </header>
 
   <div class="rule"></div>
 
-  <!-- ========================= 1. LO QUE YA EXISTE ========================= -->
   <section>
-    <p class="eyebrow">01 · lo que el kit ya decidió</p>
+    <p class="eyebrow"><span>01 · el giro</span></p>
+    <h2>La v2 se estaba diseñando a sí misma en vez de al lector.</h2>
+    <p class="lede">La antología de tres modos —archive, protocol, signal— era elegante y era, en el fondo, un CMS disfrazado de portafolio: tres plantillas, un pipeline de contenido y un vocabulario propio que había que aprender antes de leer nada. Nadie que contrata invierte eso.</p>
+    <p>Al mismo tiempo, el stack pedía peaje. Rust y Dioxus obligaban a reimplementar lo que Nuxt trae resuelto —enrutado, SEO, prerenderizado, hidratación— y el build git-conectado en Cloudflare compilaba <code>dioxus-cli</code> desde fuente en cada despliegue, rozando el límite de veinte minutos.</p>
+    <p>Se conserva la estética. Se reformula el propósito.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">medida</th><th scope="col">v2 · Rust / Dioxus</th><th scope="col">v3 · Nuxt 4</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Build local</td><td class="num">96 s en frío · 34 s en caliente</td><td class="num win">10 s</td></tr>
+          <tr><td>Build en Cloudflare</td><td class="num">7 min 30 s</td><td class="num win">58 s</td></tr>
+          <tr><td>Despliegue completo tras el push</td><td class="num">—</td><td class="num win">2 min 25 s</td></tr>
+          <tr><td>Gate <code>just ci</code></td><td class="num">3,1 s</td><td class="num">13,4 s</td></tr>
+          <tr><td>Peso publicado</td><td class="num">—</td><td class="num">1,3 MB · 224 KB gzip</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top:1.25rem;font-size:0.9rem">El gate es más lento y aun así el cambio compensa: lo que se acorta es el ciclo completo hasta ver el sitio, no un comando suelto. Todo el trabajo anterior sigue recuperable desde el tag <code>v1-dioxus</code>.</p>
+  </section>
+
+  <div class="rule"></div>
+
+  <section>
+    <p class="eyebrow"><span>02 · lo que el kit ya decidió</span></p>
     <h2>La marca no necesita interpretación. Necesita obediencia.</h2>
-    <p class="lede">Revisé los 119 assets del repo <code style="font-family:var(--mono);font-size:0.9em;color:var(--aqua)">enerby-brand</code>. La disciplina es notable: en todos los SVG del kit aparecen exactamente cuatro colores. No hay una paleta que ampliar — hay una paleta que respetar.</p>
+    <p class="lede">En todos los SVG del repo <code>enerby-brand</code> aparecen exactamente cuatro colores. No hay una paleta que ampliar: hay una paleta que respetar. Cualquier otro valor del sitio es uno de estos cuatro con alfa.</p>
 
     <div class="primitives">
       <div class="prim">
@@ -501,7 +269,7 @@
         <div class="swatch" style="background:#050809"></div>
         <span class="prim-name">system ink</span>
         <span class="prim-hex">#050809</span>
-        <span class="prim-role">El fondo. Casi negro, con sesgo verde-azul. No es <em>#000</em> y no debe redondearse a negro.</span>
+        <span class="prim-role">El fondo. Casi negro, con sesgo verde-azul. No es negro puro y no debe redondearse a negro.</span>
       </div>
       <div class="prim">
         <div class="swatch" style="background:#E9FFFF"></div>
@@ -513,281 +281,56 @@
         <div class="swatch" style="background:#789293"></div>
         <span class="prim-name">muted</span>
         <span class="prim-hex">#789293</span>
-        <span class="prim-role">Texto secundario, etiquetas, metadatos. El gris ya viene sesgado hacia el teal.</span>
+        <span class="prim-role">Texto secundario, etiquetas y metadatos. El registro técnico que rodea al contenido.</span>
       </div>
     </div>
 
-    <div class="type-specimen">
-      <div class="spec">
-        <span class="spec-sample-display">ener<em>by</em></span>
-        <span class="spec-meta">display · geométrica · tracking −5.5% · el corte ener/by es parte del logo, no un adorno</span>
-      </div>
-      <div class="spec">
-        <span class="spec-sample-mono">[x] / dev · signal active</span>
-        <span class="spec-meta">mono · etiquetas, rutas, metadatos, sellos de esquina</span>
-      </div>
-    </div>
+    <p style="margin-top:2rem">Lo demás que el kit fija y el sitio hereda sin discusión: el glifo <code>[x]</code> con corchetes de trazo 5 y aspa de trazo 13 sobre un lienzo de 132×132; la retícula de 38 píxeles al 5,5 % de opacidad; los dos raíles verticales al 16 % y al 84 %; y el énfasis por <strong style="color:var(--aqua);font-weight:400">color</strong>, nunca por grosor — exactamente como el wordmark separa <em style="font-style:normal;color:var(--light)">ener</em> de <em style="font-style:normal;color:var(--aqua)">by</em>.</p>
 
-    <p style="margin-top:2rem">Dos familias, dos trabajos. El kit usa <em>URW Gothic</em> (un Avant Garde) para el wordmark y <em>DejaVu Sans Mono</em> para todo lo técnico. En web eso se traduce a una geométrica de bajo contraste con tracking negativo y una mono de una sola función: <strong>nunca prosa en mono, nunca etiquetas en display</strong>.</p>
-
-    <div class="quote-rule">
-      «Evitar glitch RGB, arcoíris o efectos cyberpunk genéricos. No copiar glifos de <em>Love, Death &amp; Robots</em>.»
-      <span>— reglas rápidas, enerby-brand/README.md</span>
-    </div>
+    <p><strong style="color:var(--light);font-weight:400">El logotipo nunca es texto.</strong> El kit lo compone en URW Gothic, una fuente de sistema que no existe en el navegador de nadie. Los SVG están convertidos a trazados con <code>usvg</code>, con error cuadrático medio 0 contra el render de referencia. Por eso da igual que Jost no sea idéntica: nunca compone la marca, solo el texto que la rodea.</p>
   </section>
 
   <div class="rule"></div>
 
-  <!-- ========================= 2. LA TENSIÓN ========================= -->
   <section>
-    <p class="eyebrow">02 · la tensión, y cómo se resuelve</p>
-    <h2>El kit prohíbe copiar <em>Love, Death &amp; Robots</em>. Y tiene razón.</h2>
-    <p class="lede">Lo que hace memorable a LD&amp;R no son sus tres glifos — es su <strong>gramática</strong>: una antología donde cada pieza cambia de registro por completo y sólo un ritual de apertura las une. Esa gramática es libre. Los glifos no.</p>
+    <p class="eyebrow"><span>03 · la columna</span></p>
+    <h2>Cinco tiempos, y el trabajo antes que la biografía.</h2>
+    <p class="lede">Un portafolio tiene un solo trabajo: que quien contrata sepa en treinta segundos quién eres y si puedes hacer lo que necesita. La página está ordenada por las preguntas que se hacen, en el orden en que se hacen.</p>
 
-    <div class="ledger">
-      <div class="ledger-col take">
-        <h3>SE TOMA · la gramática</h3>
-        <ul>
-          <li>Estructura de antología: cada proyecto es una pieza autocontenida, no una tarjeta en una rejilla uniforme.</li>
-          <li>El ritual de apertura: un title card corto, idéntico siempre, que precede a lo que sea que venga.</li>
-          <li>Registro frío y clínico. Descripción precisa, cero entusiasmo vendido.</li>
-          <li>Corte duro. Sin transiciones largas, sin fades decorativos entre secciones.</li>
-          <li>Un solo acento sobre casi-negro, y muchísimo espacio negativo.</li>
-          <li>Respeto por la atención: piezas cortas, densas, que terminan.</li>
-        </ul>
-      </div>
-      <div class="ledger-col leave">
-        <h3>NO SE TOMA · la superficie</h3>
-        <ul>
-          <li>Corazón / calavera / robot. Ese sistema de tres glifos es de ellos.</li>
-          <li>Su rojo, su tipografía de títulos, su textura de créditos.</li>
-          <li>Choque visceral y gore como recurso de atención.</li>
-          <li>Retrofuturismo, neón rosa-morado, scanlines, glitch RGB — que además es exactamente lo que el sitio actual hace hoy.</li>
-        </ul>
-      </div>
-    </div>
-
-    <p style="margin-top:2.5rem">La sustitución no hay que inventarla: <strong>ya está en el kit</strong>. Los banners vienen en tres estilos — <em>protocol</em>, <em>signal</em> y <em>archive</em> — cada uno con su propio lenguaje gráfico. Son, literalmente, tres registros para una misma identidad. Ese es el sistema de tres marcas que se necesita, y es propio.</p>
-  </section>
-
-  <div class="rule"></div>
-
-  <!-- ========================= 3. LOS TRES MODOS ========================= -->
-  <section>
-    <p class="eyebrow">03 · el sistema · tres modos, un glifo</p>
-    <h2>Cada pieza se publica en un modo. El modo decide cómo se ve.</h2>
-    <p class="lede">No son categorías de blog. Son registros visuales: el fondo, el motivo y el ritmo de la ficha cambian según el modo, igual que un episodio de antología cambia de técnica sin cambiar de serie.</p>
-
-    <div class="modes">
-
-      <article class="mode">
-        <div class="mode-canvas">
-          <svg viewBox="0 0 300 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <defs>
-              <pattern id="p-grid" width="19" height="19" patternUnits="userSpaceOnUse">
-                <path d="M 19 0 L 0 0 0 19" fill="none" stroke="#00FFFF" stroke-width="1" opacity="0.22"/>
-              </pattern>
-            </defs>
-            <rect width="300" height="132" fill="url(#p-grid)"/>
-            <rect x="57" y="0" width="1" height="132" fill="#00FFFF" opacity="0.35"/>
-            <rect x="243" y="0" width="1" height="132" fill="#00FFFF" opacity="0.35"/>
-            <rect x="57" y="47" width="186" height="38" fill="none" stroke="#00FFFF" stroke-width="1" opacity="0.5"/>
-          </svg>
-        </div>
-        <div class="mode-body">
-          <p class="mode-name">MODE / PROTOCOL</p>
-          <h3 class="mode-title">Cómo está construido</h3>
-          <p class="mode-desc">Retícula, medida, precisión. El modo de la ingeniería: arquitectura, sistemas, decisiones técnicas que se sostienen con evidencia.</p>
-          <div class="mode-holds">
-            <b>contiene</b>
-            proyectos de infraestructura · Rust y sistemas · notas de arquitectura · postmortems
-          </div>
-        </div>
-      </article>
-
-      <article class="mode">
-        <div class="mode-canvas">
-          <svg viewBox="0 0 300 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <defs>
-              <radialGradient id="p-glow" cx="50%" cy="50%" r="50%">
-                <stop offset="0" stop-color="#00FFFF" stop-opacity="0.22"/>
-                <stop offset="1" stop-color="#00FFFF" stop-opacity="0"/>
-              </radialGradient>
-            </defs>
-            <ellipse cx="150" cy="66" rx="150" ry="99" fill="url(#p-glow)"/>
-            <circle cx="150" cy="66" r="27" fill="none" stroke="#00FFFF" stroke-width="1" opacity="0.3"/>
-            <circle cx="150" cy="66" r="46" fill="none" stroke="#00FFFF" stroke-width="1" opacity="0.22"/>
-            <circle cx="150" cy="66" r="66" fill="none" stroke="#00FFFF" stroke-width="1" opacity="0.14"/>
-            <polyline points="6,66 34,44 62,79 90,26 118,110 146,53 174,92 202,66 230,40 258,101 286,58"
-                      fill="none" stroke="#00FFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
-          </svg>
-        </div>
-        <div class="mode-body">
-          <p class="mode-name">MODE / SIGNAL</p>
-          <h3 class="mode-title">Qué está emitiendo</h3>
-          <p class="mode-desc">Onda, movimiento, presente. El modo de lo vivo: producto en marcha, experimentos con IA, demos que se pueden tocar ahora mismo.</p>
-          <div class="mode-holds">
-            <b>contiene</b>
-            proyectos activos · demos en vivo · experimentos · lo que está pasando esta semana
-          </div>
-        </div>
-      </article>
-
-      <article class="mode">
-        <div class="mode-canvas">
-          <svg viewBox="0 0 300 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <g fill="#00FFFF" font-family="JetBrains Mono, monospace" font-size="13">
-              <text x="18" y="26" opacity="0.12">[x]</text>
-              <text x="82" y="26" opacity="0.2">/</text>
-              <text x="140" y="26" opacity="0.08">x</text>
-              <text x="200" y="26" opacity="0.16">[x]</text>
-              <text x="262" y="26" opacity="0.09">/</text>
-              <text x="18" y="66" opacity="0.09">/</text>
-              <text x="82" y="66" opacity="0.15">[x]</text>
-              <text x="140" y="66" opacity="0.2">x</text>
-              <text x="200" y="66" opacity="0.08">/</text>
-              <text x="262" y="66" opacity="0.14">[x]</text>
-              <text x="18" y="106" opacity="0.16">[x]</text>
-              <text x="82" y="106" opacity="0.08">x</text>
-              <text x="140" y="106" opacity="0.13">/</text>
-              <text x="200" y="106" opacity="0.19">[x]</text>
-              <text x="262" y="106" opacity="0.1">x</text>
-            </g>
-            <rect x="50" y="40" width="200" height="52" fill="none" stroke="#00FFFF" stroke-width="1" opacity="0.45"/>
-          </svg>
-        </div>
-        <div class="mode-body">
-          <p class="mode-name">MODE / ARCHIVE</p>
-          <h3 class="mode-title">Qué quedó registrado</h3>
-          <p class="mode-desc">Mosaico, memoria, repetición. El modo de la escritura y del trabajo cerrado: ensayos, notas largas, proyectos que ya cumplieron su ciclo.</p>
-          <div class="mode-holds">
-            <b>contiene</b>
-            los tres posts existentes · ensayos nuevos · proyectos archivados · lecturas
-          </div>
-        </div>
-      </article>
-
-    </div>
-
-    <p style="margin-top:2.5rem">El glifo <strong>[x]</strong> es lo que no cambia. Aparece en el title card, en el favicon, en cada ficha y en el OG de cada pieza. Es el contenedor: contenido heterogéneo dentro de un mismo par de corchetes. Esa es la idea, y el sistema entero es su demostración literal.</p>
-  </section>
-
-  <div class="rule"></div>
-
-  <!-- ========================= 4. RUTAS ========================= -->
-  <section>
-    <p class="eyebrow">04 · arquitectura de información</p>
-    <h2>Siete rutas hoy, seis mañana — y con otro significado.</h2>
-    <p class="lede">Hoy el sitio separa <em>proyectos</em> de <em>blog</em>, que es una división por formato del autor, no por interés del lector. La antología divide por registro, y una pieza puede ser texto, código o demo sin cambiar de sitio.</p>
-
-    <div class="routes">
-      <div class="route">
-        <span class="route-path">/</span>
-        <span class="route-desc">Title card + índice de la antología. <span>Las tres puertas y las piezas recientes, sin scroll infinito.</span></span>
-      </div>
-      <div class="route">
-        <span class="route-path">/protocol</span>
-        <span class="route-desc">Índice del modo, con su propio fondo de retícula. <span>Sustituye a buena parte de <em>/projects</em>.</span></span>
-      </div>
-      <div class="route">
-        <span class="route-path">/signal</span>
-        <span class="route-desc">Índice del modo, con onda y glow. <span>Lo activo. Es la portada alterna cuando hay algo en marcha.</span></span>
-      </div>
-      <div class="route">
-        <span class="route-path">/archive</span>
-        <span class="route-desc">Índice del modo, con mosaico de glifos. <span>Absorbe <em>/blog</em> completo.</span></span>
-      </div>
-      <div class="route">
-        <span class="route-path">/:modo/:slug</span>
-        <span class="route-desc">Ficha de pieza. <span>Hereda el registro visual de su modo. Una sola plantilla, tres pieles.</span></span>
-      </div>
-      <div class="route">
-        <span class="route-path">/x</span>
-        <span class="route-desc">Quién está detrás de la x. <span>Sustituye a <em>/about</em>; el kit ya escribió el titular: <em>x = { rene, xlean, enerby }</em>. El contacto vive aquí y en el pie, no como ruta propia.</span></span>
-      </div>
-    </div>
-  </section>
-
-  <div class="rule"></div>
-
-  <!-- ========================= 5. INVENTARIO ========================= -->
-  <section>
-    <p class="eyebrow">05 · inventario del repo actual</p>
-    <h2>Qué sobrevive de la v1 y qué se borra el primer día.</h2>
-    <p class="lede">Hay más código muerto que vivo en la capa visual. Casi todo lo salvable es lógica; casi todo lo desechable es estética.</p>
-
-    <div class="inventory">
-      <div class="inv-row inv-keep"><span class="inv-tag">REUSAR</span><span class="inv-file">utils/markdown_loader.rs</span><span class="inv-why">rust-embed + frontmatter + slug canónico EN/ES. La mejor pieza del repo — hay que arreglarla, no tirarla.</span></div>
-      <div class="inv-row inv-keep"><span class="inv-tag">REUSAR</span><span class="inv-file">i18n/ (GlobalSignal + dict)</span><span class="inv-why">El patrón de diccionario tipado obliga a que EN y ES estén completos. Se conserva tal cual, con textos nuevos.</span></div>
-      <div class="inv-row inv-keep"><span class="inv-tag">REUSAR</span><span class="inv-file">routes.rs · layouts/root.rs</span><span class="inv-why">El enum Routable y el layout con Outlet son correctos. Cambian las variantes, no el patrón.</span></div>
-      <div class="inv-row inv-keep"><span class="inv-tag">REUSAR</span><span class="inv-file">utils/github_api.rs · project_images.rs</span><span class="inv-why">Enriquecimiento estático sin HTTP en WASM y la cascada de imágenes. Sigue siendo la decisión correcta.</span></div>
-      <div class="inv-row inv-keep"><span class="inv-tag">REUSAR</span><span class="inv-file">Cargo profile · CI · _redirects</span><span class="inv-why">opt-level "z" + lto + panic abort ya están afinados. El CI sólo necesita que clippy y fmt dejen de ser <em>continue-on-error</em>.</span></div>
-
-      <div class="inv-row inv-kill"><span class="inv-tag">BORRAR</span><span class="inv-file">src/theme/mod.rs</span><span class="inv-why">Tokens en consts de Rust que nadie referencia. Los colores viven en <em>input.css</em>, y ahora serán cuatro.</span></div>
-      <div class="inv-row inv-kill"><span class="inv-tag">BORRAR</span><span class="inv-file">src/data.rs</span><span class="inv-why">Tipos duplicados sin una sola referencia en el árbol.</span></div>
-      <div class="inv-row inv-kill"><span class="inv-tag">BORRAR</span><span class="inv-file">utils/github_cache.rs</span><span class="inv-why">TTL con SystemTime que sólo se referencia a sí mismo. En WASM además es terreno minado.</span></div>
-      <div class="inv-row inv-kill"><span class="inv-tag">BORRAR</span><span class="inv-file">assets/main.css</span><span class="inv-why">674 líneas que nadie carga. Es la razón de que <em>.scanlines</em> y <em>.grain</em> del layout no tengan estilo hoy.</span></div>
-      <div class="inv-row inv-kill"><span class="inv-tag">BORRAR</span><span class="inv-file">tailwind.config.js · postcss.config.js</span><span class="inv-why">Restos de Tailwind v3. La v4 se configura con @theme dentro de input.css.</span></div>
-      <div class="inv-row inv-kill"><span class="inv-tag">BORRAR</span><span class="inv-file">Orbitron · glitch · scanlines · grain</span><span class="inv-why">Es exactamente el «cyberpunk genérico» que el kit prohíbe. Se va entero, no se atenúa.</span></div>
-      <div class="inv-row inv-kill"><span class="inv-tag">BORRAR</span><span class="inv-file">index.html · pantalla de carga</span><span class="inv-why">Existe para tapar el WASM en blanco. Con SSG deja de haber nada que tapar.</span></div>
-    </div>
-  </section>
-
-  <div class="rule"></div>
-
-  <!-- ========================= 6. FASES ========================= -->
-  <section>
-    <p class="eyebrow">06 · plan de ejecución</p>
-    <h2>Seis fases. Cada una termina en algo que se puede ver.</h2>
-    <p class="lede">El orden no es negociable en la primera: hoy <code style="font-family:var(--mono);font-size:0.9em;color:var(--aqua)">main</code> no compila, y nada se puede verificar hasta que compile.</p>
-
-    <div class="phases">
-      <div class="phase">
-        <span class="phase-n">FASE 00</span>
-        <div class="phase-body">
-          <h3>Desbloquear la compilación</h3>
-          <p>Los seis errores E0609 de <em>markdown_loader.rs</em>: gray_matter 0.3.2 cambió <em>Matter::parse()</em> a devolver <em>Result</em>. Hay que manejarlo en las dos funciones que parsean, no en una.</p>
-          <p class="phase-gate"><b>termina cuando</b> cargo test pasa en verde</p>
+    <div class="spine">
+      <div class="beat">
+        <span class="beat-n">quién</span>
+        <div>
+          <p class="beat-q">Nombre, oficio y una línea que dice el qué y el con qué.</p>
+          <p class="beat-a">Sin adjetivos. Un reclutador filtra por las palabras de esa línea, así que la línea son las palabras.</p>
         </div>
       </div>
-      <div class="phase">
-        <span class="phase-n">FASE 01</span>
-        <div class="phase-body">
-          <h3>Demolición y cimientos</h3>
-          <p>Borrar el inventario muerto, vaciar <em>input.css</em> y reescribirlo con los cuatro colores y la retícula de 38px. Traer los SVG del kit a <em>assets/brand/</em> — copia curada, no submódulo: Cloudflare Pages construye desde un solo repo.</p>
-          <p class="phase-gate"><b>termina cuando</b> el sitio se ve feo pero ya sólo usa colores de marca</p>
+      <div class="beat">
+        <span class="beat-n">qué</span>
+        <div>
+          <p class="beat-q">Cuatro piezas, no catorce.</p>
+          <p class="beat-a">Cada tarjeta dice qué problema resolvía antes de decir con qué se hizo. Eso es lo que separa «usé estas tecnologías» de «resolví esto».</p>
         </div>
       </div>
-      <div class="phase">
-        <span class="phase-n">FASE 02</span>
-        <div class="phase-body">
-          <h3>Tipografía y title card</h3>
-          <p>Sustituir el <em>@import</em> remoto de tres familias por dos woff2 subsetados y autoalojados. Construir el componente de apertura: corchetes que se trazan, X que golpea, wordmark que resuelve. Bajo <em>prefers-reduced-motion</em>, estado final directo.</p>
-          <p class="phase-gate"><b>termina cuando</b> la portada abre con el ritual y corta seco</p>
+      <div class="beat">
+        <span class="beat-n">con qué</span>
+        <div>
+          <p class="beat-q">Stack agrupado por para qué sirve.</p>
+          <p class="beat-a">Sin barras de porcentaje: nadie sabe contra qué se mide un 85 %. Cada nombre está respaldado por alguno de los proyectos de arriba.</p>
         </div>
       </div>
-      <div class="phase">
-        <span class="phase-n">FASE 03</span>
-        <div class="phase-body">
-          <h3>Los tres modos</h3>
-          <p>Un enum <em>Mode</em> en Rust con su fondo, su motivo y su etiqueta. Una plantilla de ficha, tres pieles. El frontmatter de cada pieza gana un campo <em>mode</em>, y el loader lo valida al compilar el contenido.</p>
-          <p class="phase-gate"><b>termina cuando</b> las tres rutas de modo renderizan con su registro propio</p>
+      <div class="beat">
+        <span class="beat-n">quién eres</span>
+        <div>
+          <p class="beat-q">Dos párrafos: cómo trabajo y qué me importa.</p>
+          <p class="beat-a">Va aquí y no arriba a propósito. La biografía la lee quien ya decidió que le interesas; el trabajo es lo que provoca esa decisión.</p>
         </div>
       </div>
-      <div class="phase">
-        <span class="phase-n">FASE 04</span>
-        <div class="phase-body">
-          <h3>Contenido y voz</h3>
-          <p>Reescribir el diccionario i18n con la voz del kit — precisa, en minúsculas, sin adjetivos de venta. Migrar los tres posts a <em>archive</em>, clasificar los proyectos, y retirar los emojis de la interfaz (hoy hay ⭐ y 📝 en el índice del blog).</p>
-          <p class="phase-gate"><b>termina cuando</b> ningún texto de la v1 sobrevive sin revisar</p>
-        </div>
-      </div>
-      <div class="phase">
-        <span class="phase-n">FASE 05</span>
-        <div class="phase-body">
-          <h3>SSG, SEO y salida</h3>
-          <p>Pasar de SPA a <em>dx build --release --ssg</em>: HTML real por ruta, OG por pieza usando el banner del modo correspondiente, y <em>_headers</em> reescrito al formato de texto plano que Cloudflare Pages sí lee — hoy está en sintaxis TOML de Netlify y no aplica nada.</p>
-          <p class="phase-gate"><b>termina cuando</b> curl a /archive/&lt;slug&gt; devuelve el post en el HTML</p>
+      <div class="beat">
+        <span class="beat-n">cómo</span>
+        <div>
+          <p class="beat-q">El correo, directo, sin formulario.</p>
+          <p class="beat-a">Un formulario añade un paso y un punto de fallo entre alguien que quiere escribirte y tú.</p>
         </div>
       </div>
     </div>
@@ -795,39 +338,90 @@
 
   <div class="rule"></div>
 
-  <!-- ========================= 7. DECISIONES ========================= -->
   <section>
-    <p class="eyebrow">07 · lo que hay que decidir antes de la fase 01</p>
-    <h2>Cinco bifurcaciones. Con recomendación.</h2>
+    <p class="eyebrow"><span>04 · las decisiones y su porqué</span></p>
+    <h2>Cada una se puede discutir. Ninguna es un accidente.</h2>
 
     <div class="decisions">
-      <div class="decision">
-        <p class="decision-q">¿SSG o seguir como SPA?</p>
-        <p class="decision-rec"><b>RECOMENDADO · SSG</b> — Un portafolio y un blog viven de que Google y las previsualizaciones de LinkedIn lean el HTML. Hoy ninguno lo hace: el contenido sólo existe después de que el WASM arranque. Coste: un flag y verificar el pipeline de rutas dinámicas.</p>
+      <div class="dec">
+        <h3>El contenido es TypeScript, no un CMS</h3>
+        <p><strong>Por qué:</strong> con cuatro proyectos, un CMS es infraestructura que se administra a cambio de nada. Un módulo tipado da autocompletado y lo rompe el <code>typecheck</code> si se desincroniza.</p>
       </div>
-      <div class="decision">
-        <p class="decision-q">¿Se conserva el bilingüe EN/ES?</p>
-        <p class="decision-rec"><b>RECOMENDADO · SÍ, PERO SÓLO EN UI</b> — El diccionario tipado es barato de mantener. Duplicar cada pieza en dos idiomas no lo es, y hoy ya hay tres posts que exigen variante ES para existir. La pieza declara su idioma; la interfaz se traduce siempre.</p>
+      <div class="dec">
+        <h3>El sitemap se genera de esos mismos datos</h3>
+        <p><strong>Por qué:</strong> un <code>sitemap.xml</code> escrito a mano es una segunda lista de rutas. El día que se añade un proyecto, la web lo muestra y el sitemap no, y nada avisa.</p>
       </div>
-      <div class="decision">
-        <p class="decision-q">¿Los assets de marca se copian o se enlazan?</p>
-        <p class="decision-rec"><b>RECOMENDADO · COPIA CURADA</b> — Ocho SVG en <em>assets/brand/</em>. Un submódulo obliga a Cloudflare Pages a clonar un repo privado en cada build; el beneficio no compensa.</p>
+      <div class="dec">
+        <h3>Prerrenderizado híbrido, no SPA</h3>
+        <p><strong>Por qué:</strong> un reclutador y un buscador tienen que leer la página sin ejecutar nada. Queda un worker vivo por si algo necesita servidor, así que no hay que elegir.</p>
       </div>
-      <div class="decision">
-        <p class="decision-q">¿Qué pasa con la portada mientras se reconstruye?</p>
-        <p class="decision-rec"><b>RECOMENDADO · FEATURE CONSTRUCTION</b> — Ya existe y funciona; sólo hay que rediseñarla con la marca nueva. Es la primera pieza visible del rebranding y se despliega en la fase 01.</p>
+      <div class="dec">
+        <h3>Una ruta que no prerrenderiza tumba el build</h3>
+        <p><strong>Por qué:</strong> con la opción contraria la ruta rota se publicaba vacía y el despliegue salía verde. Un control que no puede ponerse rojo no informa de nada.</p>
       </div>
-      <div class="decision">
-        <p class="decision-q">¿Qué geométrica sustituye a URW Gothic en web?</p>
-        <p class="decision-rec"><b>DECISIÓN ABIERTA</b> — Esta página está compuesta en Jost, que es lo más cercano gratuito y ya se parece bastante. La alternativa seria es licenciar una Avant Garde real para el wordmark y usar la libre sólo para el resto. Es la única decisión con coste económico.</p>
+      <div class="dec">
+        <h3>La URL canónica es la que se sirve</h3>
+        <p><strong>Por qué:</strong> Cloudflare responde 308 a la forma sin barra final. Anunciar en el sitemap una URL que redirige, y declarar canónica justo esa, es un bucle de señales contradictorias que ningún error deja ver.</p>
+      </div>
+      <div class="dec">
+        <h3>El realce de las tarjetas es opaco</h3>
+        <p><strong>Por qué:</strong> con alfa, los raíles de la retícula atravesaban las tarjetas de lado a lado. Una tarjeta debe leerse como un panel apoyado sobre el fondo, no como una película.</p>
+      </div>
+      <div class="dec">
+        <h3>Tres fuentes autoalojadas, 34 KB</h3>
+        <p><strong>Por qué:</strong> subseteadas a Latin, Latin-1 y puntuación. Una petición a un host de fuentes es un tercero en la ruta crítica del primer pintado y un dato que se filtra.</p>
+      </div>
+      <div class="dec">
+        <h3>Sin métricas inventadas</h3>
+        <p><strong>Por qué:</strong> «años de experiencia» y «líneas de código» no se pueden comprobar, y quien lee portafolios todo el día lo sabe. Lo único que se afirma es lo que tiene un enlace detrás.</p>
       </div>
     </div>
   </section>
 
+  <div class="rule"></div>
+
+  <section>
+    <p class="eyebrow"><span>05 · lo que no se hace</span></p>
+    <h2>La disciplina se ve más en lo que falta.</h2>
+    <ul class="nope">
+      <li><strong>Ningún cian aproximado.</strong> El acento es <code>#00FFFF</code> o no es el acento.</li>
+      <li><strong>Nada de glitch RGB, arcoíris ni cyberpunk genérico.</strong> El kit lo prohíbe por escrito, y es lo primero que aparece cuando alguien intenta que un sitio oscuro parezca técnico.</li>
+      <li><strong>No se copian glifos de <em style="font-style:normal">Love, Death &amp; Robots</em>.</strong> Se toma el registro —precisión fría, contención, cartelas técnicas— no las formas.</li>
+      <li><strong>Sin barras de habilidad ni porcentajes.</strong> Miden contra una escala que no existe.</li>
+      <li><strong>Sin formulario de contacto.</strong> Un paso más y un punto de fallo más.</li>
+      <li><strong>Sin carrusel, sin contadores animados, sin partículas.</strong> Nada que se mueva sin decir algo.</li>
+      <li><strong>Sin CLAUDE.md.</strong> Existió uno y a las pocas horas ya afirmaba tres cosas falsas. Un documento enciclopédico no envejece neutro: empieza a mentir.</li>
+    </ul>
+  </section>
+
+  <div class="rule"></div>
+
+  <section>
+    <p class="eyebrow"><span>06 · qué prueba cada herramienta</span></p>
+    <h2>Nada se declara verificado sin haberlo medido.</h2>
+    <p class="lede">Esto no es una postura: está pagado. Una captura headless mostró esta misma web «congelada en la pantalla de carga» en Chromium y en Firefox a la vez, y la web estaba perfecta.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">herramienta</th><th scope="col">qué prueba de verdad</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>curl</code></td><td>Que los bytes llegan.</td></tr>
+          <tr><td>Captura headless de una SPA</td><td>Casi nada. Puede mentir en los dos sentidos.</td></tr>
+          <tr><td>Captura de página completa</td><td>Menos aún aquí: el motor infla el viewport a la altura del documento y <code>min-h-[88svh]</code> se come la página entera.</td></tr>
+          <tr><td><code>--dump-dom</code></td><td>Que el framework montó.</td></tr>
+          <tr><td class="win">Motor real esperando un selector que solo existe si montó</td><td class="win">Que la página funciona.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="rule"></div>
+
   <footer>
-    <span>rama · <span class="sig">feat/v2-anthology</span></span>
-    <span>software · systems · ai · internet culture</span>
-    <span class="sig">[x] / dev</span>
+    <span>Rene Mendoza · enerby.dev · dirección v3</span>
+    <span class="mark">[x] / dev</span>
   </footer>
 
 </div>
