@@ -95,6 +95,9 @@ export default defineNuxtConfig({
       // página. La que no puede salir de aquí es el secreto, y ese vive arriba.
       turnstileSiteKey: '0x4AAAAAAEde92sO3uHJDX4Z',
       correoAviso: 'admin@enerby.dev',
+      // El host canónico, en un solo sitio: lo usa el guardia que hace que el
+      // panel no exista fuera de él.
+      sitioUrl: 'https://enerby.dev',
       // Ni el dominio del equipo ni los `aud` son secretos: el dominio aparece en
       // la URL de login y los `aud` viajan dentro del propio JWT. Lo que importa
       // es que el servidor los COMPRUEBE, no que estén escondidos.

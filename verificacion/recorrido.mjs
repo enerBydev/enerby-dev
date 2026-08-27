@@ -192,5 +192,27 @@ for (const nombreMotor of MOTORES) {
   await browser.close()
 }
 
+// ── el panel no debe existir fuera del dominio canónico ─────────────────────
+//
+// Access protege enerby.dev/panel y solo ese host. El mismo worker responde en
+// www y en pages.dev, así que sin este guardia la pantalla de acceso se servía
+// ahí a cualquiera. Se comprueba SIEMPRE, aunque el recorrido apunte a local:
+// es una regla del servidor, no de una página.
+if (BASE.includes('enerby.dev') || BASE.includes('pages.dev')) {
+  const pagina = await browser.newPage()
+  for (const host of ['https://www.enerby.dev', 'https://enerbydev.pages.dev']) {
+    for (const ruta of ['/panel', '/api/panel/contenido']) {
+      const r = await pagina.request.get(host + ruta, { maxRedirects: 0 }).catch(() => null)
+      const codigo = r?.status() ?? 0
+      // 404 (el guardia) o 302 (Access delante) valen; un 200 significa que la
+      // puerta se está sirviendo a quien pase.
+      const bien = codigo === 404 || codigo === 302
+      if (!bien) fallos++
+      console.log(`${'guardia'.padEnd(8)} ${(host.replace('https://', '') + ruta).padEnd(34)} ${bien ? 'OK ' : 'MAL'} HTTP ${codigo}`)
+    }
+  }
+  await pagina.close()
+}
+
 console.log(fallos === 0 ? '\nRECORRIDO: TODO OK' : `\nRECORRIDO: ${fallos} PROBLEMAS`)
 process.exit(fallos === 0 ? 0 : 1)
