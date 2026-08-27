@@ -155,25 +155,6 @@ for (const nombreMotor of MOTORES) {
     errores.slice(0, 4).forEach((e) => console.log(`         console.error: ${e.slice(0, 170)}`))
     ajenos.slice(0, 2).forEach((e) => console.log(`         (de terceros) ${e.slice(0, 120)}`))
 
-    // ── el campo de dinero, tecleado DEPRISA ────────────────────────────────
-    //
-    // Se prueba con retardo 0 a propósito. La primera versión de este campo perdía
-    // dígitos por una carrera entre el parche de Vue y la siguiente tecla, y una
-    // prueba lenta la dejó pasar: «4654351» llegaba como «54,351» solo cuando se
-    // escribía rápido. Una carrera que pasa una vez no está arreglada.
-    if (nombre === 'servicios') {
-      const cifra = page.locator('.dinero-cifra')
-      await cifra.fill('')
-      await cifra.type('4654351', { delay: 0 })
-      const valor = await cifra.inputValue()
-      const bien = valor === '4,654,351'
-      if (!bien) fallos++
-      console.log(
-        `${nombreMotor.padEnd(8)} ${'dinero'.padEnd(11)} ${bien ? 'OK ' : 'MAL'} tecleado rápido -> "${valor}"`,
-      )
-      await cifra.fill('')
-    }
-
     await page.screenshot({ path: `${DIR}/${nombreMotor}-${nombre}.png` })
     await page.close()
   }
@@ -233,13 +214,14 @@ if (BASE.includes('enerby.dev') || BASE.includes('pages.dev')) {
   const casos = [
     ['https://enerby.dev/', [200], 'el apex sirve el sitio'],
     ['https://enerby.dev/panel', [302], 'el panel del apex, tras Access'],
-    ['https://enerby.dev/api/panel/contenido', [302], 'la api del apex, tras Access'],
+    ['https://enerby.dev/panel/api/contenido', [302], 'la api del apex, tras Access'],
+    ['https://enerby.dev/api/panel/contenido', [404], 'la ruta vieja ya no existe'],
     ['https://www.enerby.dev/', [301], 'www redirige al apex'],
     ['https://www.enerby.dev/servicios/', [301], 'www redirige en cualquier ruta'],
     ['https://www.enerby.dev/panel', [301, 302], 'www no sirve el panel'],
     ['https://enerbydev.pages.dev/', [200], 'pages.dev sirve el sitio'],
     ['https://enerbydev.pages.dev/panel', [302, 404], 'pages.dev no sirve el panel a nadie'],
-    ['https://enerbydev.pages.dev/api/panel/contenido', [302, 404], 'ni su api'],
+    ['https://enerbydev.pages.dev/panel/api/contenido', [302], 'ni su api'],
   ]
 
   for (const [url, esperados, que] of casos) {
@@ -263,6 +245,39 @@ if (BASE.includes('enerby.dev') || BASE.includes('pages.dev')) {
   console.log(`${'dominios'.padEnd(8)} ${'www conserva ruta y consulta'.padEnd(38)} ${conserva ? 'OK ' : 'MAL'} ${destino}`)
 
   await api.dispose()
+}
+
+// ── el campo de dinero, tecleado ANTES DE QUE HIDRATE ───────────────────────
+//
+// Ésta es la prueba que de verdad reproduce el fallo reportado, y la anterior no.
+// La anterior tecleaba «deprisa» con `type({delay:0})`, pero Playwright espera la
+// respuesta de cada tecla, y entre tecla y tecla el planificador de Vue ya vació su
+// cola: no había carrera que provocar. Se comprobó — pasaba en VERDE contra el
+// código roto, que es exactamente el gate que no puede ponerse rojo.
+//
+// Lo que sí lo reproduce: `/servicios/` se prerrenderiza, así que el <input> existe
+// antes de que Vue arranque, y al hidratar Vue repinta la propiedad `value` de los
+// <input> con el estado inicial. Tecleando en esa ventana, el campo se vaciaba.
+// Solo se ve con latencia real: en local hidrata demasiado rápido.
+if (!BASE.includes('127.0.0.1') && !BASE.includes('localhost')) {
+  const nav = await firefox.launch()
+  for (const intento of [1, 2, 3]) {
+    const p = await nav.newPage({ viewport: { width: 1440, height: 900 } })
+    // `commit` devuelve en cuanto llega la respuesta: el HTML está, el JS todavía no.
+    await p.goto(`${BASE}/servicios/`, { waitUntil: 'commit' })
+    const campo = await p.waitForSelector('.dinero-cifra', { state: 'attached', timeout: 15000 })
+    await campo.focus().catch(() => {})
+    await p.keyboard.type('4654351', { delay: 0 })
+    await p.waitForTimeout(2500)
+    const valor = await campo.inputValue()
+    const bien = valor === '4,654,351'
+    if (!bien) fallos++
+    console.log(
+      `${'dinero'.padEnd(8)} ${`antes de hidratar ${intento}/3`.padEnd(24)} ${bien ? 'OK ' : 'MAL'} "${valor}"`,
+    )
+    await p.close()
+  }
+  await nav.close()
 }
 
 console.log(fallos === 0 ? '\nRECORRIDO: TODO OK' : `\nRECORRIDO: ${fallos} PROBLEMAS`)

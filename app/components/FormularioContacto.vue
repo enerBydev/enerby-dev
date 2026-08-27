@@ -24,7 +24,7 @@
   motores, y además era redundante.
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { perfil } from '~/data/perfil'
 import { servicios } from '~/data/servicios'
 
@@ -60,6 +60,7 @@ const MONEDAS = {
 type Moneda = keyof typeof MONEDAS
 
 const moneda = ref<Moneda>('MXN')
+const campoPresupuesto = ref<HTMLInputElement | null>(null)
 // Solo dígitos. La vista se deriva; el estado nunca guarda separadores, para que
 // no haya que limpiarlos al enviar ni al volver a formatear.
 const presupuestoDigitos = ref('')
@@ -71,35 +72,69 @@ const presupuestoVista = computed(() =>
 )
 
 /**
- * ═══ POR QUÉ ESTO ESCRIBE EN EL DOM A MANO ═══
+ * ═══ POR QUÉ ESTE CAMPO NO ESTÁ ATADO CON `:value` ═══
  *
- * La versión anterior solo actualizaba el estado y dejaba que Vue repintara el
- * `:value`. Ese parche llega en el SIGUIENTE tick, y mientras tanto el navegador ya
- * ha aceptado la siguiente tecla: el parche la pisa. Escribiendo deprisa se perdían
- * dígitos, y de forma no determinista — «4654351» llegaba como «54,351» en un
- * dominio y como «654,351» en otro. Una carrera que pasa una vez no está arreglada:
- * la primera prueba en local la dio por buena por pura suerte.
+ * Porque atarlo lo VACIABA. `/servicios/` se prerrenderiza, así que el `<input>`
+ * existe en el HTML antes de que Vue arranque; y al hidratar, Vue repinta a la
+ * fuerza la propiedad `value` de los `<input>` con el estado inicial —vacío—,
+ * borrando lo que se hubiera tecleado en esa ventana.
  *
- * Se escribe el valor formateado YA, de forma síncrona, y se recoloca el cursor
- * contando DÍGITOS en vez de índices: los separadores se mueven al reformatear, los
- * dígitos no. Sin eso, escribir en mitad de la cifra manda el cursor al final.
+ * Ese, y no otro, es el fallo que se reportó: «4654351» llegaba como «54,351» en un
+ * dominio y «654,351» en otro. Se pierde el PREFIJO —lo tecleado antes de que
+ * hidratara— y la cantidad depende de la latencia, por eso cambiaba entre dominios
+ * y por eso en local no se reproducía nunca.
+ *
+ * Medido contra producción el 2026-08-27, tres intentos de tres: tecleando nada más
+ * llegar el HTML, este campo quedaba VACÍO mientras los de `v-model` conservaban
+ * todo. Sin la prop `value` no hay nada que repintar, y el problema desaparece en
+ * vez de quedar mitigado.
+ *
+ * A cambio, el valor lo escribe este manejador —de forma síncrona, dentro del
+ * propio evento— y el observador de `moneda`. Nadie más toca la caja.
  */
 function alEscribirPresupuesto(e: Event) {
   const el = e.target as HTMLInputElement
+
+  // Escribir en mitad de una composición IME la cancela en Chrome y Safari, y puede
+  // duplicar el texto en Firefox. Se deja pasar y se reformatea en `compositionend`,
+  // que llama aquí con `isComposing` ya en falso.
+  if ((e as InputEvent).isComposing) return
+
   const antes = el.value
   const cursorAntes = el.selectionStart ?? antes.length
-  const digitosALaIzquierda = antes.slice(0, cursorAntes).replace(/\D/g, '').length
+  const tipo = (e as InputEvent).inputType ?? ''
+  let digitosALaIzquierda = antes.slice(0, cursorAntes).replace(/\D/g, '').length
 
   // Doce dígitos de tope: por encima de eso no es un presupuesto, es un dedo
   // apoyado en una tecla, y `Number` empieza a perder precisión.
-  const digitos = antes.replace(/\D/g, '').slice(0, 12)
-  presupuestoDigitos.value = digitos
+  let digitos = antes.replace(/\D/g, '').slice(0, 12)
 
-  const formateado = digitos
-    ? new Intl.NumberFormat(MONEDAS[moneda.value].local).format(Number(digitos))
-    : ''
+  // ═══ BORRAR SOBRE UN SEPARADOR ═══
+  //
+  // Si el navegador borró una coma, no desapareció ningún dígito: el reformateo la
+  // repone y el cursor vuelve al mismo sitio. Con `Delete` eso deja a la persona
+  // pulsando indefinidamente sin avanzar nunca — comprobado, seis pulsaciones con
+  // idéntico resultado. Se detecta porque los dígitos no han cambiado, y se borra
+  // el dígito que la persona quería borrar.
+  if (digitos === presupuestoDigitos.value) {
+    if (tipo === 'deleteContentForward') {
+      digitos = digitos.slice(0, digitosALaIzquierda) + digitos.slice(digitosALaIzquierda + 1)
+    } else if (tipo === 'deleteContentBackward' && digitosALaIzquierda > 0) {
+      digitosALaIzquierda -= 1
+      digitos = digitos.slice(0, digitosALaIzquierda) + digitos.slice(digitosALaIzquierda + 1)
+    }
+  }
+
+  presupuestoDigitos.value = digitos
+  // Se reutiliza el mismo `computed` que usa el observador de moneda: si hubiera dos
+  // llamadas a `Intl` con las mismas entradas, tocar una y no la otra las haría
+  // divergir en silencio.
+  const formateado = presupuestoVista.value
   el.value = formateado
 
+  // El cursor se recoloca contando DÍGITOS, no índices: los separadores se mueven al
+  // reformatear, los dígitos no. Sin esto, escribir en mitad de la cifra manda el
+  // cursor al final.
   let pos = 0
   let vistos = 0
   while (pos < formateado.length && vistos < digitosALaIzquierda) {
@@ -109,9 +144,17 @@ function alEscribirPresupuesto(e: Event) {
   el.setSelectionRange(pos, pos)
 }
 
+// Cambiar de moneda reformatea la cifra. Se escribe a mano porque el campo no está
+// atado: ver la explicación de arriba.
+watch(moneda, () => {
+  if (campoPresupuesto.value) campoPresupuesto.value.value = presupuestoVista.value
+})
+
 /** Lo que viaja al servidor: legible tal cual en el panel y en el aviso. */
 const presupuestoEnviado = computed(() =>
-  presupuestoDigitos.value
+  // `> 0` y no «cadena no vacía»: teclear un cero producía «$0 MXN» en la base de
+  // datos, y eso no es lo mismo que «no lo dijo». El campo es opcional a propósito.
+  Number(presupuestoDigitos.value) > 0
     ? `${MONEDAS[moneda.value].simbolo}${presupuestoVista.value} ${moneda.value}`
     : '',
 )
@@ -295,15 +338,18 @@ async function enviar() {
               <option v-for="(m, k) in MONEDAS" :key="k" :value="k">{{ k }}</option>
             </select>
             <span class="dinero-simbolo" aria-hidden="true">{{ MONEDAS[moneda].simbolo }}</span>
+            <!-- SIN `:value` a propósito: esa prop es la que la hidratación
+                 repinta, vaciando lo que se hubiera tecleado. Ver el manejador. -->
             <input
               :id="idPresupuesto"
-              :value="presupuestoVista"
+              ref="campoPresupuesto"
               type="text"
               inputmode="numeric"
               autocomplete="off"
               class="control dinero-cifra"
               placeholder="una cifra aproximada"
               @input="alEscribirPresupuesto"
+              @compositionend="alEscribirPresupuesto"
             >
           </div>
         </div>
