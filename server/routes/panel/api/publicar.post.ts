@@ -5,8 +5,8 @@
  * error de dedo en un despliegue roto que hay que revertir a mano. Aquí, lo que
  * no cumple la forma mínima se rechaza con un mensaje que dice qué campo falla.
  */
-import type { CV } from '../../../app/data/cv'
-import type { Proyecto } from '../../../app/data/proyectos'
+import type { CV } from '../../../../app/data/cv'
+import type { Proyecto } from '../../../../app/data/proyectos'
 
 interface Cuerpo {
   proyectos?: Proyecto[]

@@ -102,10 +102,12 @@ export default defineNuxtConfig({
       // la URL de login y los `aud` viajan dentro del propio JWT. Lo que importa
       // es que el servidor los COMPRUEBE, no que estén escondidos.
       accessDominio: 'green-scene-ee00.cloudflareaccess.com',
-      accessAud: [
-        'a65ed2d5548563cd1795649211addcd06e0cc677fd01749bf9531a87fc40c0c1', // /panel
-        'f1c2e2dc83e1a1a61f174ff32edd828671fc479a352e07226e8f36a3191e0a59', // /api/panel
-      ],
+      // UNA aplicación de Access, y por tanto UN `aud`. Había dos —una para la
+      // página y otra para su API— y eso rompía el acceso: una sesión de Access es
+      // POR APLICACIÓN, así que la llamada de la página a su propia API caía en
+      // otra aplicación sin sesión y Access la desafiaba. Con la API colgando de
+      // /panel, una sola aplicación cubre las dos cosas.
+      accessAud: ['a65ed2d5548563cd1795649211addcd06e0cc677fd01749bf9531a87fc40c0c1'],
     },
   },
 

@@ -1,6 +1,20 @@
 /**
  * El panel solo existe donde Cloudflare Access está delante.
  *
+ * ═══ POR QUÉ LA API CUELGA DE /panel Y NO DE /api ═══
+ *
+ * Porque una sesión de Cloudflare Access es POR APLICACIÓN, y una aplicación no
+ * puede cubrir dos prefijos de ruta sin gastar un destino por cada host. Con la
+ * API en `/api/panel` hacían falta DOS aplicaciones, y eso rompía el acceso de una
+ * forma que no se ve venir: iniciabas sesión en la aplicación del panel, la página
+ * cargaba, y su primera llamada a la API caía en la OTRA aplicación —sin sesión—,
+ * así que Access la desafiaba con una redirección al login. Un XHR no puede hacer
+ * un login interactivo: la llamada fallaba y el panel mostraba el formulario de
+ * reserva como si no hubiera Access. Reportado el 2026-08-27 en los tres dominios.
+ *
+ * Con todo bajo `/panel`, una aplicación cubre página y API, hay una sola sesión, y
+ * el problema deja de existir en vez de quedar mitigado.
+ *
  * ═══ LA VERSIÓN ANTERIOR ESTABA MAL, Y ROMPÍA EL ACCESO ═══
  *
  * Comprobaba el HOST contra una lista de uno. La intención era buena —que el
@@ -36,8 +50,10 @@
 const LOCALES = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 export default defineEventHandler((evento) => {
-  const ruta = getRequestURL(evento).pathname
-  if (!ruta.startsWith('/panel') && !ruta.startsWith('/api/panel')) return
+  // TODO el panel cuelga de /panel, su API incluida. Esa decisión no es de
+  // organización: es lo que permite que Cloudflare Access lo cubra con UNA sola
+  // aplicación, y por tanto con UNA sola sesión. Ver la cabecera de este archivo.
+  if (!getRequestURL(evento).pathname.startsWith('/panel')) return
 
   // Access deja su rastro en la cabecera y, en una navegación de navegador,
   // también en la cookie. Se miran las dos.

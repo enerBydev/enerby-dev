@@ -95,6 +95,8 @@ function actualizar(i: number, valor: string) {
   line-height: 1.55;
   font-family: var(--font-display);
   transition: border-color 180ms ease;
+}
+textarea.control {
   resize: vertical;
 }
 .control-mono {

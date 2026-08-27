@@ -68,7 +68,7 @@ const sinLeer = computed(() => mensajes.value.filter((m) => !m.leido).length)
 
 async function cargarMensajes(t: string) {
   try {
-    const r = await $fetch<{ mensajes: Mensaje[]; sinBase: boolean }>('/api/panel/mensajes', {
+    const r = await $fetch<{ mensajes: Mensaje[]; sinBase: boolean }>('/panel/api/mensajes', {
       headers: autorizacion(t),
     })
     mensajes.value = r.mensajes
@@ -83,7 +83,7 @@ async function cargarMensajes(t: string) {
 async function marcarLeido(m: Mensaje) {
   const nuevo = m.leido ? 0 : 1
   m.leido = nuevo
-  await $fetch('/api/panel/leido', {
+  await $fetch('/panel/api/leido', {
     method: 'POST',
     headers: autorizacion(token.value),
     body: { id: m.id, leido: !!nuevo },
@@ -113,7 +113,7 @@ function autorizacion(t: string): Record<string, string> {
 
 async function cargar(t: string) {
   const datos = await $fetch<{ proyectos: Proyecto[]; cv: { es: CV; en: CV } }>(
-    '/api/panel/contenido',
+    '/panel/api/contenido',
     { headers: autorizacion(t) },
   )
   proyectos.value = datos.proyectos
@@ -150,15 +150,24 @@ function salir() {
 }
 
 const comprobando = ref(true)
+// En producción hay Access delante y NO existe token de reserva: ofrecer un
+// formulario de token ahí es mandar a alguien a una puerta que no abre. Solo se
+// enseña en desarrollo local; fuera, lo que se dice es que la sesión no está y
+// cómo recuperarla.
+const enLocal = ref(false)
 
 onMounted(async () => {
+  enLocal.value = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
   // Primero SIN token: si Access dejó pasar, su cookie ya viaja con la petición y
   // no hay nada que preguntar. Este es el camino normal en producción.
   try {
     await cargar('')
     return
-  } catch {
-    // Sin sesión de Access. Puede ser desarrollo local, o que la sesión caducó.
+  } catch (e) {
+    // Sin sesión de Access válida. Puede ser desarrollo local —donde no la hay— o
+    // que caducó. El mensaje se guarda: decir «algo falló» no ayuda a nadie.
+    const codigo = (e as { statusCode?: number }).statusCode
+    errorAcceso.value = codigo ? `La API respondió ${codigo}.` : ''
   } finally {
     comprobando.value = false
   }
@@ -239,7 +248,7 @@ async function publicar() {
   resultado.value = null
   publicando.value = true
   try {
-    const r = await $fetch<{ sha: string; url: string }>('/api/panel/publicar', {
+    const r = await $fetch<{ sha: string; url: string }>('/panel/api/publicar', {
       method: 'POST',
       headers: autorizacion(token.value),
       body: { proyectos: proyectos.value, cv: cv.value, mensaje: mensaje.value },
@@ -262,7 +271,34 @@ async function publicar() {
     <!-- ═══ comprobando la sesión de Access ═══ -->
     <p v-if="comprobando" class="etiqueta">comprobando la sesión…</p>
 
-    <!-- ═══ acceso de reserva (desarrollo local) ═══ -->
+    <!-- ═══ sin sesión de Access (producción) ═══ -->
+    <div v-else-if="!cargado && !enLocal" class="mx-auto max-w-md">
+      <div class="mb-8 flex items-center gap-4">
+        <GlifoX class="w-10 shrink-0 text-aqua" />
+        <div>
+          <p class="etiqueta etiqueta-señal">panel://interno</p>
+          <h1 class="mt-1 text-2xl font-light tracking-tight">Sesión no válida</h1>
+        </div>
+      </div>
+      <div class="panel flex flex-col gap-5 p-7">
+        <p class="text-[0.92rem] leading-relaxed text-muted">
+          Cloudflare Access te dejó entrar en la página, pero la sesión no vale para cargar el
+          contenido — normalmente porque caducó. Volver a entrar lo arregla.
+        </p>
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" class="btn-señal" @click="() => location.reload()">
+            Volver a entrar
+          </button>
+          <a href="/cdn-cgi/access/logout" class="etiqueta hover:text-aqua">cerrar sesión</a>
+          <NuxtLink to="/" class="etiqueta hover:text-aqua">volver al sitio</NuxtLink>
+        </div>
+        <p v-if="errorAcceso" class="text-[0.85rem] leading-relaxed text-[#E8A33D]">
+          {{ errorAcceso }}
+        </p>
+      </div>
+    </div>
+
+    <!-- ═══ acceso de reserva · SOLO desarrollo local ═══ -->
     <div v-else-if="!cargado" class="mx-auto max-w-md">
       <div class="mb-8 flex items-center gap-4">
         <GlifoX class="w-10 shrink-0 text-aqua" />
@@ -274,8 +310,8 @@ async function publicar() {
 
       <form class="panel flex flex-col gap-5 p-7" @submit.prevent="entrar">
         <p class="text-[0.88rem] leading-relaxed text-muted">
-          No hay sesión de Cloudflare Access en esta pestaña. En producción entrarías con tu
-          correo y no verías esto; en local, el token de reserva.
+          Desarrollo local: aquí no hay Cloudflare Access delante, así que el panel pide el
+          token de reserva. En producción se entra con el correo y esta pantalla no existe.
         </p>
         <PanelCampo
           v-model="token"
