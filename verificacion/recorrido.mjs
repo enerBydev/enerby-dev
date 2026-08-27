@@ -84,8 +84,15 @@ for (const nombreMotor of MOTORES) {
     // Un error que nace en el iframe de Turnstile no es un fallo de este sitio: no
     // podemos arreglarlo y no informa de nada. Pero se cuenta y se imprime aparte,
     // porque filtrar en silencio es como no medir.
+    // El beacon de Cloudflare Web Analytics solo acepta el host REGISTRADO del
+    // sitio: en cualquier dominio de preview su POST a /cdn-cgi/rum se rechaza sin
+    // CORS. Medido: en producción ese mismo beacon responde 204, así que no es un
+    // fallo del sitio — pero sin este filtro toda verificación de un preview saldría
+    // roja para siempre, y un gate que siempre falla deja de leerse.
     const ajeno = (url, texto) =>
-      url.includes('challenges.cloudflare.com') || /downloadable font:/i.test(texto)
+      url.includes('challenges.cloudflare.com') ||
+      /downloadable font:/i.test(texto) ||
+      /cloudflareinsights\.com/i.test(texto)
     page.on('console', (m) => {
       if (m.type() !== 'error') return
       const texto = m.text()
@@ -270,6 +277,9 @@ if (!BASE.includes('127.0.0.1') && !BASE.includes('localhost')) {
     await p.keyboard.type('4654351', { delay: 0 })
     await p.waitForTimeout(2500)
     const valor = await campo.inputValue()
+    // Conservado NO basta: si el estado no adopta lo tecleado, la cifra se ve en la
+    // caja y no se envía — una pérdida silenciosa, peor que el borrado visible.
+    // Que esté FORMATEADA es la prueba de que el componente la adoptó.
     const bien = valor === '4,654,351'
     if (!bien) fallos++
     console.log(

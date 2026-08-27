@@ -150,6 +150,24 @@ watch(moneda, () => {
   if (campoPresupuesto.value) campoPresupuesto.value.value = presupuestoVista.value
 })
 
+/**
+ * Adopta lo que se hubiera tecleado ANTES de que esto montara.
+ *
+ * Quitar la atadura evita que la hidratación borre el campo, pero no basta: esas
+ * pulsaciones entraron en un `<input>` de HTML plano, sin manejador detrás, así que
+ * el estado sigue vacío. Sin esto, la cifra se VE en la caja y NO se envía —una
+ * pérdida silenciosa, que es peor que el borrado visible, porque nadie se entera.
+ *
+ * Medido: tecleando antes de hidratar, el campo conservaba «4654351» sin formatear
+ * y `presupuestoEnviado` seguía en cadena vacía.
+ */
+onMounted(() => {
+  const el = campoPresupuesto.value
+  if (!el?.value) return
+  presupuestoDigitos.value = el.value.replace(/\D/g, '').slice(0, 12)
+  el.value = presupuestoVista.value
+})
+
 /** Lo que viaja al servidor: legible tal cual en el panel y en el aviso. */
 const presupuestoEnviado = computed(() =>
   // `> 0` y no «cadena no vacía»: teclear un cero producía «$0 MXN» en la base de
