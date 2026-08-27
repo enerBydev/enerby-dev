@@ -155,6 +155,25 @@ for (const nombreMotor of MOTORES) {
     errores.slice(0, 4).forEach((e) => console.log(`         console.error: ${e.slice(0, 170)}`))
     ajenos.slice(0, 2).forEach((e) => console.log(`         (de terceros) ${e.slice(0, 120)}`))
 
+    // ── el campo de dinero, tecleado DEPRISA ────────────────────────────────
+    //
+    // Se prueba con retardo 0 a propósito. La primera versión de este campo perdía
+    // dígitos por una carrera entre el parche de Vue y la siguiente tecla, y una
+    // prueba lenta la dejó pasar: «4654351» llegaba como «54,351» solo cuando se
+    // escribía rápido. Una carrera que pasa una vez no está arreglada.
+    if (nombre === 'servicios') {
+      const cifra = page.locator('.dinero-cifra')
+      await cifra.fill('')
+      await cifra.type('4654351', { delay: 0 })
+      const valor = await cifra.inputValue()
+      const bien = valor === '4,654,351'
+      if (!bien) fallos++
+      console.log(
+        `${nombreMotor.padEnd(8)} ${'dinero'.padEnd(11)} ${bien ? 'OK ' : 'MAL'} tecleado rápido -> "${valor}"`,
+      )
+      await cifra.fill('')
+    }
+
     await page.screenshot({ path: `${DIR}/${nombreMotor}-${nombre}.png` })
     await page.close()
   }

@@ -70,10 +70,43 @@ const presupuestoVista = computed(() =>
     : '',
 )
 
+/**
+ * ═══ POR QUÉ ESTO ESCRIBE EN EL DOM A MANO ═══
+ *
+ * La versión anterior solo actualizaba el estado y dejaba que Vue repintara el
+ * `:value`. Ese parche llega en el SIGUIENTE tick, y mientras tanto el navegador ya
+ * ha aceptado la siguiente tecla: el parche la pisa. Escribiendo deprisa se perdían
+ * dígitos, y de forma no determinista — «4654351» llegaba como «54,351» en un
+ * dominio y como «654,351» en otro. Una carrera que pasa una vez no está arreglada:
+ * la primera prueba en local la dio por buena por pura suerte.
+ *
+ * Se escribe el valor formateado YA, de forma síncrona, y se recoloca el cursor
+ * contando DÍGITOS en vez de índices: los separadores se mueven al reformatear, los
+ * dígitos no. Sin eso, escribir en mitad de la cifra manda el cursor al final.
+ */
 function alEscribirPresupuesto(e: Event) {
-  // Se recorta a doce dígitos: por encima de eso no es un presupuesto, es un dedo
+  const el = e.target as HTMLInputElement
+  const antes = el.value
+  const cursorAntes = el.selectionStart ?? antes.length
+  const digitosALaIzquierda = antes.slice(0, cursorAntes).replace(/\D/g, '').length
+
+  // Doce dígitos de tope: por encima de eso no es un presupuesto, es un dedo
   // apoyado en una tecla, y `Number` empieza a perder precisión.
-  presupuestoDigitos.value = (e.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 12)
+  const digitos = antes.replace(/\D/g, '').slice(0, 12)
+  presupuestoDigitos.value = digitos
+
+  const formateado = digitos
+    ? new Intl.NumberFormat(MONEDAS[moneda.value].local).format(Number(digitos))
+    : ''
+  el.value = formateado
+
+  let pos = 0
+  let vistos = 0
+  while (pos < formateado.length && vistos < digitosALaIzquierda) {
+    if (/\d/.test(formateado[pos] as string)) vistos++
+    pos++
+  }
+  el.setSelectionRange(pos, pos)
 }
 
 /** Lo que viaja al servidor: legible tal cual en el panel y en el aviso. */
