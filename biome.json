@@ -6,7 +6,15 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["app/**", "*.ts", "*.json", "!**/*.css"]
+    "includes": [
+      "app/**",
+      "server/**",
+      "pruebas/**",
+      "verificacion/**",
+      "*.ts",
+      "*.json",
+      "!**/*.css"
+    ]
   },
   "formatter": {
     "enabled": true,

@@ -3,8 +3,9 @@
  *
  * ═══ QUIÉN AUTENTICA, Y POR QUÉ NO HAY CONTRASEÑA QUE RECORDAR ═══
  *
- * Cloudflare Access va DELANTE de /panel y de /api/panel: la petición se bloquea
- * en el edge y no llega aquí sin identificar. Cuando pasa, Access le adjunta un
+ * Cloudflare Access va DELANTE de /panel, y TODO el panel cuelga de ahí —su API
+ * incluida, en /panel/api/*— para que UNA sola aplicación lo cubra. La petición se
+ * bloquea en el edge y no llega aquí sin identificar. Cuando pasa, Access le adjunta un
  * JWT firmado en la cabecera `Cf-Access-Jwt-Assertion`, y ESO es lo que se
  * comprueba abajo. Consecuencia práctica: no hay ninguna contraseña que teclear,
  * que guardar ni que rotar. Entras con tu correo y ya estás dentro.
@@ -30,7 +31,10 @@
 let cacheClaves: { claves: Record<string, CryptoKey>; hasta: number } | null = null
 
 function base64UrlABytes(s: string): Uint8Array {
-  const b64 = s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')
+  const b64 = s
+    .replace(/-/g, '+')
+    .replace(/_/g, '/')
+    .padEnd(Math.ceil(s.length / 4) * 4, '=')
   const bin = atob(b64)
   const bytes = new Uint8Array(bin.length)
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
@@ -50,9 +54,7 @@ async function clavesDelEquipo(dominio: string): Promise<Record<string, CryptoKe
   const ahora = Date.now()
   if (cacheClaves && cacheClaves.hasta > ahora) return cacheClaves.claves
 
-  const jwks = await $fetch<{ keys: ClavePublica[] }>(
-    `https://${dominio}/cdn-cgi/access/certs`,
-  )
+  const jwks = await $fetch<{ keys: ClavePublica[] }>(`https://${dominio}/cdn-cgi/access/certs`)
   const claves: Record<string, CryptoKey> = {}
   for (const k of jwks.keys ?? []) {
     claves[k.kid] = await crypto.subtle.importKey(
@@ -113,7 +115,6 @@ async function correoDeAccess(
   return carga.email ?? 'identidad-sin-correo'
 }
 
-
 /**
  * Comparación en tiempo constante.
  *
@@ -148,7 +149,10 @@ export async function exigirPanel(evento: import('h3').H3Event): Promise<string>
     if (correo) return correo
     // Un JWT presente pero inválido NO cae al bearer: significa que algo va mal
     // (caducado, de otra aplicación, manipulado) y hay que decirlo.
-    throw createError({ statusCode: 401, message: 'La sesión de Access no es válida. Recarga la página.' })
+    throw createError({
+      statusCode: 401,
+      message: 'La sesión de Access no es válida. Recarga la página.',
+    })
   }
 
   // ── vía 2: el bearer, para desarrollo local y automatización ────────────────

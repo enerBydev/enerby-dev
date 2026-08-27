@@ -53,7 +53,9 @@ for (const [ruta, salida] of [
 
   const paginas = await page.evaluate(() => document.querySelectorAll('#hoja').length)
   console.log(`${salida}  ${errores.length === 0 ? 'ok' : 'CON ERRORES'}  hojas=${paginas}`)
-  errores.slice(0, 3).forEach((e) => console.log('   ', e.slice(0, 160)))
+  errores.slice(0, 3).forEach((e) => {
+    console.log('   ', e.slice(0, 160))
+  })
   await page.close()
 }
 

@@ -1,0 +1,199 @@
+/**
+ * Cómo se traduce un fallo de Turnstile a lo que ve una persona.
+ *
+ * ═══ POR QUÉ ES UNA FUNCIÓN PURA Y NO UN `if` EN EL ENDPOINT ═══
+ *
+ * Porque esta rama del código NO SE PUEDE EJERCITAR desde fuera. Turnstile rechaza
+ * navegadores automatizados a propósito, así que no hay forma de provocar un
+ * `invalid-input-secret` real sin romper producción. Una lógica de decisión que
+ * nunca se ha ejecutado es una lógica que nadie ha visto funcionar — y la primera
+ * versión de este reparto tenía el mapeo mal sin que nada lo delatara.
+ *
+ * Sacada aquí, se prueba con una tabla de casos y sin navegador. El endpoint queda
+ * en una línea.
+ *
+ * ═══ EL REPARTO, POR CULPABLE ═══
+ *
+ * La pregunta que decide el mensaje no es «qué código llegó» sino DE QUIÉN ES LA
+ * CULPA. Decirle a alguien «no pudimos verificar que no eres un bot» cuando el
+ * fallo es nuestro convierte una configuración rota en una acusación, y en un fallo
+ * que nadie reporta porque parece culpa suya.
+ */
+
+/** Nuestra: el despliegue está mal. Fallan TODOS los envíos hasta que se arregle. */
+const CULPA_NUESTRA = ['invalid-input-secret', 'missing-input-secret', 'bad-request']
+
+/**
+ * Cuando `siteverify` no contesta.
+ *
+ * Vive aquí, exportado, porque el endpoint también lo necesita: tenerlo escrito a
+ * mano en los dos sitios es un literal mágico duplicado, y renombrarlo en uno
+ * dejaría las pruebas verdes mientras producción cae al genérico de «no eres un bot».
+ */
+export const SIN_RESPUESTA = 'sin-respuesta'
+
+/** De nadie: algo transitorio. Reintentar sirve de verdad. */
+const REINTENTABLE = [SIN_RESPUESTA, 'internal-error']
+
+/**
+ * El token no vale: caducado, ya usado, o nunca llegó.
+ *
+ * `invalid-input-response` es el código de «inválido O CADUCADO» — no
+ * `timeout-or-duplicate`, que es el de reutilización. La primera versión colgó el
+ * mensaje de «caducó» del código equivocado, así que el caso más común —dejar el
+ * formulario abierto más de cinco minutos— no llegaba a él.
+ *
+ * `missing-input-response` es el token vacío: el widget nunca llegó a pintarse.
+ * Es exactamente lo que pasaba cuando a `enerbydev.pages.dev` le faltaba estar en
+ * la lista de dominios, y entonces el visitante recibía la acusación de bot.
+ */
+const TOKEN_MUERTO = ['timeout-or-duplicate', 'invalid-input-response', 'missing-input-response']
+
+/**
+ * Los códigos de una respuesta de `siteverify`, o el centinela si no hubo respuesta
+ * USABLE.
+ *
+ * ═══ POR QUÉ EL PARÁMETRO ES `unknown` Y NO UN TIPO ═══
+ *
+ * Porque lo que llega de la red no es de fiar, y declararlo con forma es una mentira
+ * que el compilador se cree. La versión anterior lo tipaba
+ * `{ 'error-codes'?: string[] } | null` y con eso:
+ *
+ *   - un cuerpo **HTML** (un 502 del edge de Cloudflare) daba `[]` → el genérico →
+ *     «No se pudo verificar que no eres un bot» a TODO el que enviara el formulario
+ *     durante un incidente que no tenía nada que ver con él;
+ *   - un `error-codes` que fuera cadena en vez de array reventaba con
+ *     `codigos.some is not a function` → 500.
+ *
+ * Con `unknown` hay que comprobar, y comprobar es justo lo que faltaba. Cualquier
+ * cosa que no sea un objeto es «no respondió de forma útil», que es un 503
+ * transitorio con `Retry-After` — nunca una acusación.
+ */
+export function codigosDeRespuesta(r: unknown): string[] {
+  if (r === null || typeof r !== 'object') return [SIN_RESPUESTA]
+  const codigos = (r as { 'error-codes'?: unknown })['error-codes']
+  return Array.isArray(codigos) ? codigos.filter((c): c is string => typeof c === 'string') : []
+}
+
+export const URL_SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
+
+export interface VerificacionTurnstile {
+  exito: boolean
+  codigos: string[]
+}
+
+/**
+ * Pregunta a `siteverify` si el token vale. ESTA función es la costura.
+ *
+ * ═══ POR QUÉ ESTÁ AQUÍ Y NO EN LÍNEA EN EL ENDPOINT ═══
+ *
+ * Porque el defecto vivía exactamente aquí y ninguna prueba podía verlo. `siteverify`
+ * responde **HTTP 400**, no 200, para los errores de clave secreta —medido contra el
+ * servicio real: `invalid-input-secret` y `missing-input-secret` son 400, todo lo
+ * demás es 200—. Con el `$fetch` de Nitro eso LANZA, el cuerpo se pierde, y la rama
+ * de «esto es culpa mía» quedaba en código muerto: un despliegue mal configurado
+ * decía «vuelve en un minuto» para siempre, señalando un corte de red que no existía.
+ *
+ * Con la función extraída y el parámetro `url`, una prueba levanta un `node:http` que
+ * responde 400 con JSON y comprueba que el código llega. Antes había tres pruebas
+ * bajo el título «la costura donde vivía el defecto» que en realidad ejercitaban
+ * `codigosDeRespuesta`, aguas abajo: quitar el arreglo las dejaba en VERDE. Eso lo
+ * midió una revisión adversarial, y tenía razón.
+ *
+ * ═══ POR QUÉ `fetch` NATIVO Y NO `$fetch` ═══
+ *
+ * `$fetch` parsea según el `content-type` de la respuesta, así que ante un cuerpo que
+ * no sea JSON devuelve una CADENA, y una cadena pasa por cualquier comprobación de
+ * «hay respuesta». Con `fetch` el parseo lo hacemos aquí: si el cuerpo no es JSON,
+ * `json()` rechaza y eso es un fallo de transporte, que es lo que de verdad es.
+ * Además desaparece la necesidad de `ignoreResponseError`, que era una opción fácil
+ * de borrar en un refactor sin que nada se pusiera rojo.
+ */
+export async function verificarToken(
+  secreto: string,
+  token: string,
+  ip: string,
+  url: string = URL_SITEVERIFY,
+): Promise<VerificacionTurnstile> {
+  const respuesta = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ secret: secreto, response: token, remoteip: ip }),
+  }).catch(() => null)
+
+  if (!respuesta) return { exito: false, codigos: [SIN_RESPUESTA] }
+
+  const datos: unknown = await respuesta.json().catch(() => null)
+  if (datos === null || typeof datos !== 'object') return { exito: false, codigos: [SIN_RESPUESTA] }
+  if ((datos as { success?: unknown }).success === true) return { exito: true, codigos: [] }
+  return { exito: false, codigos: codigosDeRespuesta(datos) }
+}
+
+/**
+ * ¿Hay que cerrar el formulario por no tener clave secreta?
+ *
+ * Sacado aquí para poder probarlo: es la decisión más peligrosa del endpoint —sin
+ * ella el formulario acepta cualquier cosa y escribe en la base de producción— y
+ * estaba en línea, sin más guardián que acordarse de construir y hacer un curl.
+ */
+export function debeCerrarSinSecreto(secreto: string, esDesarrollo: boolean): boolean {
+  return !secreto && !esDesarrollo
+}
+
+export interface FalloTurnstile {
+  statusCode: number
+  message: string
+  /** Segundos que tiene sentido esperar. Se manda como cabecera `Retry-After`. */
+  reintentarEn?: number
+  /** Si conviene dejar rastro en el log del worker. */
+  registrar: boolean
+}
+
+/**
+ * Clasifica los códigos que devuelve `siteverify`.
+ *
+ * `error-codes` es un ARRAY y puede traer varios a la vez. La prioridad es
+ * deliberada: primero lo que es culpa nuestra —porque si el despliegue está roto,
+ * eso es lo que hay que arreglar y lo demás es ruido—, después lo transitorio, y
+ * al final lo del token.
+ */
+export function clasificarFalloTurnstile(codigos: string[]): FalloTurnstile {
+  const hay = (lista: string[]) => codigos.some((c) => lista.includes(c))
+
+  if (hay(CULPA_NUESTRA)) {
+    return {
+      statusCode: 503,
+      message:
+        'El formulario está mal configurado por mi parte, no por la tuya. Escríbeme al correo que hay debajo y lo arreglo.',
+      registrar: true,
+    }
+  }
+
+  if (hay(REINTENTABLE)) {
+    return {
+      statusCode: 503,
+      message:
+        'La verificación no responde ahora mismo. Vuelve a intentarlo en un minuto, o escríbeme al correo que hay debajo.',
+      reintentarEn: 60,
+      registrar: true,
+    }
+  }
+
+  if (hay(TOKEN_MUERTO)) {
+    return {
+      statusCode: 400,
+      // Es cierto que se renueva sola: al fallar, el formulario limpia el token y
+      // llama a `turnstile.reset`, que vuelve a disparar el callback.
+      message: 'La verificación caducó o ya se usó. Vuelve a enviarlo: se renueva sola.',
+      registrar: false,
+    }
+  }
+
+  // Un código que no conocemos SÍ se registra: es la única forma de enterarse de
+  // que Cloudflare añadió uno nuevo, en vez de que se pierda en el genérico.
+  return {
+    statusCode: 400,
+    message: 'No se pudo verificar que no eres un bot. Recarga la página e inténtalo otra vez.',
+    registrar: true,
+  }
+}

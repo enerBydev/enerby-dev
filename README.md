@@ -57,6 +57,7 @@ remoto no pueden divergir. Para cambiar el gate se edita el `justfile`, nunca el
 | `instalar` | El lockfile está sincronizado con `package.json` | sí |
 | `lint` | Formato y reglas (biome) | sí |
 | `typecheck` | Tipos de Vue y TypeScript (`vue-tsc`) | sí |
+| `probar` | Lo que no se puede pulsar en un navegador (runner de Node, sin dependencias) | sí |
 | `estilos` | Ninguna sintaxis de Tailwind v3 (`-[--color-x]`), que la v4 no resuelve y falla en silencio | sí |
 | `secretos` | Ningún secreto en **todo** el historial (gitleaks) | sí |
 | `build` | El sitio construye y todas las rutas se prerrenderizan | sí |

@@ -169,6 +169,70 @@ aparece—, la sitekey servida coincide con el widget y el secreto es el suyo.
 rechaza navegadores automatizados a propósito — `render` se ejecuta y reserva su hueco de
 73 px, pero el iframe no llega. Es la prueba de que funciona, no de que falle.
 
+### v9 — 2026-08-27 · lo que dos revisiones adversariales encontraron
+
+Dos revisiones con el agente `grill` sobre trabajo que yo daba por bueno. Encontraron seis
+cosas serias; verifiqué las seis antes de aceptarlas y las seis eran ciertas.
+
+1. **Mi diagnóstico del campo de dinero era erróneo**, y la prueba que añadí **no podía
+   ponerse roja** — comprobado: pasaba en verde contra el código defectuoso. La causa real
+   era la hidratación, que repinta la prop `value` de los `<input>` con el estado inicial y
+   borra lo tecleado antes. Medido contra producción, tres de tres.
+2. **La rama de «culpa nuestra» de Turnstile era código muerto**: `siteverify` responde
+   **400**, no 200, para los errores de clave, así que `$fetch` lanzaba y el cuerpo se
+   perdía. Un despliegue roto decía «vuelve en un minuto» para siempre.
+3. **`if (config.turnstileSecret)` era un fail-open**: un entorno sin la variable aceptaba
+   cualquier envío y escribía en la base de producción. Y mi comentario afirmaba cubrir
+   justo ese caso.
+4. **`just probar` salía verde con cero pruebas.**
+5. `Delete` sobre un separador dejaba a la persona pulsando sin avanzar; faltaba guarda de
+   composición IME; un cero producía «$0 MXN» en la base.
+6. El recorrido vigilaba una ruta del panel que dejó de existir, y la documentación se
+   contradecía en tres sitios.
+
+**La lección**: lo que más costó no fue arreglar, fue descubrir que dos de mis
+verificaciones no verificaban nada. Una prueba que pasa contra el código roto es peor que no
+tener prueba, porque además da permiso para dejar de mirar.
+
+### Y volvió a pasar, en el mismo sitio
+
+Una tercera revisión adversarial de ese mismo trabajo encontró que **el arreglo afirmaba tres
+coberturas que no tenía**, y lo demostró ejecutando, no leyendo:
+
+7. **La «prueba de la costura» no probaba la costura.** Tres pruebas se llamaban así y
+   ejercitaban `codigosDeRespuesta`, que está aguas abajo. Quitando el arreglo del código de
+   producción, las diecinueve pruebas seguían **en verde**. Ahora la llamada está extraída a
+   `verificarToken`, con la URL inyectable, y `pruebas/costura.test.ts` levanta un `node:http`
+   que responde 400 con JSON — probado en rojo reintroduciendo el defecto.
+8. **Un cuerpo que no fuera JSON volvía a culpar al visitante.** `$fetch` parsea por
+   `content-type`: ante el HTML de un 502 del edge devolvía una CADENA, truthy, con los
+   códigos vacíos, y todo el que enviara el formulario durante un incidente ajeno leía «No se
+   pudo verificar que no eres un bot». Se cierra usando `fetch` nativo y decidiendo aquí el
+   parseo: lo que no es JSON es un fallo de transporte, que es lo que de verdad es.
+9. **`limpiar()` no impedía falsificar líneas, y el comentario decía que sí.** `trim()` solo
+   toca los extremos: un salto de línea en medio sobrevivía, y con él una `empresa` podía
+   escribir un «Tipo» y un «Presupuesto» falsos en el aviso por correo — y un `nombre` con
+   CRLF, intentar inyectar una cabecera en el asunto. Ahora hay `unaLinea()` en
+   `server/utils/texto.ts`, con tabla de pruebas y probada en rojo.
+
+Y dos más pequeños: `pruebas/*.test.ts` no era recursivo, así que **una prueba en una
+subcarpeta se saltaba en silencio** dejando el gate verde; y la tabla de verificación de
+`ARCHITECTURE.md` estaba partida por un párrafo insertado en medio, así que una fila entera
+no se renderizaba como fila.
+
+**La lección, otra vez y más incómoda**: los tres bloqueantes eran del mismo tipo — el código
+*declaraba* una propiedad que no tenía. No fallos de lógica: fallos de honestidad del
+comentario. Y el comentario es lo único que la siguiente persona va a leer.
+
+### Un hueco heredado que conviene saber
+
+`just typecheck` **no comprueba tipos**. `tsconfig.json` tiene `"files": []` y solo
+`references`, así que `vue-tsc --noEmit` compila un programa vacío: se le puede inyectar un
+`const x: number = 'texto'` en `server/` o en `app/` y sale cero. Es previo a este trabajo y
+no se arregla aquí porque encenderlo de verdad (`--build`) saca ~29 diagnósticos que
+necesitan triaje —algunos son artefactos del propio `--build`, no defectos—. Queda anotado
+como tarea con nombre, no como sorpresa para el siguiente.
+
 Pendiente, y por qué no está:
 
 - [ ] **BLOQUEANTE — reemitir el token de GitHub con `Contents: Read and write`.** El actual
@@ -196,6 +260,10 @@ Pendiente, y por qué no está:
       proyectos no se hace sin pedirlo.
 - [ ] **Contenido para Recursos.** El interruptor está listo; faltan las piezas. Se enciende
       cuando haya algo medido que contar, no antes.
+- [ ] **Encender `just typecheck` de verdad.** Hoy compila un programa vacío y no caza nada.
+      Pasar a `vue-tsc --build --force` y triar los ~29 diagnósticos que salen sobre código
+      prístino (los de `D1Database` y `setHeader` son artefactos, no defectos: el
+      `retry-after` funciona en runtime, medido).
 - [ ] **Revisar los textos de Servicios con Rene.** Los seis servicios y sus entregables los
       redacté yo a partir del stack y del portafolio. Son plausibles y coherentes, pero
       comprometen a Rene con un alcance: conviene que los lea antes de que un cliente los use

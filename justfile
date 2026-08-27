@@ -12,7 +12,7 @@ default:
     @just --list --unsorted
 
 # ── El gate ──────────────────────────────────────────────────────────────────────
-ci: instalar lint estilos typecheck secretos build audit
+ci: instalar lint estilos typecheck probar secretos build audit
 
 # ── Los verbos del gate ──────────────────────────────────────────────────────────
 
@@ -51,6 +51,27 @@ estilos:
 typecheck:
     pnpm exec nuxt prepare
     pnpm exec vue-tsc --noEmit
+
+# Las pruebas unitarias de lo que NO se puede ejercitar desde un navegador.
+#
+# El runner es el de Node 22: sin dependencia nueva, sin configuración. Aquí solo
+# entra lógica pura —la clasificación de fallos de Turnstile, por ejemplo— porque
+# lo que sí se puede pulsar se prueba con `just recorrido`, que usa motores reales.
+# Duplicar esa cobertura en simulacros sería probar el simulacro.
+probar:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    shopt -s nullglob globstar
+    # `node --test` con un patrón que no casa nada SALE CERO. Un gate que no puede
+    # ponerse rojo por ausencia no informa de nada: renombrar la carpeta, mover un
+    # archivo o una errata en el patrón dejarían `just ci` verde sin probar nada.
+    #
+    # `**` y no `*`: con `pruebas/*.test.ts`, un archivo en `pruebas/unidad/` NO se
+    # ejecutaba y el resultado seguía siendo verde con exit 0 — una prueba saltada en
+    # silencio, que es el mismo falso verde por otra puerta. Medido, no supuesto.
+    archivos=(pruebas/**/*.test.ts)
+    (( ${#archivos[@]} )) || { echo "probar: cero archivos de prueba; el gate no puede estar verde por vacío" >&2; exit 1; }
+    node --test --experimental-strip-types "${archivos[@]}"
 
 # Escaneo de secretos. BLOQUEANTE, a diferencia de `audit` (methodOS ADR-0009: un
 # secreto filtrado no se arregla revocándolo después; una CVE nueva sí puede esperar).

@@ -37,8 +37,26 @@ interface Cuerpo {
 const TIPOS = ['sitio', 'app', 'api', 'automatizacion', 'rendimiento', 'infra', 'otro']
 const LARGO_MAX = 4000
 
-function limpiar(v: unknown, max: number): string {
-  return typeof v === 'string' ? v.trim().slice(0, max) : ''
+/**
+ * Un aviso por minuto y por mensaje, no uno por petición.
+ *
+ * El endpoint es público y no tiene límite de tasa: con la configuración rota y un
+ * bot insistiendo, un `console.error` por petición es amplificación de logs gratis
+ * para quien la provoque.
+ *
+ * Pero «una vez y nunca más» borra justo lo que hace falta para diagnosticar un
+ * fallo TRANSITORIO: un corte de una hora dejaría una sola línea, sin duración ni
+ * frecuencia. Una ventana de un minuto acota el ruido y conserva la forma del
+ * problema. (El estado es por isolate, y Cloudflare crea y recicla muchos: esto
+ * acota, no garantiza.)
+ */
+const ultimoAviso = new Map<string, number>()
+function avisarUnaVez(mensaje: string) {
+  const ahora = Date.now()
+  const previo = ultimoAviso.get(mensaje) ?? 0
+  if (ahora - previo < 60_000) return
+  ultimoAviso.set(mensaje, ahora)
+  console.error(mensaje)
 }
 
 export default defineEventHandler(async (evento) => {
@@ -50,9 +68,16 @@ export default defineEventHandler(async (evento) => {
     return { ok: true }
   }
 
-  const nombre = limpiar(cuerpo.nombre, 120)
-  const correo = limpiar(cuerpo.correo, 200)
+  // De una línea todos los que se pintan como una línea del aviso. `nombre` además
+  // va en el ASUNTO, donde un CRLF es un intento de inyección de cabecera.
+  const nombre = unaLinea(cuerpo.nombre, 120)
+  const correo = unaLinea(cuerpo.correo, 200)
   const mensaje = limpiar(cuerpo.mensaje, LARGO_MAX)
+  // Se limpian AQUÍ y se usan en los dos sitios —la base y el aviso—: tenerlos
+  // limpios en uno y crudos en el otro es como no limpiarlos.
+  const empresa = unaLinea(cuerpo.empresa, 160)
+  const plazo = unaLinea(cuerpo.plazo, 80)
+  const presupuesto = unaLinea(cuerpo.presupuesto, 80)
   const tipo = TIPOS.includes(limpiar(cuerpo.tipo, 40)) ? limpiar(cuerpo.tipo, 40) : 'otro'
 
   if (!nombre || !correo || !mensaje) {
@@ -65,7 +90,10 @@ export default defineEventHandler(async (evento) => {
     throw createError({ statusCode: 400, message: 'Ese correo no parece válido.' })
   }
   if (mensaje.length < 20) {
-    throw createError({ statusCode: 400, message: 'Cuéntame un poco más: al menos veinte caracteres.' })
+    throw createError({
+      statusCode: 400,
+      message: 'Cuéntame un poco más: al menos veinte caracteres.',
+    })
   }
 
   const config = useRuntimeConfig(evento)
@@ -74,53 +102,52 @@ export default defineEventHandler(async (evento) => {
   }
 
   // ── 1. Turnstile ───────────────────────────────────────────────────────────
+  //
+  // SIN SECRETO SE CIERRA, no se pasa de largo. La versión anterior envolvía todo
+  // esto en `if (config.turnstileSecret)`, así que un despliegue al que le faltara
+  // la variable —un preview, una configuración a medias— aceptaba cualquier envío
+  // sin antibot y lo escribía en la MISMA base de producción, porque el binding de
+  // D1 no está separado por entorno. No daba error, ni log, ni 503: salía 200.
+  //
+  // Y el comentario de esa versión decía cubrir «un entorno sin la variable», que
+  // era justo el caso que dejaba abierto. Un comentario que da falsa confianza
+  // sobre una rama que no existe es peor que no tener comentario.
+  //
+  // En desarrollo local sí se salta: ahí no hay secreto y exigirlo haría imposible
+  // trabajar el formulario.
+  if (debeCerrarSinSecreto(config.turnstileSecret, import.meta.dev)) {
+    avisarUnaVez('[contacto] Sin NUXT_TURNSTILE_SECRET: el formulario se cierra')
+    throw createError({
+      statusCode: 503,
+      message:
+        'El formulario está mal configurado por mi parte, no por la tuya. Escríbeme al correo que hay debajo y lo arreglo.',
+    })
+  }
+
   if (config.turnstileSecret) {
     const ip = getRequestHeader(evento, 'cf-connecting-ip') ?? ''
-    const r = await $fetch<{ success: boolean; 'error-codes'?: string[] }>(
-      'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-      {
-        method: 'POST',
-        body: { secret: config.turnstileSecret, response: cuerpo.turnstile ?? '', remoteip: ip },
-      },
-    ).catch(() => ({ success: false, 'error-codes': ['sin-respuesta'] }) as {
-      success: boolean
-      'error-codes'?: string[]
-    })
+    // La llamada vive en `server/utils/turnstile.ts` para que se pueda PROBAR: es
+    // donde estaba el defecto —`siteverify` responde 400 y el cuerpo se perdía— y
+    // aquí, en línea, no había forma de ejercitarla sin romper producción.
+    const { exito, codigos } = await verificarToken(
+      config.turnstileSecret,
+      cuerpo.turnstile ?? '',
+      ip,
+    )
 
-    if (!r.success) {
-      const codigos = r['error-codes'] ?? []
+    if (!exito) {
+      const fallo = clasificarFalloTurnstile(codigos)
 
-      // ═══ NO CULPAR AL VISITANTE DE UN FALLO NUESTRO ═══
-      //
-      // `invalid-input-secret` significa que la clave secreta de ESTE despliegue no
-      // es la del widget — una rotación a medias, un entorno sin la variable. En ese
-      // caso fallan TODOS los envíos, y decirle a cada persona «no pudimos verificar
-      // que no eres un bot» convierte una configuración rota en una acusación, y en
-      // un fallo que nadie reporta porque parece culpa suya.
-      //
-      // Se distingue: 503 (esto está roto, no tú) con la salida por correo a mano.
-      if (codigos.includes('invalid-input-secret')) {
-        console.error('[contacto] La clave secreta de Turnstile no es la del widget')
-        throw createError({
-          statusCode: 503,
-          message:
-            'El formulario está mal configurado por mi parte, no por la tuya. Escríbeme al correo que hay debajo y lo arreglo.',
-        })
+      if (fallo.registrar) {
+        // Una vez por isolate: este endpoint es público y sin límite de tasa, así
+        // que con la configuración rota y un bot insistiendo serían logs infinitos.
+        avisarUnaVez(`[contacto] Turnstile rechazó: ${codigos.join(', ') || '(sin códigos)'}`)
       }
-
-      // `timeout-or-duplicate`: el token caducó (dura cinco minutos) o ya se usó.
-      // Reintentar SÍ sirve, y decirlo evita que alguien se rinda al primer intento.
-      if (codigos.includes('timeout-or-duplicate')) {
-        throw createError({
-          statusCode: 400,
-          message: 'La verificación caducó. Vuelve a enviarlo: se renueva sola.',
-        })
+      if (fallo.reintentarEn) {
+        // Sin esto, el reintento de un navegador o de un monitor es adivinanza.
+        setHeader(evento, 'retry-after', String(fallo.reintentarEn))
       }
-
-      throw createError({
-        statusCode: 400,
-        message: 'No se pudo verificar que no eres un bot. Recarga la página e inténtalo otra vez.',
-      })
+      throw createError({ statusCode: fallo.statusCode, message: fallo.message })
     }
   }
 
@@ -141,10 +168,10 @@ export default defineEventHandler(async (evento) => {
       creado,
       nombre,
       correo,
-      limpiar(cuerpo.empresa, 160) || null,
+      empresa || null,
       tipo,
-      limpiar(cuerpo.plazo, 80) || null,
-      limpiar(cuerpo.presupuesto, 80) || null,
+      plazo || null,
+      presupuesto || null,
       mensaje,
       getRequestHeader(evento, 'referer') ?? null,
       getRequestHeader(evento, 'cf-ipcountry') ?? null,
@@ -164,12 +191,18 @@ export default defineEventHandler(async (evento) => {
         to: [config.public.correoAviso],
         reply_to: correo,
         subject: `[enerby.dev] ${tipo} · ${nombre}`,
+        // Los campos pasados por `unaLinea`, que SÍ borra los saltos internos: con
+        // los crudos se falsifican líneas del aviso, y con `limpiar` a secas
+        // también, porque `trim` solo toca los extremos. Además el recorte evita
+        // que un campo enorme haga fallar el envío — cuyo error se traga el
+        // `.catch` de abajo, así que el mensaje entraría en la base sin que nadie
+        // se enterara.
         text: [
           `De: ${nombre} <${correo}>`,
-          cuerpo.empresa ? `Empresa: ${cuerpo.empresa}` : null,
+          empresa ? `Empresa: ${empresa}` : null,
           `Tipo: ${tipo}`,
-          cuerpo.plazo ? `Plazo: ${cuerpo.plazo}` : null,
-          cuerpo.presupuesto ? `Presupuesto: ${cuerpo.presupuesto}` : null,
+          plazo ? `Plazo: ${plazo}` : null,
+          presupuesto ? `Presupuesto: ${presupuesto}` : null,
           '',
           mensaje,
         ]

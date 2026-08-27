@@ -1,0 +1,134 @@
+/**
+ * El reparto de fallos de Turnstile, por tabla.
+ *
+ * Existe porque esta lógica NO se puede ejercitar desde fuera: Turnstile rechaza
+ * navegadores automatizados a propósito, así que no hay forma de provocar un
+ * `invalid-input-secret` real sin romper producción. Sin estas pruebas, el mapeo se
+ * integraba sin que nadie lo hubiera visto funcionar nunca — y la primera versión
+ * colgaba el mensaje de «caducó» del código equivocado sin que nada lo delatara.
+ *
+ * Sin dependencias nuevas: el runner es el de Node 22.
+ */
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import {
+  clasificarFalloTurnstile,
+  codigosDeRespuesta,
+  debeCerrarSinSecreto,
+  SIN_RESPUESTA,
+} from '../server/utils/turnstile.ts'
+
+describe('clasificarFalloTurnstile', () => {
+  it('la clave secreta equivocada es culpa nuestra, no del visitante', () => {
+    const r = clasificarFalloTurnstile(['invalid-input-secret'])
+    assert.equal(r.statusCode, 503)
+    assert.match(r.message, /por mi parte, no por la tuya/)
+    assert.equal(r.registrar, true)
+  })
+
+  it('la clave secreta ausente también', () => {
+    assert.equal(clasificarFalloTurnstile(['missing-input-secret']).statusCode, 503)
+  })
+
+  it('un fallo de transporte NO se le echa al visitante y pide reintentar', () => {
+    const r = clasificarFalloTurnstile(['sin-respuesta'])
+    assert.equal(r.statusCode, 503)
+    assert.equal(r.reintentarEn, 60)
+    assert.doesNotMatch(r.message, /bot/i)
+  })
+
+  it('un fallo interno de Cloudflare es reintentable', () => {
+    assert.equal(clasificarFalloTurnstile(['internal-error']).reintentarEn, 60)
+  })
+
+  it('un token CADUCADO llega como invalid-input-response, no como timeout', () => {
+    // Éste es el caso que la primera versión mapeaba mal: `invalid-input-response`
+    // es «inválido O CADUCADO»; `timeout-or-duplicate` es reutilización.
+    const r = clasificarFalloTurnstile(['invalid-input-response'])
+    assert.equal(r.statusCode, 400)
+    assert.match(r.message, /caducó o ya se usó/)
+  })
+
+  it('un token reutilizado da el mismo mensaje', () => {
+    assert.match(clasificarFalloTurnstile(['timeout-or-duplicate']).message, /caducó o ya se usó/)
+  })
+
+  it('un token que nunca llegó tampoco acusa de bot', () => {
+    // Pasa cuando el widget no se pinta — por ejemplo, con el dominio fuera de la
+    // lista permitida. Antes el visitante recibía la acusación.
+    const r = clasificarFalloTurnstile(['missing-input-response'])
+    assert.doesNotMatch(r.message, /no eres un bot/)
+  })
+
+  it('con varios códigos manda el nuestro: si el despliegue está roto, lo demás es ruido', () => {
+    const r = clasificarFalloTurnstile(['timeout-or-duplicate', 'invalid-input-secret'])
+    assert.equal(r.statusCode, 503)
+    assert.match(r.message, /por mi parte/)
+  })
+
+  it('un código desconocido cae en el genérico PERO se registra', () => {
+    // Es la única forma de enterarse de que Cloudflare añadió uno nuevo.
+    const r = clasificarFalloTurnstile(['codigo-que-cloudflare-invente-manana'])
+    assert.equal(r.statusCode, 400)
+    assert.equal(r.registrar, true)
+  })
+
+  it('sin códigos no revienta', () => {
+    assert.equal(clasificarFalloTurnstile([]).statusCode, 400)
+  })
+
+  it('una petición mal formada también es culpa nuestra', () => {
+    assert.equal(clasificarFalloTurnstile(['bad-request']).statusCode, 503)
+  })
+
+  it('lo que es culpa nuestra NO pide reintentar', () => {
+    // Un `Retry-After` sobre un fallo permanente invita a reintentar para siempre.
+    assert.equal(clasificarFalloTurnstile(['invalid-input-secret']).reintentarEn, undefined)
+  })
+
+  it('un token muerto NO se registra: es la propiedad antispam del log', () => {
+    // El endpoint es público y sin límite de tasa: registrar cada token caducado
+    // es amplificación de logs gratis para quien la provoque.
+    for (const c of ['timeout-or-duplicate', 'invalid-input-response', 'missing-input-response']) {
+      assert.equal(clasificarFalloTurnstile([c]).registrar, false, c)
+    }
+  })
+})
+
+describe('codigosDeRespuesta · la costura donde vivía el defecto', () => {
+  it('sin respuesta devuelve el centinela', () => {
+    // `siteverify` caído, o un corte de red: `$fetch` rechaza y llega `null`.
+    assert.deepEqual(codigosDeRespuesta(null), [SIN_RESPUESTA])
+  })
+
+  it('una respuesta 400 con códigos SÍ llega al clasificador', () => {
+    // Éste es el caso que estaba roto: siteverify responde 400 —no 200— para los
+    // errores de clave, `$fetch` lanzaba, el cuerpo se perdía y la rama de «culpa
+    // nuestra» era código muerto. Con `ignoreResponseError` el cuerpo llega aquí.
+    const codigos = codigosDeRespuesta({ 'error-codes': ['invalid-input-secret'] })
+    assert.deepEqual(codigos, ['invalid-input-secret'])
+    assert.equal(clasificarFalloTurnstile(codigos).statusCode, 503)
+    assert.match(clasificarFalloTurnstile(codigos).message, /por mi parte/)
+  })
+
+  it('una respuesta sin el campo de códigos no revienta', () => {
+    assert.deepEqual(codigosDeRespuesta({}), [])
+  })
+})
+
+describe('debeCerrarSinSecreto', () => {
+  it('sin secreto y fuera de desarrollo: se cierra', () => {
+    // Es la decisión más peligrosa del endpoint: sin ella el formulario acepta
+    // cualquier cosa y escribe en la base de producción.
+    assert.equal(debeCerrarSinSecreto('', false), true)
+  })
+
+  it('sin secreto pero en desarrollo: se deja pasar', () => {
+    assert.equal(debeCerrarSinSecreto('', true), false)
+  })
+
+  it('con secreto no se cierra, esté donde esté', () => {
+    assert.equal(debeCerrarSinSecreto('abc', false), false)
+    assert.equal(debeCerrarSinSecreto('abc', true), false)
+  })
+})

@@ -111,8 +111,16 @@ Las tres producen HTML y CSS válidos. Ninguna se ve leyendo el código.
 
 | Capa | Cuándo | Qué caza |
 |---|---|---|
-| `just ci` | antes de cada commit, y en CI | que compila, tipa, no filtra secretos y no usa sintaxis obsoleta |
-| `just antes-de-subir` | antes de cada despliegue | el **síntoma visible**: bordes blancos, iconos desbocados, contenido invisible, desborde horizontal, errores de consola — en Firefox **y** Chromium |
+| `just ci` | antes de cada commit, y en CI | que compila, tipa, no filtra secretos, no usa sintaxis obsoleta, y que la lógica que un navegador no puede ejercitar hace lo que dice |
+| `just probar` | dentro de `just ci` | el reparto de fallos de Turnstile, la costura con `siteverify` y la limpieza de los campos — todo lo que no necesita navegador |
+| `just antes-de-subir` | antes de cada despliegue | el **síntoma visible**: bordes blancos, iconos desbocados, contenido invisible, desborde horizontal, errores de consola, y que **el formulario no se envíe sin verificación** — en Firefox **y** Chromium |
+
+**`just probar` no puede estar verde por vacío.** `node --test` con un patrón que no casa
+nada **sale cero**: renombrar la carpeta, mover un archivo o una errata en el patrón dejarían
+el gate verde sin probar nada. La receta cuenta los archivos y falla si no hay ninguno — es
+la misma doctrina que el `failOnError` del prerender, aplicada al sitio donde más fácil es
+engañarse. El patrón es `pruebas/**/*.test.ts`, con `globstar`: con `*` una prueba en una
+subcarpeta no se ejecutaba y el gate seguía verde, que es el mismo falso verde por otra puerta.
 
 La división importa y está medida, no supuesta. Se probó rompiendo `bg-filete-suave` en un
 separador de 1 px: el guardia estático lo cazó y el recorrido no, porque un fondo que cae a
@@ -191,13 +199,14 @@ obligaría a iniciar sesión dos veces, una por host, antes de aterrizar en el a
 
 ### La cerradura: por qué no hay contraseña que teclear
 
-Cloudflare Access va delante de **dos** aplicaciones: `enerby.dev/panel` y
-`enerby.dev/api/panel`. La segunda hace falta porque no cuelga del prefijo de la primera y
-se habría quedado fuera — el panel estaría protegido y su API, no.
+Cloudflare Access va delante de **una** aplicación, cuyos destinos son `enerby.dev/panel`
+y su equivalente en `pages.dev` y en los previews. Todo el panel —su API incluida— cuelga
+de `/panel` precisamente para que quepa en una sola: ver más abajo por qué eso no es
+organización sino la condición para que el acceso funcione.
 
 Cuando Access deja pasar, adjunta un JWT firmado en `Cf-Access-Jwt-Assertion`, y el
 servidor lo **verifica**: firma contra las claves públicas del equipo, emisor, caducidad y
-`aud` contra estas aplicaciones concretas.
+`aud` contra esta aplicación concreta.
 
 **Por qué se verifica, si Access ya bloqueó:** porque confiar en una cabecera es confiar en
 que nadie llega a la aplicación por otro camino, y el worker también responde en
@@ -261,12 +270,50 @@ su propio iframe, y cargarlo siempre significa que todo el que pasa por Servicio
 descarga aunque nunca vaya a escribir. Y `enviar` espera al token hasta nueve segundos, para
 que quien rellena rápido no reciba un «no se pudo verificar» que no es culpa suya.
 
+**Sin secreto de Turnstile, el formulario se CIERRA.** La primera versión envolvía la
+verificación en `if (config.turnstileSecret)`, así que un despliegue al que le faltara la
+variable —un preview, una configuración a medias— aceptaba cualquier envío sin antibot y lo
+escribía en la **misma** base de producción, porque el binding de D1 no está separado por
+entorno. Sin error, sin log y sin 503: salía 200. Fuera de desarrollo local eso es ahora un
+503. Fallar cerrado no es una preferencia: es lo único aceptable cuando detrás hay escritura.
+
 **Un fallo de configuración no se le echa al visitante.** Si la clave secreta de Turnstile
 no fuera la del widget, fallarían **todos** los envíos — y decirle a cada persona «no pudimos
 verificar que no eres un bot» convierte una configuración rota en una acusación, y en un
-fallo que nadie reporta porque parece culpa suya. El endpoint distingue: `invalid-input-secret`
-devuelve un 503 que dice que el problema es nuestro y ofrece el correo;
-`timeout-or-duplicate` dice que el token caducó y que reintentar sí sirve.
+fallo que nadie reporta porque parece culpa suya. El reparto vive en `server/utils/turnstile.ts` como función **pura**, y se decide por
+**culpable**, no por código: lo nuestro (`invalid-input-secret`, `missing-input-secret`,
+`bad-request`) es un 503 que dice que el problema es mío; lo transitorio
+(`internal-error`, o que `siteverify` no responda) es un 503 con `Retry-After`; y lo del
+token (`invalid-input-response`, `timeout-or-duplicate`) es un 400 que dice que caducó y que
+reintentar sirve. Y **no haber token** (`missing-input-response`) tiene su propia rama: no
+caducó, es que nadie marcó la casilla, y la instrucción que resuelve eso es otra.
+
+**`siteverify` responde 400, no 200, para los errores de clave secreta** — medido contra el
+servicio real: `invalid-input-secret` y `missing-input-secret` son 400, todo lo demás es 200.
+Con `$fetch` eso lanzaba, el cuerpo se perdía y la rama de «culpa nuestra» quedaba en
+**código muerto**: un despliegue mal configurado respondía «vuelve en un minuto» para siempre
+y el log culpaba a un corte de red que no había ocurrido. Es el mismo fallo que este código
+existe para evitar, con otro disfraz — y peor, porque parece transitorio y nadie lo reporta.
+
+La llamada vive en `verificarToken`, con la URL inyectable, y **usa `fetch` nativo, no
+`$fetch`**. Las dos cosas por la misma razón: poder probarla. `pruebas/costura.test.ts`
+levanta un `node:http` que responde 400 con JSON y comprueba que el código llega — y se probó
+en rojo reintroduciendo el defecto. Antes había tres pruebas tituladas «la costura» que
+ejercitaban `codigosDeRespuesta`, **aguas abajo**: una revisión adversarial quitó el arreglo
+del código de producción y las diecinueve pruebas siguieron en verde.
+
+`fetch` en vez de `$fetch` cierra además la otra mitad del mismo defecto. `$fetch` parsea
+según el `content-type`, así que ante un **cuerpo HTML** —un 502 del edge durante un
+incidente— devolvía una CADENA, truthy, con los códigos vacíos: se caía al genérico y todo el
+que enviara el formulario leía «No se pudo verificar que no eres un bot» por un fallo ajeno.
+Ahora un cuerpo que no sea JSON es un fallo de transporte, que es lo que de verdad es.
+
+Es pura **porque esta rama no se puede ejercitar desde fuera**: Turnstile rechaza
+navegadores automatizados, así que no hay forma de provocar un `invalid-input-secret` real
+sin romper producción. La primera versión colgaba el mensaje de «caducó» de
+`timeout-or-duplicate` —que es *reutilización*— mientras el código de caducidad real,
+`invalid-input-response`, caía en el genérico de «no eres un bot». Nada lo delataba. Ahora
+lo cubre una tabla de casos en `pruebas/`, probada también en rojo.
 
 **Los dominios del widget son los que de verdad sirven el sitio**: el apex, `pages.dev` y
 los dos locales. `www` no está porque redirige, y allí el widget no llega a pintarse. Con
