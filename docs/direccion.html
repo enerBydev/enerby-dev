@@ -1,33 +1,33 @@
-<title>enerby en una columna</title>
+<title>enerby en cinco páginas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap">
 
 <style>
   /* ============================================================
-     enerby v3 · dirección de diseño
-     Paleta: la del brand kit. Cuatro colores. Sin excepciones.
+     enerby v4 · dirección de diseño
+     La tríada es AZUL · NEGRO · BLANCO y el aqua es la puntuación.
      Tema único a propósito: la marca ES oscura. Todo se pinta
      explícito para que la página no herede el fondo del anfitrión.
      ============================================================ */
   :root {
-    --ink:        #050809;
-    --ink-raised: #050F10;   /* ink compuesto con 3 % de aqua, opaco */
-    --aqua:       #00FFFF;
-    --light:      #E9FFFF;
-    --muted:      #789293;
+    --negro:  #04070B;
+    --panel:  #07131C;
+    --alto:   #0A1A25;
+    --hondo:  #0B2334;
+    --azul:   #2E7FB8;
+    --aqua:   #00FFFF;
+    --light:  #E9FFFF;
+    --muted:  #7C9497;
 
-    --hair:       rgba(0, 255, 255, 0.14);
-    --hair-soft:  rgba(0, 255, 255, 0.07);
-    --aqua-dim:   rgba(0, 255, 255, 0.55);
+    --filete:      rgba(46, 127, 184, 0.22);
+    --filete-soft: rgba(46, 127, 184, 0.11);
+    --senal:       rgba(0, 255, 255, 0.34);
 
     --display: "Jost", "Century Gothic", "URW Gothic", sans-serif;
     --mono: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
 
     --grid: 38px;
-    --rail-l: 16%;
-    --rail-r: 84%;
-
     --measure: 66ch;
     --pad: clamp(1.25rem, 5vw, 4rem);
   }
@@ -36,7 +36,7 @@
 
   body {
     margin: 0;
-    background: var(--ink);
+    background: var(--negro);
     color: var(--light);
     font-family: var(--display);
     font-weight: 400;
@@ -47,161 +47,135 @@
     overflow-x: hidden;
   }
 
-  .field {
-    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  .campo {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+  }
+  .marea {
+    position: absolute; left: 50%; top: 0;
+    width: 120vmax; height: 120vmax;
+    transform: translate(-50%, -33%);
+    background: radial-gradient(circle at 50% 50%,
+      rgba(46,127,184,0.17) 0%, rgba(11,35,52,0.10) 38%, transparent 68%);
+  }
+  .reticula {
+    position: absolute; inset: 0;
     background-image:
-      linear-gradient(to right, var(--aqua) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--aqua) 1px, transparent 1px);
+      linear-gradient(to right, var(--azul) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--azul) 1px, transparent 1px);
     background-size: var(--grid) var(--grid);
-    opacity: 0.055;
-    -webkit-mask-image: radial-gradient(ellipse 120% 80% at 50% 0%, #000 0%, transparent 78%);
-    mask-image: radial-gradient(ellipse 120% 80% at 50% 0%, #000 0%, transparent 78%);
+    opacity: 0.09;
+    -webkit-mask-image: radial-gradient(ellipse 130% 62% at 50% 0%, #000 0%, transparent 76%);
+    mask-image: radial-gradient(ellipse 130% 62% at 50% 0%, #000 0%, transparent 76%);
   }
-  .rails { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
-  .rails::before, .rails::after {
-    content: ""; position: absolute; top: 0; bottom: 0;
-    width: 1px; background: var(--aqua); opacity: 0.10;
-  }
-  .rails::before { left: var(--rail-l); }
-  .rails::after  { left: var(--rail-r); }
-  @media (max-width: 900px) { .rails { display: none; } }
+  .rail { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--azul); opacity: 0.25; }
+  .rail-i { left: 16%; }
+  .rail-d { left: 84%; }
+  @media (max-width: 900px) { .rail { display: none; } }
 
-  .page {
-    position: relative; z-index: 1;
-    max-width: 62rem; margin: 0 auto; padding: 0 var(--pad);
-  }
+  .page { position: relative; z-index: 1; max-width: 64rem; margin: 0 auto; padding: 0 var(--pad); }
 
   /* ---- portada ---- */
-  .card {
-    min-height: 100svh;
-    display: grid; place-items: center;
-    padding: var(--pad) 0;
-    position: relative;
-  }
-  .card-inner {
-    display: flex; flex-direction: column; align-items: center;
-    gap: 1.75rem; text-align: center;
-  }
-  .glyph { width: clamp(84px, 12vw, 128px); height: auto; color: var(--aqua); display: block; }
-  .glyph .bracket, .glyph .cross {
-    fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round;
-  }
-  .glyph .bracket { stroke-width: 5; }
-  .glyph .cross   { stroke-width: 13; }
-
+  .portada { min-height: 100svh; display: grid; place-items: center; padding: var(--pad) 0; }
+  .portada-inner { display: flex; flex-direction: column; align-items: center; gap: 1.75rem; text-align: center; }
+  .glifo { width: clamp(80px, 11vw, 120px); height: auto; color: var(--aqua); display: block; }
+  .glifo path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
   .wordmark {
-    font-family: var(--display); font-weight: 400;
-    font-size: clamp(3.25rem, 11vw, 6.5rem);
-    line-height: 0.9; letter-spacing: -0.055em;
-    margin: 0; color: var(--light);
+    font-family: var(--display); font-weight: 300;
+    font-size: clamp(3rem, 10vw, 6rem);
+    line-height: 0.9; letter-spacing: -0.055em; margin: 0; color: var(--light);
   }
   .wordmark em { font-style: normal; color: var(--aqua); }
-
-  .token {
-    font-family: var(--mono); font-size: 0.78rem;
-    letter-spacing: 0.16em; color: var(--aqua-dim);
-    margin: 0; text-transform: lowercase;
-  }
-  .card-thesis {
+  .token { font-family: var(--mono); font-size: 0.76rem; letter-spacing: 0.16em; color: var(--azul); margin: 0; }
+  .tesis {
     max-width: 46ch; margin: 0; color: var(--light);
-    font-size: clamp(1.05rem, 2.2vw, 1.35rem); line-height: 1.55;
-    text-wrap: balance;
+    font-size: clamp(1.05rem, 2.2vw, 1.35rem); line-height: 1.55; text-wrap: balance;
   }
-  .card-thesis strong { color: var(--aqua); font-weight: 400; }
+  .tesis strong { color: var(--aqua); font-weight: 400; }
 
-  /* ---- estructura de sección ---- */
-  .rule { height: 1px; background: var(--hair); margin: 0; }
-
-  section { padding: clamp(3.5rem, 9vw, 7rem) 0; }
-
+  /* ---- secciones ---- */
+  .rule { height: 1px; background: var(--filete); }
+  section { padding: clamp(3.5rem, 9vw, 6.5rem) 0; }
   .eyebrow {
     display: flex; align-items: center; gap: 1rem;
-    font-family: var(--mono); font-size: 0.72rem;
-    letter-spacing: 0.16em; text-transform: lowercase;
-    color: var(--aqua); margin: 0 0 1.25rem;
+    font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.16em;
+    text-transform: lowercase; color: var(--aqua); margin: 0 0 1.25rem;
   }
-  .eyebrow::after { content: ""; flex: 1; height: 1px; background: var(--hair); }
-
+  .eyebrow::after { content: ""; flex: 1; height: 1px; background: var(--filete-soft); }
   h2 {
-    font-family: var(--display); font-weight: 400;
-    font-size: clamp(1.75rem, 4.5vw, 2.75rem);
-    line-height: 1.08; letter-spacing: -0.04em;
+    font-family: var(--display); font-weight: 300;
+    font-size: clamp(1.75rem, 4.4vw, 2.8rem);
+    line-height: 1.06; letter-spacing: -0.045em;
     margin: 0 0 1.25rem; text-wrap: balance; color: var(--light);
   }
-  h3 {
-    font-family: var(--display); font-weight: 500;
-    font-size: 1.05rem; letter-spacing: -0.02em;
-    margin: 0 0 0.4rem; color: var(--light);
-  }
+  h3 { font-family: var(--display); font-weight: 500; font-size: 1.02rem; letter-spacing: -0.02em; margin: 0 0 0.4rem; color: var(--light); }
   p { max-width: var(--measure); margin: 0 0 1.1rem; }
-  .lede { color: rgba(233, 255, 255, 0.85); font-size: 1.08rem; }
+  .lede { color: rgba(233,255,255,0.85); font-size: 1.06rem; }
   .muted { color: var(--muted); }
-  code {
-    font-family: var(--mono); font-size: 0.88em; color: var(--aqua);
-  }
+  code { font-family: var(--mono); font-size: 0.88em; color: var(--aqua); }
 
-  /* ---- paleta ---- */
-  .primitives {
-    display: grid; gap: 1px; background: var(--hair-soft);
-    border: 1px solid var(--hair-soft); margin-top: 2rem;
-    grid-template-columns: repeat(4, 1fr);
-  }
-  @media (max-width: 900px) { .primitives { grid-template-columns: repeat(2, 1fr); } }
-  @media (max-width: 460px) { .primitives { grid-template-columns: 1fr; } }
-  .prim { background: var(--ink); padding: 1.4rem; display: flex; flex-direction: column; gap: 0.45rem; }
-  .swatch { width: 100%; height: 44px; border: 1px solid var(--hair-soft); }
-  .prim-name { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.14em; color: var(--aqua); }
-  .prim-hex  { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .prim-role { font-size: 0.9rem; color: rgba(233,255,255,0.75); line-height: 1.5; }
+  /* ---- rejillas sin huérfanos: columnas que DIVIDEN el número de elementos ---- */
+  .rejilla { display: grid; gap: 1px; background: var(--filete-soft); border: 1px solid var(--filete-soft); margin-top: 2rem; }
+  .r4 { grid-template-columns: repeat(4, 1fr); }
+  .r3 { grid-template-columns: repeat(3, 1fr); }
+  .r2 { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 900px) { .r4, .r3 { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { .r4, .r3, .r2 { grid-template-columns: 1fr; } }
+  .celda { background: var(--panel); padding: 1.4rem; display: flex; flex-direction: column; gap: 0.5rem; }
 
-  /* ---- la columna: los cinco tiempos ---- */
-  .spine { display: grid; gap: 1px; background: var(--hair-soft); border: 1px solid var(--hair-soft); margin-top: 2rem; }
-  .beat {
-    background: var(--ink); padding: 1.3rem 1.5rem;
-    display: grid; grid-template-columns: 3.5rem 1fr; gap: 1.25rem; align-items: baseline;
-  }
-  .beat-n { font-family: var(--mono); font-size: 0.75rem; color: var(--aqua); letter-spacing: 0.12em; }
-  .beat-q { font-size: 1.1rem; color: var(--light); margin: 0 0 0.25rem; letter-spacing: -0.02em; }
-  .beat-a { font-size: 0.92rem; color: var(--muted); margin: 0; max-width: 60ch; line-height: 1.55; }
-  @media (max-width: 560px) { .beat { grid-template-columns: 1fr; gap: 0.4rem; } }
+  .swatch { width: 100%; height: 46px; border: 1px solid var(--filete-soft); }
+  .prim-name { font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.14em; color: var(--aqua); }
+  .prim-hex  { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .prim-role { font-size: 0.88rem; color: rgba(233,255,255,0.72); line-height: 1.5; }
 
-  /* ---- decisiones ---- */
-  .decisions { display: grid; gap: 1px; background: var(--hair-soft); border: 1px solid var(--hair-soft); margin-top: 2rem; }
-  .dec { background: var(--ink); padding: 1.3rem 1.5rem; }
-  .dec p { margin: 0; max-width: 62ch; color: var(--muted); font-size: 0.93rem; line-height: 1.6; }
-  .dec p strong { color: var(--aqua-dim); font-weight: 400; }
-
-  /* ---- medidas ---- */
-  .table-wrap { overflow-x: auto; margin-top: 2rem; border: 1px solid var(--hair-soft); }
-  table { border-collapse: collapse; width: 100%; min-width: 30rem; background: var(--ink); }
-  th, td { text-align: left; padding: 0.85rem 1.2rem; border-bottom: 1px solid var(--hair-soft); }
-  th {
-    font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.14em;
-    text-transform: lowercase; color: var(--aqua); font-weight: 400;
+  /* ---- el mapa de páginas ---- */
+  .mapa { display: grid; gap: 1px; background: var(--filete-soft); border: 1px solid var(--filete-soft); margin-top: 2rem; }
+  .fila {
+    background: var(--panel); padding: 1.3rem 1.5rem;
+    display: grid; grid-template-columns: 10rem 12rem 1fr; gap: 1.5rem; align-items: baseline;
   }
-  td { font-size: 0.93rem; color: rgba(233,255,255,0.8); }
+  .fila code { color: var(--aqua); font-size: 0.85rem; }
+  .fila .quien { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.1em; color: var(--azul); }
+  .fila .que { font-size: 0.93rem; color: var(--muted); line-height: 1.55; }
+  @media (max-width: 780px) { .fila { grid-template-columns: 1fr; gap: 0.35rem; } }
+
+  /* ---- muestrario de iconos ---- */
+  .iconos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; background: var(--filete-soft); border: 1px solid var(--filete-soft); margin-top: 2rem; }
+  @media (max-width: 900px) { .iconos { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 500px) { .iconos { grid-template-columns: repeat(2, 1fr); } }
+  .ic { background: var(--panel); padding: 1.5rem 0.75rem; display: flex; flex-direction: column; align-items: center; gap: 0.85rem; }
+  .ic svg { width: 62px; height: auto; color: var(--azul); display: block; }
+  .ic .corchete { opacity: 0.42; }
+  .ic figcaption { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.12em; color: var(--muted); text-align: center; }
+
+  /* ---- decisiones y defectos ---- */
+  .lista { display: grid; gap: 1px; background: var(--filete-soft); border: 1px solid var(--filete-soft); margin-top: 2rem; }
+  .item { background: var(--panel); padding: 1.3rem 1.5rem; }
+  .item p { margin: 0; max-width: 64ch; color: var(--muted); font-size: 0.93rem; line-height: 1.6; }
+  .item p strong { color: var(--azul); font-weight: 400; }
+  .item.grave { border-left: 2px solid var(--senal); }
+  .item .n { font-family: var(--mono); font-size: 0.72rem; color: var(--aqua); letter-spacing: 0.12em; }
+
+  .table-wrap { overflow-x: auto; margin-top: 2rem; border: 1px solid var(--filete-soft); }
+  table { border-collapse: collapse; width: 100%; min-width: 32rem; background: var(--panel); }
+  th, td { text-align: left; padding: 0.85rem 1.2rem; border-bottom: 1px solid var(--filete-soft); }
+  th { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.14em; text-transform: lowercase; color: var(--aqua); font-weight: 400; }
+  td { font-size: 0.92rem; color: rgba(233,255,255,0.8); }
   td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
   td.win { color: var(--aqua); }
   tr:last-child td { border-bottom: none; }
 
-  /* ---- prohibiciones ---- */
-  .nope { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; gap: 0.75rem; }
-  .nope li {
-    display: grid; grid-template-columns: 1.5rem 1fr; gap: 0.75rem;
-    color: var(--muted); font-size: 0.95rem; line-height: 1.6; max-width: 64ch;
-  }
-  .nope li::before { content: "×"; font-family: var(--mono); color: var(--aqua-dim); }
-  .nope strong { color: rgba(233,255,255,0.9); font-weight: 400; }
+  .nope { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; gap: 0.8rem; }
+  .nope li { display: grid; grid-template-columns: 1.4rem 1fr; gap: 0.8rem; color: var(--muted); font-size: 0.95rem; line-height: 1.6; max-width: 64ch; }
+  .nope li svg { width: 0.9rem; margin-top: 0.5rem; color: var(--azul); }
 
   footer {
     display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between;
-    border-top: 1px solid var(--hair); padding: 2.5rem 0 4rem;
-    font-family: var(--mono); font-size: 0.72rem; color: var(--muted);
-    letter-spacing: 0.08em;
+    border-top: 1px solid var(--filete); padding: 2.5rem 0 4rem;
+    font-family: var(--mono); font-size: 0.72rem; color: var(--muted); letter-spacing: 0.08em;
   }
-  footer .mark { color: var(--aqua); }
+  footer .marca { color: var(--aqua); }
 
-  a { color: var(--aqua); text-decoration: none; border-bottom: 1px solid var(--hair); }
+  a { color: var(--aqua); text-decoration: none; border-bottom: 1px solid var(--filete); }
   a:hover { border-bottom-color: var(--aqua); }
   a:focus-visible { outline: 2px solid var(--aqua); outline-offset: 3px; }
 
@@ -210,20 +184,24 @@
   }
 </style>
 
-<div class="field" aria-hidden="true"></div>
-<div class="rails" aria-hidden="true"></div>
+<div class="campo" aria-hidden="true">
+  <div class="marea"></div>
+  <div class="reticula"></div>
+  <div class="rail rail-i"></div>
+  <div class="rail rail-d"></div>
+</div>
 
 <div class="page">
 
-  <header class="card">
-    <div class="card-inner">
-      <svg class="glyph" viewBox="0 0 132 132" role="img" aria-label="Símbolo enerby: una x continua contenida por corchetes">
-        <path class="bracket" d="M31 15H18V101H31 M101 15H114V101H101"/>
-        <path class="cross" d="M46 36L86 80 M86 36L46 80"/>
+  <header class="portada">
+    <div class="portada-inner">
+      <svg class="glifo" viewBox="0 0 132 132" role="img" aria-label="Símbolo enerby: una equis contenida entre corchetes">
+        <path d="M31 15H18V101H31 M101 15H114V101H101" stroke-width="5"/>
+        <path d="M46 36L86 80 M86 36L46 80" stroke-width="13"/>
       </svg>
       <h1 class="wordmark">ener<em>by</em></h1>
-      <p class="token">[x] / dev · v3 · 2026-08-27</p>
-      <p class="card-thesis">El portafolio deja de ser una antología y pasa a ser <strong>una columna</strong>: un solo scroll que responde la única pregunta que hace quien contrata.</p>
+      <p class="token">[x] / dev · v4 · 2026-08-27</p>
+      <p class="tesis">El portafolio deja de ser una columna y pasa a ser <strong>cinco páginas</strong>: una por audiencia, y ninguna te obliga a leer la que no te toca.</p>
     </div>
   </header>
 
@@ -231,199 +209,274 @@
 
   <section>
     <p class="eyebrow"><span>01 · el giro</span></p>
-    <h2>La v2 se estaba diseñando a sí misma en vez de al lector.</h2>
-    <p class="lede">La antología de tres modos —archive, protocol, signal— era elegante y era, en el fondo, un CMS disfrazado de portafolio: tres plantillas, un pipeline de contenido y un vocabulario propio que había que aprender antes de leer nada. Nadie que contrata invierte eso.</p>
-    <p>Al mismo tiempo, el stack pedía peaje. Rust y Dioxus obligaban a reimplementar lo que Nuxt trae resuelto —enrutado, SEO, prerenderizado, hidratación— y el build git-conectado en Cloudflare compilaba <code>dioxus-cli</code> desde fuente en cada despliegue, rozando el límite de veinte minutos.</p>
-    <p>Se conserva la estética. Se reformula el propósito.</p>
+    <h2>Se toma su arquitectura. No se toma nada más.</h2>
+    <p class="lede">La referencia es <a href="https://www.emilyridge.ie/galway-website-services/" rel="noopener noreferrer" target="_blank">emilyridge.ie</a>, y lo que se toma de ella es la estructura: navegación superior, catálogo en rejilla de tarjetas con icono, una llamada a la acción dentro de cada tarjeta. La paleta, la tipografía y el registro siguen siendo los de enerby.</p>
+    <p>También se corrige lo que ese sitio hace mal. Lista <strong style="color:var(--light);font-weight:400">catorce</strong> servicios y el efecto es el contrario del buscado: catorce cosas hechas a medias. Aquí hay seis, cada uno con entregable concreto, y eso se lee como un oficio.</p>
 
     <div class="table-wrap">
       <table>
-        <thead>
-          <tr><th scope="col">medida</th><th scope="col">v2 · Rust / Dioxus</th><th scope="col">v3 · Nuxt 4</th></tr>
-        </thead>
+        <thead><tr><th scope="col">medida</th><th scope="col">v3 · una columna</th><th scope="col">v4 · multipágina</th></tr></thead>
         <tbody>
-          <tr><td>Build local</td><td class="num">96 s en frío · 34 s en caliente</td><td class="num win">10 s</td></tr>
-          <tr><td>Build en Cloudflare</td><td class="num">7 min 30 s</td><td class="num win">58 s</td></tr>
-          <tr><td>Despliegue completo tras el push</td><td class="num">—</td><td class="num win">2 min 25 s</td></tr>
-          <tr><td>Gate <code>just ci</code></td><td class="num">3,1 s</td><td class="num">13,4 s</td></tr>
-          <tr><td>Peso publicado</td><td class="num">—</td><td class="num">1,3 MB · 224 KB gzip</td></tr>
+          <tr><td>Páginas</td><td class="num">1 + fichas</td><td class="num win">5 + fichas</td></tr>
+          <tr><td>Rutas prerrenderizadas</td><td class="num">6</td><td class="num win">10</td></tr>
+          <tr><td>Iconos propios</td><td class="num">ninguno</td><td class="num win">19</td></tr>
+          <tr><td>Animaciones</td><td class="num">ninguna</td><td class="num win">3, escritas a mano</td></tr>
+          <tr><td>Fuentes</td><td class="num">3 · 34 KB</td><td class="num">4 · 56 KB</td></tr>
+          <tr><td>Build local</td><td class="num">10 s</td><td class="num">10,7 s</td></tr>
+          <tr><td>Gate <code>just ci</code></td><td class="num">13,4 s</td><td class="num">15 s</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="muted" style="margin-top:1.25rem;font-size:0.9rem">El gate es más lento y aun así el cambio compensa: lo que se acorta es el ciclo completo hasta ver el sitio, no un comando suelto. Todo el trabajo anterior sigue recuperable desde el tag <code>v1-dioxus</code>.</p>
   </section>
 
   <div class="rule"></div>
 
   <section>
-    <p class="eyebrow"><span>02 · lo que el kit ya decidió</span></p>
-    <h2>La marca no necesita interpretación. Necesita obediencia.</h2>
-    <p class="lede">En todos los SVG del repo <code>enerby-brand</code> aparecen exactamente cuatro colores. No hay una paleta que ampliar: hay una paleta que respetar. Cualquier otro valor del sitio es uno de estos cuatro con alfa.</p>
+    <p class="eyebrow"><span>02 · el mapa</span></p>
+    <h2>Cinco páginas, cinco lectores distintos.</h2>
+    <p class="lede">La distinción que sostiene todo lo demás: <strong style="color:var(--aqua);font-weight:400">Contrátame y Servicios no son la misma página con otro título</strong>. A quien contrata le importa cómo te comportas dentro de un equipo durante dos años; a un cliente, qué recibe y cuándo.</p>
 
-    <div class="primitives">
-      <div class="prim">
+    <div class="mapa">
+      <div class="fila"><code>/</code><span class="quien">todos</span><span class="que">Quién soy, cómo trabajo y a dónde ir después. El «sobre mí» vive aquí.</span></div>
+      <div class="fila"><code>/portafolio</code><span class="quien">quien quiere ver trabajo</span><span class="que">Todas las piezas, sin recortar. Quien llega aquí ya decidió mirar.</span></div>
+      <div class="fila"><code>/contratame</code><span class="quien">empresas que contratan</span><span class="que">Evidencias de conducta, qué busco, qué NO encaja, y las tres preguntas que siempre salen — respondidas antes de la primera llamada.</span></div>
+      <div class="fila"><code>/servicios</code><span class="quien">clientes con un proyecto</span><span class="que">Seis servicios, cada uno con lo que recibes. La tecnología es asunto mío.</span></div>
+      <div class="fila"><code>/recursos</code><span class="quien">todos · con interruptor</span><span class="que">Notas técnicas. Una línea de código la enciende o la apaga entera.</span></div>
+    </div>
+
+    <p style="margin-top:2rem"><strong style="color:var(--light);font-weight:400">El «sobre mí» no tiene página propia</strong> porque una página «Acerca de» es donde va el texto que nadie sabe dónde poner. Puesto en la portada, entre lo que haces y lo que has hecho, ese mismo texto se lee.</p>
+    <p><strong style="color:var(--light);font-weight:400">El interruptor de Recursos está en el código, no en la página</strong>, porque un visitante no decide si tu blog existe. Apaga a la vez el enlace de la navegación y del pie, la tarjeta de la portada, el prerrenderizado, la entrada del sitemap y la propia ruta — que responde <strong style="color:var(--aqua);font-weight:400">404 de verdad</strong>, no una página vacía con código 200. Arranca apagado: una sección de recursos vacía dice algo de ti, y lo que dice no es bueno.</p>
+  </section>
+
+  <div class="rule"></div>
+
+  <section>
+    <p class="eyebrow"><span>03 · la tríada</span></p>
+    <h2>Azul y negro sostienen. El aqua puntúa.</h2>
+    <p class="lede">El brand kit fija cuatro colores y sigue mandando. Lo que se añade es una familia de <strong style="color:var(--azul);font-weight:400">azules profundos</strong> que hace de estructura: superficies, filetes, halos y gradientes. Aqua deja de pintar cajas y pasa a pintar solo señales — que es exactamente lo que lo devuelve a ser una señal.</p>
+
+    <div class="rejilla r4">
+      <div class="celda">
         <div class="swatch" style="background:#00FFFF"></div>
-        <span class="prim-name">aqua</span>
-        <span class="prim-hex">#00FFFF</span>
-        <span class="prim-role">La señal. Único acento. Todo lo que brilla en el sitio brilla en este cian y en ningún otro.</span>
+        <span class="prim-name">aqua</span><span class="prim-hex">#00FFFF</span>
+        <span class="prim-role">La señal. Único acento de máximo brillo, y se usa con avaricia.</span>
       </div>
-      <div class="prim">
-        <div class="swatch" style="background:#050809"></div>
-        <span class="prim-name">system ink</span>
-        <span class="prim-hex">#050809</span>
-        <span class="prim-role">El fondo. Casi negro, con sesgo verde-azul. No es negro puro y no debe redondearse a negro.</span>
+      <div class="celda">
+        <div class="swatch" style="background:#2E7FB8"></div>
+        <span class="prim-name">azul</span><span class="prim-hex">#2E7FB8</span>
+        <span class="prim-role">El azul legible: iconos, cifras, etiquetas técnicas. Nuevo en v4.</span>
       </div>
-      <div class="prim">
+      <div class="celda">
+        <div class="swatch" style="background:#04070B"></div>
+        <span class="prim-name">negro</span><span class="prim-hex">#04070B</span>
+        <span class="prim-role">El fondo. El ink del kit empujado hacia el azul. No es negro puro.</span>
+      </div>
+      <div class="celda">
         <div class="swatch" style="background:#E9FFFF"></div>
-        <span class="prim-name">light</span>
-        <span class="prim-hex">#E9FFFF</span>
-        <span class="prim-role">Texto principal. Blanco teñido de aqua: el mismo tono, desaturado hasta el papel.</span>
-      </div>
-      <div class="prim">
-        <div class="swatch" style="background:#789293"></div>
-        <span class="prim-name">muted</span>
-        <span class="prim-hex">#789293</span>
-        <span class="prim-role">Texto secundario, etiquetas y metadatos. El registro técnico que rodea al contenido.</span>
+        <span class="prim-name">blanco</span><span class="prim-hex">#E9FFFF</span>
+        <span class="prim-role">Texto principal. Blanco teñido de aqua: el mismo tono hasta el papel.</span>
       </div>
     </div>
 
-    <p style="margin-top:2rem">Lo demás que el kit fija y el sitio hereda sin discusión: el glifo <code>[x]</code> con corchetes de trazo 5 y aspa de trazo 13 sobre un lienzo de 132×132; la retícula de 38 píxeles al 5,5 % de opacidad; los dos raíles verticales al 16 % y al 84 %; y el énfasis por <strong style="color:var(--aqua);font-weight:400">color</strong>, nunca por grosor — exactamente como el wordmark separa <em style="font-style:normal;color:var(--light)">ener</em> de <em style="font-style:normal;color:var(--aqua)">by</em>.</p>
-
-    <p><strong style="color:var(--light);font-weight:400">El logotipo nunca es texto.</strong> El kit lo compone en URW Gothic, una fuente de sistema que no existe en el navegador de nadie. Los SVG están convertidos a trazados con <code>usvg</code>, con error cuadrático medio 0 contra el render de referencia. Por eso da igual que Jost no sea idéntica: nunca compone la marca, solo el texto que la rodea.</p>
+    <p style="margin-top:2rem">Y una decisión tipográfica que hace más de lo que parece: los titulares van en <strong style="color:var(--light);font-weight:400">Jost 300</strong>, no en la regular. A tamaño grande, la ligera lee como reserva; la regular, como folleto. Es la diferencia entre sobrio y comercial, y cuesta ocho kilobytes.</p>
   </section>
 
   <div class="rule"></div>
 
   <section>
-    <p class="eyebrow"><span>03 · la columna</span></p>
-    <h2>Cinco tiempos, y el trabajo antes que la biografía.</h2>
-    <p class="lede">Un portafolio tiene un solo trabajo: que quien contrata sepa en treinta segundos quién eres y si puedes hacer lo que necesita. La página está ordenada por las preguntas que se hacen, en el orden en que se hacen.</p>
+    <p class="eyebrow"><span>04 · los iconos</span></p>
+    <h2>Si el logotipo es una x entre corchetes, cada icono es algo entre corchetes.</h2>
+    <p class="lede">Diecinueve iconos dibujados desde cero para este sitio. No es un adorno: es lo que hace que un icono de aquí no pueda confundirse con uno comprado, porque su contenedor <em style="font-style:normal;color:var(--aqua)">es</em> la marca.</p>
+    <p class="muted">Reglas fijas del sistema: lienzo 56×56; corchetes a trazo 2 y contenido a trazo 3 (el logotipo usa 5 y 13 sobre 132 — la proporción se conserva y el contraste se suaviza, porque a 40 px un trazo de 13 tapa el dibujo); el contenido vive en x∈[17,39] y nunca toca los corchetes; todo contorno, nada de relleno. Los iconos de utilidad —flecha, externo, correo— no llevan corchetes, porque los corchetes significan «esto es un concepto del catálogo» y una flecha no lo es.</p>
 
-    <div class="spine">
-      <div class="beat">
-        <span class="beat-n">quién</span>
-        <div>
-          <p class="beat-q">Nombre, oficio y una línea que dice el qué y el con qué.</p>
-          <p class="beat-a">Sin adjetivos. Un reclutador filtra por las palabras de esa línea, así que la línea son las palabras.</p>
-        </div>
-      </div>
-      <div class="beat">
-        <span class="beat-n">qué</span>
-        <div>
-          <p class="beat-q">Cuatro piezas, no catorce.</p>
-          <p class="beat-a">Cada tarjeta dice qué problema resolvía antes de decir con qué se hizo. Eso es lo que separa «usé estas tecnologías» de «resolví esto».</p>
-        </div>
-      </div>
-      <div class="beat">
-        <span class="beat-n">con qué</span>
-        <div>
-          <p class="beat-q">Stack agrupado por para qué sirve.</p>
-          <p class="beat-a">Sin barras de porcentaje: nadie sabe contra qué se mide un 85 %. Cada nombre está respaldado por alguno de los proyectos de arriba.</p>
-        </div>
-      </div>
-      <div class="beat">
-        <span class="beat-n">quién eres</span>
-        <div>
-          <p class="beat-q">Dos párrafos: cómo trabajo y qué me importa.</p>
-          <p class="beat-a">Va aquí y no arriba a propósito. La biografía la lee quien ya decidió que le interesas; el trabajo es lo que provoca esa decisión.</p>
-        </div>
-      </div>
-      <div class="beat">
-        <span class="beat-n">cómo</span>
-        <div>
-          <p class="beat-q">El correo, directo, sin formulario.</p>
-          <p class="beat-a">Un formulario añade un paso y un punto de fallo entre alguien que quiere escribirte y tú.</p>
-        </div>
-      </div>
+    <div class="iconos">
+      <figure class="ic" style="margin:0">
+        <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="corchete" stroke-width="2"><path d="M16 9 H9 V47 H16"/><path d="M40 9 H47 V47 H40"/></g>
+          <g stroke-width="3"><path d="M18 20 H38 V37 H18 Z"/><path d="M18 25.5 H38"/><path d="M21.5 22.75 H21.6" stroke-width="2.6"/><path d="M25 22.75 H25.1" stroke-width="2.6"/></g>
+        </svg>
+        <figcaption>sitio</figcaption>
+      </figure>
+      <figure class="ic" style="margin:0">
+        <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="corchete" stroke-width="2"><path d="M16 9 H9 V47 H16"/><path d="M40 9 H47 V47 H40"/></g>
+          <g stroke-width="3"><path d="M18 18 H32 V30"/><path d="M24 26 H38 V39 H24 Z"/></g>
+        </svg>
+        <figcaption>app</figcaption>
+      </figure>
+      <figure class="ic" style="margin:0">
+        <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="corchete" stroke-width="2"><path d="M16 9 H9 V47 H16"/><path d="M40 9 H47 V47 H40"/></g>
+          <g stroke-width="3"><path d="M20 19.5 H20.1" stroke-width="5"/><path d="M20 36.5 H20.1" stroke-width="5"/><path d="M37 28 H37.1" stroke-width="5"/><path d="M21.5 21 L35.5 26.5" stroke-width="2.4"/><path d="M21.5 35 L35.5 29.5" stroke-width="2.4"/></g>
+        </svg>
+        <figcaption>api</figcaption>
+      </figure>
+      <figure class="ic" style="margin:0">
+        <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="corchete" stroke-width="2"><path d="M16 9 H9 V47 H16"/><path d="M40 9 H47 V47 H40"/></g>
+          <g stroke-width="3"><path d="M36.5 24.5 A9.5 9.5 0 1 1 28 18.5"/><path d="M28 13 L33.5 18.5 L28 24" stroke-width="2.6"/></g>
+        </svg>
+        <figcaption>automatización</figcaption>
+      </figure>
+      <figure class="ic" style="margin:0">
+        <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="corchete" stroke-width="2"><path d="M16 9 H9 V47 H16"/><path d="M40 9 H47 V47 H40"/></g>
+          <g stroke-width="3"><path d="M18 37 L24.5 30 L29.5 33.5 L38 20"/><path d="M38 20 H38.1" stroke-width="6"/></g>
+        </svg>
+        <figcaption>rendimiento</figcaption>
+      </figure>
+      <figure class="ic" style="margin:0">
+        <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="corchete" stroke-width="2"><path d="M16 9 H9 V47 H16"/><path d="M40 9 H47 V47 H40"/></g>
+          <g stroke-width="3"><path d="M28 17 L38 22 L28 27 L18 22 Z"/><path d="M18 28 L28 33 L38 28" stroke-width="2.6"/><path d="M18 34 L28 39 L38 34" stroke-width="2.6"/></g>
+        </svg>
+        <figcaption>infraestructura</figcaption>
+      </figure>
+      <figure class="ic" style="margin:0">
+        <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="corchete" stroke-width="2"><path d="M16 9 H9 V47 H16"/><path d="M40 9 H47 V47 H40"/></g>
+          <g stroke-width="3"><path d="M23 20 L17 28 L23 36"/><path d="M33 20 L39 28 L33 36"/></g>
+        </svg>
+        <figcaption>código</figcaption>
+      </figure>
+      <figure class="ic" style="margin:0">
+        <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="corchete" stroke-width="2"><path d="M16 9 H9 V47 H16"/><path d="M40 9 H47 V47 H40"/></g>
+          <g stroke-width="3"><path d="M28 17 L38 21 V29 C38 34.5 33.5 38 28 40 C22.5 38 18 34.5 18 29 V21 Z"/></g>
+        </svg>
+        <figcaption>escudo</figcaption>
+      </figure>
+      <figure class="ic" style="margin:0">
+        <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="corchete" stroke-width="2"><path d="M16 9 H9 V47 H16"/><path d="M40 9 H47 V47 H40"/></g>
+          <g stroke-width="3"><circle cx="28" cy="28" r="10"/><path d="M32.5 23.5 L25.5 30.5 M23.5 32.5 L30.5 25.5" stroke-width="2.6"/></g>
+        </svg>
+        <figcaption>brújula</figcaption>
+      </figure>
+      <figure class="ic" style="margin:0">
+        <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="corchete" stroke-width="2"><path d="M16 9 H9 V47 H16"/><path d="M40 9 H47 V47 H40"/></g>
+          <g stroke-width="3"><circle cx="28" cy="23" r="5.5"/><path d="M18.5 39 C19.5 33 23.5 30.5 28 30.5 C32.5 30.5 36.5 33 37.5 39"/></g>
+        </svg>
+        <figcaption>persona</figcaption>
+      </figure>
+      <figure class="ic" style="margin:0">
+        <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="corchete" stroke-width="2"><path d="M16 9 H9 V47 H16"/><path d="M40 9 H47 V47 H40"/></g>
+          <g stroke-width="3"><path d="M18 37 V20 H25.5 L28.5 24 H38 V37 Z"/></g>
+        </svg>
+        <figcaption>carpeta</figcaption>
+      </figure>
+      <figure class="ic" style="margin:0">
+        <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="corchete" stroke-width="2"><path d="M16 9 H9 V47 H16"/><path d="M40 9 H47 V47 H40"/></g>
+          <g stroke-width="3"><path d="M20 18 H36 V38 H20 Z"/><path d="M24.5 24.5 H31.5 M24.5 30 H31.5" stroke-width="2.4"/></g>
+        </svg>
+        <figcaption>nota</figcaption>
+      </figure>
     </div>
   </section>
 
   <div class="rule"></div>
 
   <section>
-    <p class="eyebrow"><span>04 · las decisiones y su porqué</span></p>
-    <h2>Cada una se puede discutir. Ninguna es un accidente.</h2>
+    <p class="eyebrow"><span>05 · el movimiento</span></p>
+    <h2>Tres animaciones, escritas a mano, y ninguna más.</h2>
+    <p class="lede">La librería de animación más pequeña pesa más que todo el CSS de este sitio. Estas tres son doce líneas cada una, y cada una tiene un trabajo.</p>
 
-    <div class="decisions">
-      <div class="dec">
-        <h3>El contenido es TypeScript, no un CMS</h3>
-        <p><strong>Por qué:</strong> con cuatro proyectos, un CMS es infraestructura que se administra a cambio de nada. Un módulo tipado da autocompletado y lo rompe el <code>typecheck</code> si se desincroniza.</p>
+    <div class="lista">
+      <div class="item">
+        <span class="n">revelar</span>
+        <h3>Entrada al entrar en pantalla</h3>
+        <p>520 ms, 14 px de desplazamiento, escalonada por CSS. Lo justo para que el ojo note orden de lectura, no para hacerse notar. <strong>El contenido nunca se oculta desde el CSS estático:</strong> la clase que pone opacidad cero la añade el propio JavaScript al montar, así que sin JS la página se ve entera. Una animación no puede ser el motivo de que alguien vea una web en blanco.</p>
       </div>
-      <div class="dec">
-        <h3>El sitemap se genera de esos mismos datos</h3>
-        <p><strong>Por qué:</strong> un <code>sitemap.xml</code> escrito a mano es una segunda lista de rutas. El día que se añade un proyecto, la web lo muestra y el sitemap no, y nada avisa.</p>
+      <div class="item">
+        <span class="n">trazo</span>
+        <h3>El glifo se dibuja, una vez</h3>
+        <p>Primero los corchetes, después el aspa. Es el único momento orquestado del sitio y solo ocurre en la portada. <strong>Repetirlo en cada página lo convertiría en un tic.</strong></p>
       </div>
-      <div class="dec">
-        <h3>Prerrenderizado híbrido, no SPA</h3>
-        <p><strong>Por qué:</strong> un reclutador y un buscador tienen que leer la página sin ejecutar nada. Queda un worker vivo por si algo necesita servidor, así que no hay que elegir.</p>
-      </div>
-      <div class="dec">
-        <h3>Una ruta que no prerrenderiza tumba el build</h3>
-        <p><strong>Por qué:</strong> con la opción contraria la ruta rota se publicaba vacía y el despliegue salía verde. Un control que no puede ponerse rojo no informa de nada.</p>
-      </div>
-      <div class="dec">
-        <h3>La URL canónica es la que se sirve</h3>
-        <p><strong>Por qué:</strong> Cloudflare responde 308 a la forma sin barra final. Anunciar en el sitemap una URL que redirige, y declarar canónica justo esa, es un bucle de señales contradictorias que ningún error deja ver.</p>
-      </div>
-      <div class="dec">
-        <h3>El realce de las tarjetas es opaco</h3>
-        <p><strong>Por qué:</strong> con alfa, los raíles de la retícula atravesaban las tarjetas de lado a lado. Una tarjeta debe leerse como un panel apoyado sobre el fondo, no como una película.</p>
-      </div>
-      <div class="dec">
-        <h3>Tres fuentes autoalojadas, 34 KB</h3>
-        <p><strong>Por qué:</strong> subseteadas a Latin, Latin-1 y puntuación. Una petición a un host de fuentes es un tercero en la ruta crítica del primer pintado y un dato que se filtra.</p>
-      </div>
-      <div class="dec">
-        <h3>Sin métricas inventadas</h3>
-        <p><strong>Por qué:</strong> «años de experiencia» y «líneas de código» no se pueden comprobar, y quien lee portafolios todo el día lo sabe. Lo único que se afirma es lo que tiene un enlace detrás.</p>
+      <div class="item">
+        <span class="n">marea</span>
+        <h3>El fondo respira</h3>
+        <p>Un halo azul enorme y tenue que cruza la pantalla en 48 segundos. Nadie lo ve moverse, y sin embargo la página deja de sentirse muerta. <strong>Casi no se ve, y esa es exactamente la intención.</strong></p>
       </div>
     </div>
+
+    <p style="margin-top:2rem" class="muted">Todo se apaga con <code>prefers-reduced-motion</code>, la marea incluida: una animación ambiental infinita es justo lo que esa preferencia existe para detener. Y hay un cuarto gesto que no es una animación sino una regla: <strong style="color:var(--light);font-weight:400">un solo verbo de interacción</strong>. El subrayado de la navegación crece desde la izquierda; el filete de una tarjeta al pasar el ratón, también. Un sitio con un solo verbo se siente hecho por una mano, no por un comité.</p>
   </section>
 
   <div class="rule"></div>
 
   <section>
-    <p class="eyebrow"><span>05 · lo que no se hace</span></p>
+    <p class="eyebrow"><span>06 · lo que casi sale mal</span></p>
+    <h2>Tres defectos que producían HTML y CSS válidos.</h2>
+    <p class="lede">Ninguno se veía leyendo el código. Ninguno daba error de build, de lint ni de tipos. Los tres se vieron preguntándole al navegador por valores computados y tamaños reales.</p>
+
+    <div class="lista">
+      <div class="item grave">
+        <span class="n">01</span>
+        <h3><code>border-[--color-x]</code> es sintaxis de Tailwind v3</h3>
+        <p>La v4 no la resuelve: el borde cae a <code>currentColor</code> —blanco— y el fondo a transparente. Eran <strong>42 ocurrencias</strong> pintando bordes blancos donde debían ser filetes azules casi invisibles. Como los tokens viven en <code>@theme</code>, Tailwind ya genera <code>border-filete-suave</code>: la forma correcta no era arreglar el corchete, era no escribirlo.</p>
+      </div>
+      <div class="item grave">
+        <span class="n">02</span>
+        <h3>Los estilos <code>scoped</code> de Vue vencen a las utilidades de Tailwind</h3>
+        <p>Y da igual la especificidad: las utilidades viven en una <code>@layer</code> y los estilos con scope no, y la capa implícita gana a cualquier <code>@layer</code>. Un <code>width: 100%</code> dentro del componente de iconos anulaba el <code>w-4</code> del sitio de llamada. <strong>Una flecha de 16 px salía de 144.</strong></p>
+      </div>
+      <div class="item grave">
+        <span class="n">03</span>
+        <h3>Un elemento con <code>display: contents</code> no intersecta nunca</h3>
+        <p>No tiene caja, así que el <code>IntersectionObserver</code> no dispara y el contenido queda marcado como pendiente para siempre. A ojo no se veía, porque la opacidad de un elemento sin caja tampoco se aplica y las tarjetas se pintaban igual.</p>
+      </div>
+    </div>
+
+    <p style="margin-top:2rem">Y una regresión que conviene recordar: <strong style="color:var(--light);font-weight:400">los iconos «se veían grandes y bonitos» <em style="font-style:normal;color:var(--aqua)">por</em> el defecto nº 2.</strong> Al arreglarlo aparecieron a su tamaño real, que era demasiado pequeño, y hubo que subirlos a propósito. Un defecto puede estar tapando una decisión que nunca se llegó a tomar.</p>
+  </section>
+
+  <div class="rule"></div>
+
+  <section>
+    <p class="eyebrow"><span>07 · lo que no se hace</span></p>
     <h2>La disciplina se ve más en lo que falta.</h2>
     <ul class="nope">
-      <li><strong>Ningún cian aproximado.</strong> El acento es <code>#00FFFF</code> o no es el acento.</li>
-      <li><strong>Nada de glitch RGB, arcoíris ni cyberpunk genérico.</strong> El kit lo prohíbe por escrito, y es lo primero que aparece cuando alguien intenta que un sitio oscuro parezca técnico.</li>
-      <li><strong>No se copian glifos de <em style="font-style:normal">Love, Death &amp; Robots</em>.</strong> Se toma el registro —precisión fría, contención, cartelas técnicas— no las formas.</li>
-      <li><strong>Sin barras de habilidad ni porcentajes.</strong> Miden contra una escala que no existe.</li>
-      <li><strong>Sin formulario de contacto.</strong> Un paso más y un punto de fallo más.</li>
-      <li><strong>Sin carrusel, sin contadores animados, sin partículas.</strong> Nada que se mueva sin decir algo.</li>
-      <li><strong>Sin CLAUDE.md.</strong> Existió uno y a las pocas horas ya afirmaba tres cosas falsas. Un documento enciclopédico no envejece neutro: empieza a mentir.</li>
+      <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 4 L16 16 M16 4 L4 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><strong style="color:rgba(233,255,255,0.9);font-weight:400">Ningún cian aproximado.</strong> El acento es <code>#00FFFF</code> o no es el acento.</span></li>
+      <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 4 L16 16 M16 4 L4 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><strong style="color:rgba(233,255,255,0.9);font-weight:400">Nada de glitch RGB, arcoíris ni cyberpunk genérico.</strong> Es lo primero que aparece cuando alguien intenta que un sitio oscuro parezca técnico.</span></li>
+      <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 4 L16 16 M16 4 L4 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><strong style="color:rgba(233,255,255,0.9);font-weight:400">Sin barras de habilidad ni porcentajes.</strong> Miden contra una escala que no existe.</span></li>
+      <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 4 L16 16 M16 4 L4 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><strong style="color:rgba(233,255,255,0.9);font-weight:400">Sin formulario de contacto.</strong> Un paso más y un punto de fallo más entre alguien que quiere escribir y tú.</span></li>
+      <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 4 L16 16 M16 4 L4 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><strong style="color:rgba(233,255,255,0.9);font-weight:400">Sin carrusel, sin contadores animados, sin partículas.</strong> Nada que se mueva sin decir algo.</span></li>
+      <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 4 L16 16 M16 4 L4 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><strong style="color:rgba(233,255,255,0.9);font-weight:400">La legibilidad no depende de <code>backdrop-filter</code>.</strong> El desenfoque suma; el fondo casi sólido es el que garantiza.</span></li>
+      <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 4 L16 16 M16 4 L4 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><strong style="color:rgba(233,255,255,0.9);font-weight:400">Sin métricas inventadas.</strong> Lo único que se afirma es lo que tiene un enlace detrás.</span></li>
     </ul>
   </section>
 
   <div class="rule"></div>
 
   <section>
-    <p class="eyebrow"><span>06 · qué prueba cada herramienta</span></p>
+    <p class="eyebrow"><span>08 · qué prueba cada herramienta</span></p>
     <h2>Nada se declara verificado sin haberlo medido.</h2>
-    <p class="lede">Esto no es una postura: está pagado. Una captura headless mostró esta misma web «congelada en la pantalla de carga» en Chromium y en Firefox a la vez, y la web estaba perfecta.</p>
+    <p class="lede">Esto no es una postura: está pagado. Una captura headless mostró este mismo sitio «congelado en la pantalla de carga» en Chromium <em style="font-style:normal">y</em> en Firefox a la vez, y estaba perfecto.</p>
 
     <div class="table-wrap">
       <table>
-        <thead>
-          <tr><th scope="col">herramienta</th><th scope="col">qué prueba de verdad</th></tr>
-        </thead>
+        <thead><tr><th scope="col">herramienta</th><th scope="col">qué prueba de verdad</th></tr></thead>
         <tbody>
           <tr><td><code>curl</code></td><td>Que los bytes llegan.</td></tr>
           <tr><td>Captura headless de una SPA</td><td>Casi nada. Puede mentir en los dos sentidos.</td></tr>
-          <tr><td>Captura de página completa</td><td>Menos aún aquí: el motor infla el viewport a la altura del documento y <code>min-h-[88svh]</code> se come la página entera.</td></tr>
+          <tr><td>Captura de <em style="font-style:normal">página completa</em></td><td>Menos aún: el motor infla el viewport a la altura del documento y las unidades <code>svh</code> se disparan.</td></tr>
           <tr><td><code>--dump-dom</code></td><td>Que el framework montó.</td></tr>
           <tr><td class="win">Motor real esperando un selector que solo existe si montó</td><td class="win">Que la página funciona.</td></tr>
         </tbody>
       </table>
     </div>
+
+    <p style="margin-top:2rem" class="muted">De ahí las dos capas de verificación, y ninguna sustituye a la otra: <code>just estilos</code> caza el <em style="font-style:normal">origen</em> (cualquier sintaxis obsoleta del árbol) y va dentro del gate; <code>just antes-de-subir</code> caza el <em style="font-style:normal">síntoma visible</em> en Firefox y Chromium — bordes blancos, iconos desbocados, contenido invisible, desborde y errores de consola. Se midió rompiendo un fondo en un separador de 1 px: la estática lo cazó y la visual no. Con un borde, al revés: las dos.</p>
   </section>
 
   <div class="rule"></div>
 
   <footer>
-    <span>Rene Mendoza · enerby.dev · dirección v3</span>
-    <span class="mark">[x] / dev</span>
+    <span>Rene Mendoza · enerby.dev · dirección v4</span>
+    <span class="marca">[x] / dev</span>
   </footer>
 
 </div>

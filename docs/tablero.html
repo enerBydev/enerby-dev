@@ -1,23 +1,25 @@
-<title>Tablero enerby v3</title>
+<title>Tablero enerby v4</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 
 <style>
   /* ============================================================
-     enerby v3 · tablero de obra
+     enerby v4 · tablero de obra
      Mismo sistema que la dirección. Aquí manda la información:
      el estado se lee en la forma, no solo en el texto.
      ============================================================ */
   :root {
-    --ink:        #050809;
-    --ink-raised: #050F10;
+    --ink:        #04070B;
+    --ink-raised: #07131C;
+    --azul:       #2E7FB8;
     --aqua:       #00FFFF;
     --light:      #E9FFFF;
-    --muted:      #789293;
+    --muted:      #7C9497;
 
-    --hair:       rgba(0, 255, 255, 0.14);
-    --hair-soft:  rgba(0, 255, 255, 0.07);
+    /* Los filetes son AZULES, como en el sitio: el aqua se reserva para señales. */
+    --hair:       rgba(46, 127, 184, 0.22);
+    --hair-soft:  rgba(46, 127, 184, 0.11);
     --aqua-dim:   rgba(0, 255, 255, 0.55);
 
     --display: "Jost", "Century Gothic", "URW Gothic", sans-serif;
@@ -44,10 +46,10 @@
   .field {
     position: fixed; inset: 0; pointer-events: none; z-index: 0;
     background-image:
-      linear-gradient(to right, var(--aqua) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--aqua) 1px, transparent 1px);
+      linear-gradient(to right, var(--azul) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--azul) 1px, transparent 1px);
     background-size: var(--grid) var(--grid);
-    opacity: 0.05;
+    opacity: 0.09;
     -webkit-mask-image: radial-gradient(ellipse 130% 60% at 50% 0%, #000 0%, transparent 80%);
     mask-image: radial-gradient(ellipse 130% 60% at 50% 0%, #000 0%, transparent 80%);
   }
@@ -58,10 +60,10 @@
   .board-head { padding: clamp(3rem, 8vw, 5rem) 0 0; }
   .kicker {
     font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.16em;
-    color: var(--aqua); text-transform: lowercase; margin: 0 0 1rem;
+    color: var(--azul); text-transform: lowercase; margin: 0 0 1rem;
   }
   .board-title {
-    font-family: var(--display); font-weight: 400;
+    font-family: var(--display); font-weight: 300;
     font-size: clamp(2.25rem, 6vw, 3.75rem); line-height: 1.02;
     letter-spacing: -0.045em; margin: 0 0 0.75rem; color: var(--light);
   }
@@ -99,7 +101,7 @@
   .eyebrow::after { content: ""; flex: 1; height: 1px; background: var(--hair); }
 
   h2 {
-    font-family: var(--display); font-weight: 400;
+    font-family: var(--display); font-weight: 300;
     font-size: clamp(1.5rem, 3.6vw, 2.15rem); line-height: 1.1;
     letter-spacing: -0.035em; margin: 0 0 1rem; color: var(--light); text-wrap: balance;
   }
@@ -163,9 +165,9 @@
 <div class="page">
 
   <header class="board-head">
-    <p class="kicker">enerby.dev · obra · v3</p>
+    <p class="kicker">enerby.dev · obra · v4</p>
     <h1 class="board-title">Tablero de obra</h1>
-    <p class="board-sub">El portafolio se rehízo desde cero en Nuxt 4. Esta página dice qué está hecho, qué falta y con qué números se afirma cada cosa. El estado narrativo largo vive en <code>docs/estado.md</code>; esto es la vista.</p>
+    <p class="board-sub">El portafolio pasó de una columna a cinco páginas, una por audiencia. Esta página dice qué está hecho, qué falta y con qué números se afirma cada cosa. El estado narrativo largo vive en <code>docs/estado.md</code>; esto es la vista.</p>
 
     <div class="status-strip">
       <div class="status-cell">
@@ -174,7 +176,7 @@
       </div>
       <div class="status-cell">
         <span class="status-k">último commit</span>
-        <span class="status-v">9f7365c</span>
+        <span class="status-v">7bb2efc</span>
       </div>
       <div class="status-cell">
         <span class="status-k">gate</span>
@@ -188,41 +190,42 @@
   </header>
 
   <section>
-    <p class="eyebrow"><span>lo que costó el giro, en números</span></p>
-    <h2>Medido antes y después sobre el mismo sitio.</h2>
+    <p class="eyebrow"><span>la versión, en números</span></p>
+    <h2>Lo que entró, y lo que costó.</h2>
     <div class="metrics">
       <div class="metric">
-        <span class="metric-n">10 s</span>
+        <span class="metric-n">5</span>
+        <span class="metric-k">páginas</span>
+        <span class="metric-was"><s>1</s> — una por audiencia</span>
+      </div>
+      <div class="metric">
+        <span class="metric-n">19</span>
+        <span class="metric-k">iconos propios</span>
+        <span class="metric-was">dibujados desde cero</span>
+      </div>
+      <div class="metric">
+        <span class="metric-n">3</span>
+        <span class="metric-k">animaciones</span>
+        <span class="metric-was">escritas a mano, sin librería</span>
+      </div>
+      <div class="metric">
+        <span class="metric-n">10,7 s</span>
         <span class="metric-k">build local</span>
-        <span class="metric-was"><s>96 s</s> en frío con Dioxus</span>
+        <span class="metric-was"><s>10 s</s> en v3</span>
       </div>
       <div class="metric">
-        <span class="metric-n">58 s</span>
-        <span class="metric-k">build en cloudflare</span>
-        <span class="metric-was"><s>7 min 30 s</s></span>
-      </div>
-      <div class="metric">
-        <span class="metric-n">2:25</span>
-        <span class="metric-k">push → producción</span>
-        <span class="metric-was">cola, build y despliegue</span>
-      </div>
-      <div class="metric">
-        <span class="metric-n">13,4 s</span>
+        <span class="metric-n">15 s</span>
         <span class="metric-k">gate just ci</span>
-        <span class="metric-was"><s>3,1 s</s> — el único que empeora</span>
+        <span class="metric-was"><s>13,4 s</s> — entra el guardia de estilos</span>
       </div>
       <div class="metric">
-        <span class="metric-n">224 KB</span>
-        <span class="metric-k">peso gzip</span>
-        <span class="metric-was">1,3 MB sin comprimir</span>
-      </div>
-      <div class="metric">
-        <span class="metric-n">6</span>
-        <span class="metric-k">rutas prerrenderizadas</span>
-        <span class="metric-was">portada, 404 y 4 fichas</span>
+        <span class="metric-n">56 KB</span>
+        <span class="metric-k">fuentes</span>
+        <span class="metric-was">4 subseteadas; entra Jost 300</span>
       </div>
     </div>
-    <p class="muted" style="margin-top:1.25rem;font-size:0.9rem">El gate tarda cuatro veces más y el cambio compensa igual: lo que se acorta es el ciclo completo hasta ver el sitio, no un comando suelto.</p>
+    </div>
+    <p class="muted" style="margin-top:1.25rem;font-size:0.9rem">El gate crece 1,6 s y gana un paso que caza una clase entera de defecto silencioso. Es el mejor cambio de la versión.</p>
   </section>
 
   <section>
@@ -230,38 +233,55 @@
     <h2>Lo que ya está en producción.</h2>
     <div class="items">
       <div class="item hecho"><span class="mark">✓</span><div>
-        <h3>Stack nuevo, completo</h3>
-        <p>Nuxt 4.5.2, Vue 3.5.41 y Tailwind v4.3.3 con el preset <code>cloudflare_pages</code>. El stack anterior queda intacto en el tag <code>v1-dioxus</code>.</p>
+        <h3>Cinco páginas, una por audiencia</h3>
+        <p>Portada con el «sobre mí» dentro, Portafolio, Contrátame, Servicios y Recursos. <code>Contrátame</code> y <code>Servicios</code> no son la misma página con otro título, y esa distinción sostiene el resto.</p>
       </div></div>
       <div class="item hecho"><span class="mark">✓</span><div>
-        <h3>Seis rutas prerrenderizadas, y el fallo es fatal</h3>
-        <p><code>failOnError: true</code>. Antes una ruta rota se publicaba vacía y el despliegue salía verde.</p>
+        <h3>El interruptor de Recursos, en una línea</h3>
+        <p>Apaga a la vez el enlace de la navegación y del pie, la tarjeta de la portada, el prerrenderizado, la entrada del sitemap y la ruta — que responde 404 de verdad, no una página vacía con 200.</p>
       </div></div>
       <div class="item hecho"><span class="mark">✓</span><div>
-        <h3>Contenido real, cuatro proyectos</h3>
-        <p>Cada uno con el problema que resolvía antes del stack con que se hizo. Sin métricas inventadas y sin barras de porcentaje.</p>
+        <h3>19 iconos dibujados desde cero</h3>
+        <p>Heredan la frase del logotipo: si <code>[x]</code> es una x entre corchetes, cada icono es algo entre corchetes. Es lo que impide que se confundan con iconos comprados.</p>
       </div></div>
       <div class="item hecho"><span class="mark">✓</span><div>
-        <h3>Marca aplicada sin aproximaciones</h3>
-        <p>Cuatro colores, glifo a las proporciones del kit, wordmark convertido a trazados y tres fuentes autoalojadas en 34 KB.</p>
+        <h3>Tres animaciones escritas a mano</h3>
+        <p>Entrada al entrar en pantalla, el glifo que se dibuja una vez, y una marea azul de 48 s tras la retícula. Todo se apaga con <code>prefers-reduced-motion</code>, la marea incluida.</p>
       </div></div>
       <div class="item hecho"><span class="mark">✓</span><div>
-        <h3>SEO coherente</h3>
-        <p>Canonical, <code>og:url</code> y <code>sitemap.xml</code> apuntan a la URL que de verdad se sirve, con barra final. El sitemap se genera de los mismos datos que la página.</p>
+        <h3>La tríada azul · negro · blanco</h3>
+        <p>Se añade una familia de azules profundos que hace de estructura. Aqua deja de pintar cajas y pasa a pintar solo señales, que es lo que lo devuelve a ser una señal.</p>
       </div></div>
       <div class="item hecho"><span class="mark">✓</span><div>
-        <h3>Cabeceras de seguridad, comprobadas en el edge</h3>
-        <p>Marco, sniffing, referrer, permisos y aislamiento de origen. Verificadas con una petición real a <code>enerby.dev</code>, no leyendo el archivo.</p>
+        <h3>Un guardia nuevo en el gate, probado en rojo</h3>
+        <p><code>just estilos</code> caza cualquier <code>-[--color-x]</code> del árbol: sintaxis de Tailwind v3 que la v4 no resuelve y que fallaba en silencio. Se verificó rompiendo el código a propósito, no solo viéndolo en verde.</p>
       </div></div>
       <div class="item hecho"><span class="mark">✓</span><div>
-        <h3>Repositorio privado y Pages reconfigurado</h3>
-        <p>Comando, directorio de salida y versiones de Node y pnpm. Se retiraron dos variables del stack anterior; una tenía un tabulador en el nombre y nunca se aplicó.</p>
+        <h3>El recorrido: el sitio entero en dos motores</h3>
+        <p><code>just antes-de-subir</code> construye, sirve y recorre las cinco páginas en Firefox y Chromium comprobando lo que ningún compilador ve. Ejecutado también contra producción: todo verde.</p>
       </div></div>
       <div class="item hecho"><span class="mark">✓</span><div>
-        <h3>Configuración de Cloudflare versionada</h3>
-        <p><code>wrangler.toml</code> con <code>nodejs_compat</code>. Sin él, un builtin de Node habría reventado en runtime y no en el build.</p>
+        <h3>Documentación al día</h3>
+        <p><code>ARCHITECTURE.md</code>, <code>README.md</code> y <code>docs/estado.md</code> reescritos, con las tres trampas de Tailwind y Vue explicadas donde alguien las va a leer antes de repetirlas.</p>
       </div></div>
     </div>
+  </section>
+
+  <section>
+    <p class="eyebrow"><span>lo que casi sale mal</span></p>
+    <h2>Tres defectos que producían HTML y CSS válidos.</h2>
+    <p class="muted">Ninguno daba error de build, de lint ni de tipos. Los tres se vieron preguntándole al navegador por valores computados y tamaños reales.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">defecto</th><th scope="col">síntoma</th><th scope="col">cerrado con</th></tr></thead>
+        <tbody>
+          <tr><td><code>border-[--color-x]</code> es sintaxis de Tailwind v3</td><td>42 bordes en blanco y fondos transparentes</td><td class="mono">just estilos</td></tr>
+          <tr><td>Los estilos <code>scoped</code> de Vue vencen a las utilidades</td><td>una flecha de 16 px salía de 144</td><td class="mono">sin width en el componente</td></tr>
+          <tr><td><code>display: contents</code> no intersecta nunca</td><td>tarjetas marcadas como pendientes para siempre</td><td class="mono">el Revelar ES la celda</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top:1.25rem;font-size:0.9rem">Y una regresión que conviene recordar: los iconos «se veían grandes y bonitos» <em style="font-style:normal;color:var(--aqua)">por</em> el defecto nº 2. Al arreglarlo aparecieron a su tamaño real, demasiado pequeño, y hubo que subirlos a propósito. Un defecto puede estar tapando una decisión que nunca se tomó.</p>
   </section>
 
   <section>
@@ -269,27 +289,31 @@
     <h2>Lo que falta, y por qué no está.</h2>
     <div class="items">
       <div class="item abierto"><span class="mark">□</span><div>
-        <h3>Confirmar el enlace de LinkedIn</h3>
-        <p>La ficha de contacto publica <code>in/enerbydev</code>. Hay que confirmar que es el perfil correcto antes de que lo lea alguien que contrata.</p>
+        <h3>Revisar los textos de Servicios</h3>
+        <p>Los seis servicios y sus entregables los redacté a partir del stack y del portafolio. Son plausibles y coherentes, pero comprometen a Rene con un alcance: conviene que los lea antes de que un cliente los use como referencia.</p>
       </div></div>
       <div class="item abierto"><span class="mark">□</span><div>
-        <h3>El repo de VideoGeniusAI tiene una errata en el nombre</h3>
-        <p>Se llama <code>VideoGIniusAI</code> en GitHub, así que el enlace funciona pero la errata se ve en la URL. Renombrarlo es decisión de Rene, no un arreglo que se hace en silencio.</p>
+        <h3>Confirmar el enlace de LinkedIn</h3>
+        <p>La sección de contacto publica <code>in/enerbydev</code>. Hay que confirmar que es el perfil correcto antes de que lo lea alguien que contrata.</p>
+      </div></div>
+      <div class="item abierto"><span class="mark">□</span><div>
+        <h3>La errata del repo de VideoGeniusAI</h3>
+        <p>En GitHub se llama <code>VideoGIniusAI</code>, así que el enlace funciona pero la errata se ve en la URL. Renombrarlo es decisión de Rene; no se toca un repo ajeno en silencio.</p>
+      </div></div>
+      <div class="item abierto"><span class="mark">□</span><div>
+        <h3>Contenido para Recursos</h3>
+        <p>El interruptor está listo y probado; faltan las piezas. Se enciende cuando haya algo medido que contar, no antes.</p>
       </div></div>
       <div class="item abierto"><span class="mark">□</span><div>
         <h3>Proyecto propio en ClickUp</h3>
-        <p>El trabajo se registró en el inbox de <code>enerbydev</code> porque no existe un proyecto <code>enerbydev/enerby-dev</code>, y crear proyectos no se hace sin pedirlo.</p>
-      </div></div>
-      <div class="item abierto"><span class="mark">□</span><div>
-        <h3>Una segunda tanda de contenido</h3>
-        <p>Cuatro piezas es un mínimo digno, no un techo. La estructura admite más sin tocar código: se añaden al módulo de datos y el sitemap se actualiza solo.</p>
+        <p>El trabajo se registra en el inbox de <code>enerbydev</code> porque no existe <code>enerbydev/enerby-dev</code>, y crear proyectos no se hace sin pedirlo.</p>
       </div></div>
     </div>
   </section>
 
   <section>
     <p class="eyebrow"><span>el gate</span></p>
-    <h2>Seis pasos, y el CI los invoca en vez de repetirlos.</h2>
+    <h2>Siete pasos, y el CI los invoca en vez de repetirlos.</h2>
     <p class="muted"><code>just ci</code> es exactamente lo que corre GitHub Actions: el workflow delega en la acción compartida de methodOS, que ejecuta <code>nix develop -c just ci</code>. No hay una segunda lista que pueda desincronizarse.</p>
     <div class="table-wrap">
       <table>
@@ -297,9 +321,10 @@
         <tbody>
           <tr><td class="mono">instalar</td><td>El lockfile está sincronizado con el manifiesto</td><td class="si">sí</td></tr>
           <tr><td class="mono">lint</td><td>Formato y reglas, con biome</td><td class="si">sí</td></tr>
+          <tr><td class="mono">estilos</td><td>Ninguna sintaxis de Tailwind v3, que la v4 no resuelve y falla en silencio</td><td class="si">sí</td></tr>
           <tr><td class="mono">typecheck</td><td>Tipos de Vue y TypeScript</td><td class="si">sí</td></tr>
           <tr><td class="mono">secretos</td><td>Ningún secreto en <em>todo</em> el historial</td><td class="si">sí</td></tr>
-          <tr><td class="mono">build</td><td>El sitio construye y las seis rutas prerrenderizan</td><td class="si">sí</td></tr>
+          <tr><td class="mono">build</td><td>El sitio construye y las diez rutas prerrenderizan</td><td class="si">sí</td></tr>
           <tr><td class="mono">audit</td><td>Vulnerabilidades de dependencias</td><td class="no">no — avisa</td></tr>
         </tbody>
       </table>
@@ -310,25 +335,28 @@
   <section>
     <p class="eyebrow"><span>evidencia</span></p>
     <h2>Con qué se afirma que funciona.</h2>
+    <p class="muted">Todo lo de abajo se midió contra <strong style="color:var(--light);font-weight:400">producción</strong>, no contra el build local.</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th scope="col">comprobación</th><th scope="col">resultado</th></tr></thead>
         <tbody>
-          <tr><td>Firefox contra producción, esperando <code>#trabajo</code></td><td class="mono">montado · 0 errores de consola</td></tr>
-          <tr><td>Chromium contra producción, mismo selector</td><td class="mono">montado · 0 errores de consola</td></tr>
-          <tr><td>Ficha de proyecto, esperando <code>#contenido</code></td><td class="mono">montado · 0 errores de consola</td></tr>
-          <tr><td>Móvil a 390 px: desbordamiento horizontal</td><td class="mono">0 px</td></tr>
-          <tr><td>Variables del tema tras el podado de Tailwind v4</td><td class="mono">--color-aqua resuelve a #0ff</td></tr>
-          <tr><td>Fondo de tarjeta (debía dejar de ser translúcido)</td><td class="mono">rgb(5, 15, 16)</td></tr>
-          <tr><td>Rutas en el edge</td><td class="mono">portada 200 · fichas 200 · sitemap 200 · inexistente 404</td></tr>
-          <tr><td>Caché de fuentes en el edge</td><td class="mono">max-age 2 592 000 · CORS abierto</td></tr>
+          <tr><td>Las 5 páginas en Firefox, esperando <code>#contenido</code></td><td class="mono">montadas · 0 errores de consola</td></tr>
+          <tr><td>Las 5 páginas en Chromium, mismo selector</td><td class="mono">montadas · 0 errores de consola</td></tr>
+          <tr><td>Desbordamiento horizontal (escritorio y 390 px)</td><td class="mono">0 px en todas</td></tr>
+          <tr><td>Variables del tema tras el podado de Tailwind v4</td><td class="mono">--color-aqua #0ff · --color-azul #2e7fb8</td></tr>
+          <tr><td>Bordes caídos a <code>currentColor</code></td><td class="mono">0 en todas las páginas</td></tr>
+          <tr><td>Iconos fuera de tamaño</td><td class="mono">0 en todas las páginas</td></tr>
+          <tr><td>Contenido que quedó invisible</td><td class="mono">0 en todas las páginas</td></tr>
+          <tr><td>Panel del menú móvil</td><td class="mono">opaco</td></tr>
+          <tr><td>Rutas en el edge</td><td class="mono">las 5 · 200 &nbsp;/recursos · 404 &nbsp;inexistente · 404</td></tr>
+          <tr><td>Los dos guardias, probados <em style="font-style:normal">en rojo</em></td><td class="mono">estilos y recorrido fallan cuando deben</td></tr>
         </tbody>
       </table>
     </div>
   </section>
 
   <footer>
-    <span>Rene Mendoza · enerby.dev · tablero v3</span>
+    <span>Rene Mendoza · enerby.dev · tablero v4</span>
     <span class="mark">[x] / dev</span>
   </footer>
 
