@@ -6,8 +6,8 @@
  * dos difieren, es que hay un despliegue en curso — y editar sobre la versión
  * vieja produciría un commit que deshace el que va en camino.
  */
-import { cvEn, cvEs } from '../../../app/data/cv'
-import { proyectos } from '../../../app/data/proyectos'
+import { cvEn, cvEs } from '../../../../app/data/cv'
+import { proyectos } from '../../../../app/data/proyectos'
 
 export default defineEventHandler(async (evento) => {
   await exigirPanel(evento)

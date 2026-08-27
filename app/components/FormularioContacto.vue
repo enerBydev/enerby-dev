@@ -24,11 +24,12 @@
   motores, y además era redundante.
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { perfil } from '~/data/perfil'
 import { servicios } from '~/data/servicios'
 
 const config = useRuntimeConfig()
+const idPresupuesto = useId()
 
 const forma = ref({
   nombre: '',
@@ -36,10 +37,51 @@ const forma = ref({
   empresa: '',
   tipo: 'sitio',
   plazo: '',
-  presupuesto: '',
   mensaje: '',
   sitioWeb: '', // trampa
 })
+
+/**
+ * El presupuesto, como campo de dinero.
+ *
+ * Antes era texto libre y llegaba «4654351»: ilegible para quien lo escribe —no
+ * sabe si puso seis ceros o siete— e inútil para quien lo lee. Ahora se separa en
+ * dos: una MONEDA, porque el trabajo es remoto y no todo el mundo piensa en pesos,
+ * y una CIFRA que se formatea mientras se teclea.
+ *
+ * Sigue siendo opcional. Un cliente que aún no tiene número no debe encallar aquí:
+ * es más importante que escriba a que rellene este campo.
+ */
+const MONEDAS = {
+  MXN: { simbolo: '$', local: 'es-MX' },
+  USD: { simbolo: 'US$', local: 'en-US' },
+  EUR: { simbolo: '€', local: 'es-ES' },
+} as const
+type Moneda = keyof typeof MONEDAS
+
+const moneda = ref<Moneda>('MXN')
+// Solo dígitos. La vista se deriva; el estado nunca guarda separadores, para que
+// no haya que limpiarlos al enviar ni al volver a formatear.
+const presupuestoDigitos = ref('')
+
+const presupuestoVista = computed(() =>
+  presupuestoDigitos.value
+    ? new Intl.NumberFormat(MONEDAS[moneda.value].local).format(Number(presupuestoDigitos.value))
+    : '',
+)
+
+function alEscribirPresupuesto(e: Event) {
+  // Se recorta a doce dígitos: por encima de eso no es un presupuesto, es un dedo
+  // apoyado en una tecla, y `Number` empieza a perder precisión.
+  presupuestoDigitos.value = (e.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 12)
+}
+
+/** Lo que viaja al servidor: legible tal cual en el panel y en el aviso. */
+const presupuestoEnviado = computed(() =>
+  presupuestoDigitos.value
+    ? `${MONEDAS[moneda.value].simbolo}${presupuestoVista.value} ${moneda.value}`
+    : '',
+)
 
 const enviando = ref(false)
 const enviado = ref(false)
@@ -68,6 +110,10 @@ function montarWidget() {
   widgetId = window.turnstile.render(contenedorTurnstile.value, {
     sitekey: config.public.turnstileSiteKey,
     theme: 'dark',
+    // El idioma lo manda el documento, no el navegador: con `auto`, alguien con
+    // Chrome en inglés veía «Verify you are human» dentro de un formulario en
+    // español. Aquí el sitio es español y punto.
+    language: 'es',
     // El token de Turnstile caduca a los cinco minutos. Sin este callback, alguien
     // que rellena el formulario despacio lo envía con un token muerto y recibe un
     // «no se pudo verificar» que no entiende y que no es culpa suya.
@@ -137,7 +183,11 @@ async function enviar() {
     await esperarToken()
     await $fetch('/api/contacto', {
       method: 'POST',
-      body: { ...forma.value, turnstile: tokenTurnstile.value },
+      body: {
+        ...forma.value,
+        presupuesto: presupuestoEnviado.value,
+        turnstile: tokenTurnstile.value,
+      },
     })
     enviado.value = true
   } catch (e) {
@@ -201,10 +251,29 @@ async function enviar() {
           <span class="etiqueta">para cuándo</span>
           <input v-model="forma.plazo" type="text" class="control" placeholder="sin prisa · este mes · ayer">
         </label>
-        <label class="campo">
-          <span class="etiqueta">presupuesto aproximado</span>
-          <input v-model="forma.presupuesto" type="text" class="control" placeholder="una horquilla basta">
-        </label>
+        <div class="campo">
+          <label :for="idPresupuesto" class="etiqueta">presupuesto aproximado</label>
+          <div class="dinero">
+            <select
+              v-model="moneda"
+              class="control dinero-moneda"
+              aria-label="Moneda del presupuesto"
+            >
+              <option v-for="(m, k) in MONEDAS" :key="k" :value="k">{{ k }}</option>
+            </select>
+            <span class="dinero-simbolo" aria-hidden="true">{{ MONEDAS[moneda].simbolo }}</span>
+            <input
+              :id="idPresupuesto"
+              :value="presupuestoVista"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              class="control dinero-cifra"
+              placeholder="una cifra aproximada"
+              @input="alEscribirPresupuesto"
+            >
+          </div>
+        </div>
       </div>
 
       <label class="campo">
@@ -274,6 +343,8 @@ async function enviar() {
   line-height: 1.55;
   font-family: var(--font-display);
   transition: border-color 180ms ease;
+}
+textarea.control {
   resize: vertical;
 }
 .control:hover { border-color: var(--color-senal); }
@@ -284,6 +355,50 @@ async function enviar() {
 }
 .control::placeholder { color: color-mix(in srgb, var(--color-muted) 65%, transparent); }
 select.control { appearance: none; cursor: pointer; }
+
+/* El campo de dinero: moneda, símbolo y cifra en una sola pieza, para que se lea
+   como un importe y no como tres controles sueltos. */
+.dinero {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--color-filete);
+  transition: border-color 180ms ease;
+}
+.dinero:hover { border-color: var(--color-senal); }
+.dinero:focus-within {
+  outline: 2px solid var(--color-aqua);
+  outline-offset: 1px;
+  border-color: var(--color-aqua);
+}
+/* Los controles de dentro pierden su borde y su foco propios: el contorno lo pinta
+   el contenedor, o se verían dos rectángulos encajados. */
+.dinero .control {
+  border: none;
+  outline: none;
+}
+.dinero-moneda {
+  width: auto;
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  color: var(--color-azul);
+  border-right: 1px solid var(--color-filete) !important;
+  padding-inline: 0.7rem;
+}
+.dinero-simbolo {
+  display: flex;
+  align-items: center;
+  padding-inline: 0.7rem 0.15rem;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+.dinero-cifra {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
 
 /* Fuera de la vista sin `display:none`: algunos bots ignoran los campos ocultos
    con display, y entonces la trampa no atrapa nada. */
