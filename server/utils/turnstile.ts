@@ -93,6 +93,15 @@ export const URL_SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/si
 export interface VerificacionTurnstile {
   exito: boolean
   codigos: string[]
+  /**
+   * El host donde se resolvió el reto, según Cloudflare.
+   *
+   * Se devuelve para poder COMPROBARLO. El widget admite `localhost` y `127.0.0.1`
+   * entre sus dominios, así que un token resuelto en una página servida por otro en
+   * su propia máquina es, para `success`, indistinguible de uno resuelto aquí.
+   * Cloudflare documenta validar `hostname` precisamente por esto.
+   */
+  hostname?: string
 }
 
 /**
@@ -138,8 +147,12 @@ export async function verificarToken(
 
   const datos: unknown = await respuesta.json().catch(() => null)
   if (datos === null || typeof datos !== 'object') return { exito: false, codigos: [SIN_RESPUESTA] }
-  if ((datos as { success?: unknown }).success === true) return { exito: true, codigos: [] }
-  return { exito: false, codigos: codigosDeRespuesta(datos) }
+  const host = (datos as { hostname?: unknown }).hostname
+  const hostname = typeof host === 'string' ? host : undefined
+  if ((datos as { success?: unknown }).success === true) {
+    return { exito: true, codigos: [], hostname }
+  }
+  return { exito: false, codigos: codigosDeRespuesta(datos), hostname }
 }
 
 /**
@@ -151,6 +164,47 @@ export async function verificarToken(
  */
 export function debeCerrarSinSecreto(secreto: string, esDesarrollo: boolean): boolean {
   return !secreto && !esDesarrollo
+}
+
+/**
+ * ¿El reto se resolvió en un sitio que sea NUESTRO?
+ *
+ * ═══ POR QUÉ NO BASTA CON `success` ═══
+ *
+ * Porque el widget acepta `localhost` y `127.0.0.1` entre sus dominios —hacen falta
+ * para desarrollar— y `success` no distingue dónde se resolvió el reto. Alguien que
+ * sirva una página en su propia máquina con la sitekey pública (que es pública por
+ * definición: va en el HTML) obtiene tokens válidos que este endpoint aceptaría.
+ * Cloudflare documenta comprobar `hostname` exactamente por esto.
+ *
+ * La comprobación es permisiva a propósito con lo que falta: si `siteverify` no
+ * devolviera `hostname`, se acepta. Un cambio de la API de un tercero no puede
+ * convertirse en un formulario que rechaza a todo el mundo.
+ */
+const HOSTS_PROPIOS = ['enerby.dev', 'www.enerby.dev', 'enerbydev.pages.dev']
+
+/**
+ * @param extra hosts adicionales aceptados, separados por comas. Existe porque el
+ *   secreto de PRUEBA de Turnstile devuelve `hostname: "example.com"`, y sin esto
+ *   la verificación de cableado —que arranca workerd de verdad con ese secreto— no
+ *   podría ejercitar el camino feliz. Lo descubrió el propio gate poniéndose rojo
+ *   en cuanto se añadió la comprobación, que es exactamente para lo que está.
+ */
+export function hostAceptable(
+  hostname: string | undefined,
+  esDesarrollo: boolean,
+  extra = '',
+): boolean {
+  if (!hostname) return true
+  if (esDesarrollo && (hostname === 'localhost' || hostname === '127.0.0.1')) return true
+  if (HOSTS_PROPIOS.includes(hostname)) return true
+  // Los previews de Pages son `<hash>.enerbydev.pages.dev`, y sirven el mismo sitio.
+  if (hostname.endsWith('.enerbydev.pages.dev')) return true
+  return extra
+    .split(',')
+    .map((h) => h.trim())
+    .filter(Boolean)
+    .includes(hostname)
 }
 
 export interface FalloTurnstile {

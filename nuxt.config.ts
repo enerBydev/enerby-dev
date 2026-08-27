@@ -91,6 +91,13 @@ export default defineNuxtConfig({
     // Vacío = la URL real de Resend. Se puede apuntar a un doble para probar el
     // CABLEADO del aviso en workerd, no solo la función suelta.
     resendUrl: '',
+    /**
+     * Hosts extra aceptados como origen de un token de Turnstile, separados por
+     * comas. Vacío en producción: los propios ya están en el código. Existe para
+     * que la verificación de cableado pueda usar el secreto de PRUEBA, que resuelve
+     * los retos en `example.com`.
+     */
+    hostsTurnstile: '',
     public: {
       githubRepo: 'enerBydev/enerby-dev',
       githubRama: 'main',

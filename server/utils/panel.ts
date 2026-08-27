@@ -96,12 +96,24 @@ async function correoDeAccess(
   const clave = claves[cabecera.kid]
   if (!clave) return null
 
-  const valida = await crypto.subtle.verify(
-    'RSASSA-PKCS1-v1_5',
-    clave,
-    base64UrlABytes(firmaB64),
-    new TextEncoder().encode(`${cabB64}.${cargaB64}`),
-  )
+  // El decode de la FIRMA también va en try/catch, y no es simetría decorativa: la
+  // cabecera y la carga sí lo tenían, la firma no. Con un `kid` que exista de verdad
+  // —el JWKS es PÚBLICO— y una firma con caracteres fuera del alfabeto base64,
+  // `atob` lanza y el 401 se convierte en un 500 sin manejar, con traza en el log.
+  // Medido sobre workerd: `kid` real + firma «!!!!» daba HTTP 500 e
+  // `InvalidCharacterError`, mientras `alg:none` y un `kid` inventado daban 401
+  // correctamente. Un token basura nunca debe costar más que un 401.
+  let valida: boolean
+  try {
+    valida = await crypto.subtle.verify(
+      'RSASSA-PKCS1-v1_5',
+      clave,
+      base64UrlABytes(firmaB64),
+      new TextEncoder().encode(`${cabB64}.${cargaB64}`),
+    )
+  } catch {
+    return null
+  }
   if (!valida) return null
 
   if (!carga.exp || carga.exp * 1000 < Date.now()) return null

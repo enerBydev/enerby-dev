@@ -82,6 +82,10 @@ const worker = spawn(
     '--binding',
     'NUXT_RESEND_KEY=clave-de-mentira',
     '--binding',
+    // El secreto de PRUEBA resuelve los retos en example.com; sin esto, la
+    // comprobación de host —correcta en producción— haría fallar el camino feliz.
+    'NUXT_HOSTS_TURNSTILE=example.com',
+    '--binding',
     `NUXT_RESEND_URL=http://127.0.0.1:${PUERTO_DOBLE}/`,
   ],
   { stdio: ['ignore', 'pipe', 'pipe'] },
@@ -203,6 +207,103 @@ anota(
   peticionesAlDoble >= 3,
   `${peticionesAlDoble} intento(s) en total`,
 )
+
+// ── 5 · un cuerpo basura NO puede costar un 500 ──────────────────────────────
+//
+// Medido en producción el 2026-08-27: `curl -X POST /api/contacto` SIN CUERPO
+// devolvía HTTP 500 con traza en el log. `readBody` da `undefined` con cuerpo vacío
+// y el honeypot lo desreferenciaba sin mirar. Y lo peor no era el 500: esa petición
+// —la más barata que existe, cero bytes y sin content-type— esquivaba el
+// `avisarUnaVez` que existe justamente para que este endpoint público no sea
+// amplificación de logs gratis. Una traza por petición, sin ventana.
+for (const [nombre, opciones] of [
+  ['sin cuerpo', {}],
+  ['cuerpo vacio', { headers: { 'content-type': 'application/json' }, body: '' }],
+  ['literal null', { headers: { 'content-type': 'application/json' }, body: 'null' }],
+  ['un array', { headers: { 'content-type': 'application/json' }, body: '[]' }],
+  ['un numero', { headers: { 'content-type': 'application/json' }, body: '42' }],
+  ['json roto', { headers: { 'content-type': 'application/json' }, body: '{sin cerrar' }],
+  ['texto plano', { headers: { 'content-type': 'text/plain' }, body: 'hola' }],
+]) {
+  const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/api/contacto`, {
+    method: 'POST',
+    ...opciones,
+  })
+  anota(`basura: ${nombre}`, r.status === 400, `HTTP ${r.status} (400 esperado, NUNCA 500)`)
+}
+
+// ── 6 · un cuerpo enorme se rechaza ANTES de parsearlo ───────────────────────
+//
+// `readBody` bufferizaba y parseaba el cuerpo entero como primera instrucción, antes
+// del honeypot, de la validación y de Turnstile. Medido en producción: 20 MB se
+// parsearon completos y tardaron 1,3 s en ser rechazados, y por el motivo
+// equivocado además. Es trabajo regalado a quien lo pida.
+{
+  const t0 = Date.now()
+  const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/api/contacto`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      nombre: 'a',
+      correo: 'a@b.co',
+      mensaje: 'x'.repeat(200_000),
+      turnstile: 'x',
+    }),
+  })
+  anota('cuerpo enorme: 413', r.status === 413, `HTTP ${r.status} en ${Date.now() - t0} ms`)
+}
+
+// ── 7 · las cabeceras de seguridad, también en lo que responde el WORKER ─────
+//
+// `_headers` solo lo aplica el manejador de estáticos. Medido en producción: `/`
+// llevaba las cinco y `/no-existe` no llevaba ni Permissions-Policy ni COOP — o sea,
+// las rutas dinámicas iban con menos protección que las páginas.
+{
+  const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/no-existe-esta-ruta`)
+  const exigidas = [
+    'content-security-policy',
+    'strict-transport-security',
+    'x-frame-options',
+    'x-content-type-options',
+    'referrer-policy',
+    'cross-origin-opener-policy',
+    'permissions-policy',
+  ]
+  const faltan = exigidas.filter((h) => !r.headers.get(h))
+  anota(
+    'cabeceras en el worker',
+    faltan.length === 0,
+    faltan.length ? `faltan: ${faltan.join(', ')}` : 'las siete',
+  )
+}
+
+// ── 7b · la CSP de una respuesta EXITOSA del worker deja funcionar la página ──
+//
+// Importa porque `/panel` NO está prerrenderizado: lo sirve el worker. Una CSP con
+// `script-src 'none'` ahí dejaría el panel sin JavaScript, o sea inservible.
+//
+// Nitro pone su propia CSP —`script-src 'none'; frame-ancestors 'none'`— en las
+// respuestas de ERROR, y ahí está bien: una página de error no necesita ejecutar
+// nada. Lo que hay que comprobar es que NO se cuela en las respuestas buenas. La
+// primera versión de esta comprobación medía un 404 y daba rojo por eso: medía la
+// ruta equivocada, no un defecto.
+{
+  const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/panel`, { redirect: 'manual' })
+  const csp = r.headers.get('content-security-policy') ?? ''
+  anota(
+    'la CSP del panel deja pasar su JS',
+    r.status === 200 &&
+      csp.includes("script-src 'self'") &&
+      csp.includes('challenges.cloudflare.com'),
+    `HTTP ${r.status} · ${csp.slice(0, 46)}…`,
+  )
+}
+
+// ── 8 · nitro.json no se publica ────────────────────────────────────────────
+{
+  const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/nitro.json`)
+  anota('nitro.json no se sirve', r.status === 404, `HTTP ${r.status}`)
+}
 
 limpiar()
 console.log(fallos === 0 ? '\nCABLEADO: TODO OK' : `\nCABLEADO: ${fallos} PROBLEMAS`)

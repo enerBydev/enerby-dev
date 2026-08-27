@@ -81,7 +81,18 @@ secretos:
 # Que el sitio compile de verdad, no solo que tipe. Un portafolio que no construye
 # no es un portafolio.
 build:
+    #!/usr/bin/env bash
+    set -euo pipefail
     pnpm run build
+    # `nitro.json` es un artefacto del build y se publicaba TAL CUAL: cualquiera
+    # pedía https://enerby.dev/nitro.json y obtenía el framework, su versión exacta
+    # y la fecha del despliegue. No es una credencial, pero solo le sirve a quien
+    # busca una vulnerabilidad conocida contra una versión concreta, y en runtime no
+    # lo consume nadie. Medido el 2026-08-27: HTTP 200, 358 bytes, nuxt 4.5.2.
+    rm -f dist/nitro.json
+    # Y se comprueba, porque si Nitro cambia el nombre del artefacto este `rm`
+    # dejaría de servir en silencio, que es la forma en que una limpieza se pudre.
+    if [ -f dist/nitro.json ]; then echo "build: nitro.json sigue en dist/" >&2; exit 1; fi
 
 # Vulnerabilidades de dependencias. Advisory a propósito: el '-' ignora el exit
 # code, así que una CVE nueva AVISA en el log en vez de tumbar el gate a las 3 AM.

@@ -15,6 +15,7 @@ import {
   clasificarFalloTurnstile,
   codigosDeRespuesta,
   debeCerrarSinSecreto,
+  hostAceptable,
   SIN_RESPUESTA,
 } from '../server/utils/turnstile.ts'
 
@@ -173,5 +174,54 @@ describe('debeCerrarSinSecreto', () => {
   it('con secreto no se cierra, esté donde esté', () => {
     assert.equal(debeCerrarSinSecreto('abc', false), false)
     assert.equal(debeCerrarSinSecreto('abc', true), false)
+  })
+})
+
+describe('hostAceptable · dónde se resolvió el reto', () => {
+  it('acepta los hosts que sirven el sitio', () => {
+    for (const h of ['enerby.dev', 'www.enerby.dev', 'enerbydev.pages.dev']) {
+      assert.equal(hostAceptable(h, false), true, h)
+    }
+  })
+
+  it('acepta cualquier preview de Pages', () => {
+    assert.equal(hostAceptable('9092736e.enerbydev.pages.dev', false), true)
+  })
+
+  it('RECHAZA un host ajeno, que es para lo que existe', () => {
+    // El widget admite `localhost` entre sus dominios porque hace falta para
+    // desarrollar, y la sitekey es pública por definición: va en el HTML. Sin esta
+    // comprobación, un token resuelto en una página servida por otro en su propia
+    // máquina es, para `success`, indistinguible de uno resuelto aquí.
+    for (const h of [
+      'evil.example',
+      'enerby.dev.evil.example',
+      'pages.dev',
+      'enerbydevXpages.dev',
+    ]) {
+      assert.equal(hostAceptable(h, false), false, h)
+    }
+  })
+
+  it('localhost solo vale en desarrollo', () => {
+    assert.equal(hostAceptable('localhost', true), true)
+    assert.equal(hostAceptable('127.0.0.1', true), true)
+    assert.equal(hostAceptable('localhost', false), false)
+    assert.equal(hostAceptable('127.0.0.1', false), false)
+  })
+
+  it('si siteverify no dice el host, se acepta', () => {
+    // Permisivo A PROPÓSITO con lo que falta: un cambio de la API de un tercero no
+    // puede convertirse en un formulario que rechaza a todo el mundo.
+    assert.equal(hostAceptable(undefined, false), true)
+  })
+
+  it('los hosts extra se admiten pero no abren la puerta a lo demás', () => {
+    // `example.com` es lo que devuelve el secreto de PRUEBA de Turnstile, y hace
+    // falta para que la verificación de cableado ejercite el camino feliz.
+    assert.equal(hostAceptable('example.com', false, 'example.com'), true)
+    assert.equal(hostAceptable('otro.example', false, 'example.com'), false)
+    assert.equal(hostAceptable('example.com', false, ''), false)
+    assert.equal(hostAceptable('example.com', false, ' example.com , x.test '), true)
   })
 })
