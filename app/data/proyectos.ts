@@ -8,12 +8,21 @@
  * formulario es frágil y produce diffs ilegibles. El tipo sigue mandando: si el
  * JSON se desincroniza del contrato, lo rompe `just typecheck`, no un visitante.
  *
- * Seis piezas, no veinte. Un portafolio con veinte proyectos no dice que sabes
- * veinte cosas, dice que no sabes cuáles importan.
+ * Siete piezas, no veinte. Un portafolio con veinte proyectos no dice que sabes
+ * veinte cosas, dice que no sabes cuáles importan. El número está en el comentario
+ * a propósito: si se añade una octava sin pensarlo, esta línea deja de ser cierta y
+ * eso se ve en el diff.
  *
  * Las dos primeras son las de más peso técnico y estaban solo en el CV: se
  * trajeron aquí el 2026-08-27 para que el portafolio y el CV cuenten lo mismo.
  * Un CV que destaca proyectos que la web no enseña se lee como inconsistencia.
+ *
+ * Pickando entró ese mismo día por la razón contraria: estaba en GitHub y no en el
+ * portafolio. Es la pieza que sostiene el énfasis en backend —Rust de punta a
+ * punta, con emparejamiento en tiempo real y WebSocket— y por eso va la tercera.
+ * NO lleva enlace de demo: la que anuncia su README está caída (Railway responde
+ * «Application not found», medido el 2026-08-27), y un enlace muerto en un
+ * portafolio hace más daño que la ausencia del enlace.
  *
  * Cada ficha responde lo mismo, en el orden en que se pregunta:
  *   qué es · qué problema resolvía · qué hice yo · con qué · dónde verlo

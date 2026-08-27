@@ -51,6 +51,7 @@
  * el package.json lo fija sin rango (`1.61.1`, no `^1.61.1`): un `^` deja que un
  * `pnpm update` rompa el recorrido sin tocar una línea de código.
  */
+import { readFileSync } from 'node:fs'
 import { chromium, firefox, request } from 'playwright'
 
 const BASE = (process.env.BASE || 'http://127.0.0.1:8099').replace(/\/$/, '')
@@ -78,12 +79,32 @@ const esAjeno = (url, texto) =>
   /downloadable font:/i.test(texto) ||
   /cloudflareinsights\.com/i.test(texto)
 
+/**
+ * Las fichas se leen del CONTENIDO, no de una lista escrita a mano.
+ *
+ * Antes había una sola ficha clavada en esta lista. Añadir un proyecto —que es una
+ * operación normal, y encima la que el panel interno hace— dejaba la ficha nueva sin
+ * recorrer: si rompía un borde, un icono o el ancla, el gate seguía verde. El
+ * recorrido acabaría certificando un sitio del que ya no mira una parte.
+ *
+ * Leyéndolas del JSON, el gate crece solo con el contenido. Y si el JSON se rompe,
+ * esto revienta aquí y no en producción.
+ */
+const proyectos = JSON.parse(
+  readFileSync(new URL('../content/proyectos.json', import.meta.url), 'utf8'),
+)
+const fichas = (Array.isArray(proyectos) ? proyectos : proyectos.proyectos).map((p) => [
+  `ficha:${p.slug.slice(0, 14)}`,
+  `/proyectos/${p.slug}/`,
+  '#contenido',
+])
+
 const paginas = [
   ['portada', '/', '#contenido'],
   ['portafolio', '/portafolio/', '#contenido'],
   ['contratame', '/contratame/', '#contenido'],
   ['servicios', '/servicios/', '#contenido'],
-  ['ficha', '/proyectos/nexus-ai-gateway/', '#contenido'],
+  ...fichas,
   ['cv-es', '/cv/', '#hoja'],
   ['cv-en', '/cv/en/', '#hoja'],
 ]
