@@ -1,5 +1,9 @@
 # Todo el sitio es público: es un portafolio, existe para ser encontrado.
 User-agent: *
 Allow: /
+# El panel interno no se indexa. Esto NO es lo que lo protege —eso es Cloudflare
+# Access y el token del propio panel— pero una pantalla de acceso no pinta nada en
+# un resultado de búsqueda.
+Disallow: /panel
 
 Sitemap: https://enerby.dev/sitemap.xml

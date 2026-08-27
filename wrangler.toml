@@ -17,3 +17,11 @@ pages_build_output_dir = "./dist"
 # comportamiento del runtime y eso es una decisión aparte, no un efecto colateral.
 compatibility_date = "2026-02-04"
 compatibility_flags = [ "nodejs_compat" ]
+
+# La base del formulario de contacto. Va aquí y no solo en el panel de Cloudflare
+# porque este archivo es la fuente de verdad de la configuración del proyecto: un
+# binding declarado únicamente en una consola no aparece en ningún diff (LOOP-2).
+[[d1_databases]]
+binding = "CONTACTO"
+database_name = "enerby-contacto"
+database_id = "da82be93-eb85-44aa-8299-315764ef1141"

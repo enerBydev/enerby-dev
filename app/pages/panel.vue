@@ -1,0 +1,651 @@
+<!--
+  El panel interno.
+
+  ═══ CÓMO PUBLICA ═══
+
+  No hay base de datos. El panel edita el JSON que ya alimenta al sitio y, al
+  publicar, lo escribe en el repositorio con la API de GitHub. El push dispara el
+  despliegue que ya existe. Consecuencias que importan:
+
+    · cada cambio del portafolio es un COMMIT, con fecha, diff y marcha atrás
+    · el contenido nunca sale de tu repositorio
+    · publicar tarda lo que tarda un despliegue (~2 min 30 s), y ese retraso es
+      margen para arrepentirse, no un coste
+
+  ═══ LA CERRADURA ═══
+
+  NO HAY CONTRASEÑA QUE TECLEAR. Cloudflare Access va delante de /panel y de
+  /api/panel: entras con tu correo, Access te deja pasar y le adjunta a cada
+  petición un JWT firmado que el servidor verifica. Por eso la página intenta
+  cargar el contenido SIN pedir nada, y solo enseña el formulario de token si esa
+  vía falla — que en la práctica solo ocurre en desarrollo local, donde no hay
+  Access delante.
+
+  El bearer de reserva, cuando se usa, se guarda en `sessionStorage` y no en
+  `localStorage`: se borra al cerrar la pestaña.
+-->
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import type { CV, Puesto } from '~/data/cv'
+import type { Proyecto } from '~/data/proyectos'
+
+definePageMeta({ layout: 'hoja' })
+
+useSeoMeta({
+  title: 'Panel',
+  // Fuera de los buscadores. No es la defensa —eso es Access— pero no hay razón
+  // para que una página de acceso aparezca en un resultado de búsqueda.
+  robots: 'noindex, nofollow',
+})
+
+// ── acceso ────────────────────────────────────────────────────────────────────
+const CLAVE = 'enerby-panel-token'
+const token = ref('')
+const entrando = ref(false)
+const errorAcceso = ref('')
+
+// ── contenido ─────────────────────────────────────────────────────────────────
+const proyectos = ref<Proyecto[]>([])
+const cv = ref<{ es: CV; en: CV } | null>(null)
+const cargado = ref(false)
+
+// ── mensajes del formulario ───────────────────────────────────────────────────
+interface Mensaje {
+  id: number
+  creado: string
+  nombre: string
+  correo: string
+  empresa: string | null
+  tipo: string
+  plazo: string | null
+  presupuesto: string | null
+  mensaje: string
+  leido: number
+}
+const mensajes = ref<Mensaje[]>([])
+const sinBase = ref(false)
+const sinLeer = computed(() => mensajes.value.filter((m) => !m.leido).length)
+
+async function cargarMensajes(t: string) {
+  try {
+    const r = await $fetch<{ mensajes: Mensaje[]; sinBase: boolean }>('/api/panel/mensajes', {
+      headers: autorizacion(t),
+    })
+    mensajes.value = r.mensajes
+    sinBase.value = r.sinBase
+  } catch {
+    // Que no haya mensajes no puede impedir editar el contenido: son dos cosas
+    // distintas y una caída de D1 no debe bloquear la otra.
+    sinBase.value = true
+  }
+}
+
+async function marcarLeido(m: Mensaje) {
+  const nuevo = m.leido ? 0 : 1
+  m.leido = nuevo
+  await $fetch('/api/panel/leido', {
+    method: 'POST',
+    headers: autorizacion(token.value),
+    body: { id: m.id, leido: !!nuevo },
+  }).catch(() => {
+    m.leido = nuevo ? 0 : 1
+  })
+}
+
+const fecha = (iso: string) =>
+  new Date(iso).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
+
+// ── estado de la interfaz ─────────────────────────────────────────────────────
+const pestana = ref<'proyectos' | 'cv' | 'mensajes'>('proyectos')
+const idioma = ref<'es' | 'en'>('es')
+const abierto = ref<string | null>(null)
+const mensaje = ref('')
+const publicando = ref(false)
+const resultado = ref<{ url: string; sha: string } | null>(null)
+const errorPublicar = ref('')
+
+const cvActual = computed(() => (cv.value ? cv.value[idioma.value] : null))
+
+/** Sin token: la sesión de Access viaja sola en la cookie del mismo origen. */
+function autorizacion(t: string): Record<string, string> {
+  return t ? { authorization: `Bearer ${t}` } : {}
+}
+
+async function cargar(t: string) {
+  const datos = await $fetch<{ proyectos: Proyecto[]; cv: { es: CV; en: CV } }>(
+    '/api/panel/contenido',
+    { headers: autorizacion(t) },
+  )
+  proyectos.value = datos.proyectos
+  cv.value = datos.cv
+  cargado.value = true
+  await cargarMensajes(t)
+}
+
+async function entrar() {
+  errorAcceso.value = ''
+  entrando.value = true
+  try {
+    await cargar(token.value)
+    sessionStorage.setItem(CLAVE, token.value)
+  } catch (e) {
+    const codigo = (e as { statusCode?: number }).statusCode
+    errorAcceso.value =
+      codigo === 401
+        ? 'Ese token no es el del panel.'
+        : codigo === 503
+          ? 'El panel no está configurado en este despliegue. Falta NUXT_PANEL_TOKEN.'
+          : `No se pudo cargar el contenido (${codigo ?? 'sin código'}).`
+  } finally {
+    entrando.value = false
+  }
+}
+
+function salir() {
+  sessionStorage.removeItem(CLAVE)
+  token.value = ''
+  cargado.value = false
+  proyectos.value = []
+  cv.value = null
+}
+
+const comprobando = ref(true)
+
+onMounted(async () => {
+  // Primero SIN token: si Access dejó pasar, su cookie ya viaja con la petición y
+  // no hay nada que preguntar. Este es el camino normal en producción.
+  try {
+    await cargar('')
+    return
+  } catch {
+    // Sin sesión de Access. Puede ser desarrollo local, o que la sesión caducó.
+  } finally {
+    comprobando.value = false
+  }
+
+  const guardado = sessionStorage.getItem(CLAVE)
+  if (!guardado) return
+  token.value = guardado
+  try {
+    await cargar(guardado)
+  } catch {
+    sessionStorage.removeItem(CLAVE)
+    token.value = ''
+  }
+})
+
+// ── proyectos ─────────────────────────────────────────────────────────────────
+function proyectoNuevo(): Proyecto {
+  return {
+    slug: '',
+    nombre: '',
+    resumen: '',
+    problema: '',
+    aporte: [''],
+    stack: [''],
+    estado: 'activo',
+    anio: String(new Date().getFullYear()),
+    clave: '',
+  }
+}
+
+function anadirProyecto() {
+  proyectos.value = [proyectoNuevo(), ...proyectos.value]
+  abierto.value = 'nuevo-0'
+}
+
+function quitarProyecto(i: number) {
+  proyectos.value = proyectos.value.filter((_, k) => k !== i)
+}
+
+function moverProyecto(i: number, delta: number) {
+  const j = i + delta
+  if (j < 0 || j >= proyectos.value.length) return
+  const copia = [...proyectos.value]
+  const [x] = copia.splice(i, 1)
+  copia.splice(j, 0, x as Proyecto)
+  proyectos.value = copia
+}
+
+// ── experiencia del CV ────────────────────────────────────────────────────────
+function puestoNuevo(): Puesto {
+  return { rol: '', org: '', periodo: '', lugar: '', puntos: [''] }
+}
+
+function anadirPuesto() {
+  if (!cvActual.value) return
+  cvActual.value.experiencia = [puestoNuevo(), ...cvActual.value.experiencia]
+}
+
+function quitarPuesto(i: number) {
+  if (!cvActual.value) return
+  cvActual.value.experiencia = cvActual.value.experiencia.filter((_, k) => k !== i)
+}
+
+function moverPuesto(i: number, delta: number) {
+  if (!cvActual.value) return
+  const j = i + delta
+  const lista = cvActual.value.experiencia
+  if (j < 0 || j >= lista.length) return
+  const copia = [...lista]
+  const [x] = copia.splice(i, 1)
+  copia.splice(j, 0, x as Puesto)
+  cvActual.value.experiencia = copia
+}
+
+// ── publicar ──────────────────────────────────────────────────────────────────
+async function publicar() {
+  errorPublicar.value = ''
+  resultado.value = null
+  publicando.value = true
+  try {
+    const r = await $fetch<{ sha: string; url: string }>('/api/panel/publicar', {
+      method: 'POST',
+      headers: autorizacion(token.value),
+      body: { proyectos: proyectos.value, cv: cv.value, mensaje: mensaje.value },
+    })
+    resultado.value = r
+    mensaje.value = ''
+  } catch (e) {
+    const err = e as { statusCode?: number; data?: { message?: string }; message?: string }
+    // El mensaje del servidor dice QUÉ CAMPO falla. Sustituirlo por un genérico
+    // convertiría un error accionable en «algo salió mal».
+    errorPublicar.value = err.data?.message ?? err.message ?? 'No se pudo publicar'
+  } finally {
+    publicando.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
+    <!-- ═══ comprobando la sesión de Access ═══ -->
+    <p v-if="comprobando" class="etiqueta">comprobando la sesión…</p>
+
+    <!-- ═══ acceso de reserva (desarrollo local) ═══ -->
+    <div v-else-if="!cargado" class="mx-auto max-w-md">
+      <div class="mb-8 flex items-center gap-4">
+        <GlifoX class="w-10 shrink-0 text-aqua" />
+        <div>
+          <p class="etiqueta etiqueta-señal">panel://interno</p>
+          <h1 class="mt-1 text-2xl font-light tracking-tight">Acceso</h1>
+        </div>
+      </div>
+
+      <form class="panel flex flex-col gap-5 p-7" @submit.prevent="entrar">
+        <p class="text-[0.88rem] leading-relaxed text-muted">
+          No hay sesión de Cloudflare Access en esta pestaña. En producción entrarías con tu
+          correo y no verías esto; en local, el token de reserva.
+        </p>
+        <PanelCampo
+          v-model="token"
+          etiqueta="token de reserva"
+          mono
+          placeholder="•••••••••••••••"
+          ayuda="Se guarda solo en esta pestaña y se borra al cerrarla."
+        />
+        <div class="flex items-center gap-3">
+          <button type="submit" class="btn-señal" :disabled="entrando || !token">
+            {{ entrando ? 'Comprobando…' : 'Entrar' }}
+          </button>
+          <NuxtLink to="/" class="etiqueta hover:text-aqua">volver al sitio</NuxtLink>
+        </div>
+        <p v-if="errorAcceso" class="text-[0.88rem] leading-relaxed text-[#E8A33D]">
+          {{ errorAcceso }}
+        </p>
+      </form>
+    </div>
+
+    <!-- ═══ panel ═══ -->
+    <div v-else class="flex flex-col gap-8">
+      <header class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <GlifoX class="w-9 shrink-0 text-aqua" />
+          <div>
+            <p class="etiqueta etiqueta-señal">panel://interno</p>
+            <h1 class="mt-0.5 text-xl font-light tracking-tight">Contenido</h1>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <NuxtLink to="/" class="etiqueta hover:text-aqua">ver el sitio</NuxtLink>
+          <!-- Cerrar la sesión de Access, no solo olvidar el bearer: si no, «salir»
+               deja la puerta abierta y la siguiente recarga vuelve a entrar sola. -->
+          <a
+            href="/cdn-cgi/access/logout"
+            class="btn-linea"
+            @click="salir"
+          >Salir</a>
+        </div>
+      </header>
+
+      <nav class="flex gap-px border border-filete-suave bg-filete-suave">
+        <button
+          v-for="p in (['proyectos', 'cv', 'mensajes'] as const)"
+          :key="p"
+          type="button"
+          class="pestana"
+          :class="{ 'pestana-activa': pestana === p }"
+          :aria-current="pestana === p ? 'true' : undefined"
+          @click="pestana = p"
+        >
+          <span v-if="p === 'proyectos'">Proyectos ({{ proyectos.length }})</span>
+          <span v-else-if="p === 'cv'">CV</span>
+          <span v-else class="inline-flex items-center gap-2">
+            Mensajes
+            <span v-if="sinLeer" class="insignia">{{ sinLeer }}</span>
+          </span>
+        </button>
+      </nav>
+
+      <!-- ── proyectos ── -->
+      <section v-show="pestana === 'proyectos'" class="flex flex-col gap-4">
+        <div class="flex items-center justify-between gap-4">
+          <p class="text-[0.9rem] text-muted">
+            El orden es el orden en que se muestran. Los dos primeros salen también en la portada.
+          </p>
+          <button type="button" class="btn-linea shrink-0" @click="anadirProyecto">
+            + Proyecto
+          </button>
+        </div>
+
+        <article v-for="(p, i) in proyectos" :key="`p-${i}`" class="panel">
+          <header class="flex flex-wrap items-center justify-between gap-3 p-5">
+            <button
+              type="button"
+              class="flex flex-1 items-baseline gap-3 text-left"
+              :aria-expanded="abierto === `p-${i}`"
+              @click="abierto = abierto === `p-${i}` ? null : `p-${i}`"
+            >
+              <span class="font-mono text-[0.7rem] text-azul">{{ String(i + 1).padStart(2, '0') }}</span>
+              <span class="text-lg font-light">{{ p.nombre || '(sin nombre)' }}</span>
+              <span class="font-mono text-[0.7rem] text-muted">{{ p.slug || 'sin-slug' }}</span>
+            </button>
+            <div class="flex shrink-0 gap-1">
+              <button type="button" class="mini" :disabled="i === 0" aria-label="Subir" @click="moverProyecto(i, -1)">↑</button>
+              <button type="button" class="mini" :disabled="i === proyectos.length - 1" aria-label="Bajar" @click="moverProyecto(i, 1)">↓</button>
+              <button type="button" class="mini mini-quitar" aria-label="Quitar" @click="quitarProyecto(i)">×</button>
+            </div>
+          </header>
+
+          <div v-show="abierto === `p-${i}`" class="flex flex-col gap-5 border-t border-filete-suave p-5 sm:p-6">
+            <div class="grid gap-5 sm:grid-cols-2">
+              <PanelCampo v-model="p.nombre" etiqueta="nombre" />
+              <PanelCampo v-model="p.slug" etiqueta="slug" mono ayuda="Minúsculas, números y guiones. Es la URL: /proyectos/<slug>." />
+              <PanelCampo v-model="p.anio" etiqueta="año" mono />
+              <PanelCampo v-model="p.clave" etiqueta="clave" mono ayuda="El registro técnico de la tarjeta, p. ej. proxy/llm." />
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <span class="etiqueta">estado</span>
+              <div class="flex gap-2">
+                <button
+                  v-for="e in (['activo', 'entregado', 'archivado'] as const)"
+                  :key="e"
+                  type="button"
+                  class="chip"
+                  :class="{ 'chip-activo': p.estado === e }"
+                  @click="p.estado = e"
+                >{{ e }}</button>
+              </div>
+            </div>
+
+            <PanelCampo v-model="p.resumen" etiqueta="resumen" area :filas="2" ayuda="Una línea. Es lo que se lee en la tarjeta." />
+            <PanelCampo v-model="p.problema" etiqueta="problema" area :filas="3" ayuda="Qué había que resolver. Sin esto, la ficha es un listado de tecnologías." />
+            <PanelListaTexto v-model="p.aporte" etiqueta="qué hice" area />
+            <PanelListaTexto v-model="p.stack" etiqueta="stack" mono />
+
+            <div class="grid gap-5 sm:grid-cols-2">
+              <PanelCampo v-model="p.repo as string" etiqueta="repositorio (opcional)" mono placeholder="https://github.com/…" />
+              <PanelCampo v-model="p.demo as string" etiqueta="demo (opcional)" mono placeholder="https://…" />
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ── cv ── -->
+      <section v-show="pestana === 'cv'" class="flex flex-col gap-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex gap-px border border-filete-suave bg-filete-suave">
+            <button
+              v-for="l in (['es', 'en'] as const)"
+              :key="l"
+              type="button"
+              class="pestana pestana-mini"
+              :class="{ 'pestana-activa': idioma === l }"
+              @click="idioma = l"
+            >{{ l === 'es' ? 'Español' : 'English' }}</button>
+          </div>
+          <p class="text-[0.85rem] text-muted">
+            Los dos idiomas son independientes: cambiar uno no toca el otro.
+          </p>
+        </div>
+
+        <template v-if="cvActual">
+          <div class="panel flex flex-col gap-5 p-5 sm:p-6">
+            <PanelCampo v-model="cvActual.titular" etiqueta="titular" />
+            <PanelCampo v-model="cvActual.resumen" etiqueta="perfil profesional" area :filas="6" />
+          </div>
+
+          <div class="flex items-center justify-between gap-4">
+            <h2 class="text-lg font-light">Experiencia ({{ cvActual.experiencia.length }})</h2>
+            <button type="button" class="btn-linea" @click="anadirPuesto">+ Puesto</button>
+          </div>
+
+          <article v-for="(e, i) in cvActual.experiencia" :key="`e-${idioma}-${i}`" class="panel">
+            <header class="flex flex-wrap items-center justify-between gap-3 p-5">
+              <button
+                type="button"
+                class="flex flex-1 items-baseline gap-3 text-left"
+                :aria-expanded="abierto === `e-${i}`"
+                @click="abierto = abierto === `e-${i}` ? null : `e-${i}`"
+              >
+                <span class="text-[0.98rem] font-light">{{ e.rol || '(sin rol)' }}</span>
+                <span class="font-mono text-[0.7rem] text-muted">{{ e.periodo }}</span>
+              </button>
+              <div class="flex shrink-0 gap-1">
+                <button type="button" class="mini" :disabled="i === 0" aria-label="Subir" @click="moverPuesto(i, -1)">↑</button>
+                <button type="button" class="mini" :disabled="i === cvActual.experiencia.length - 1" aria-label="Bajar" @click="moverPuesto(i, 1)">↓</button>
+                <button type="button" class="mini mini-quitar" aria-label="Quitar" @click="quitarPuesto(i)">×</button>
+              </div>
+            </header>
+            <div v-show="abierto === `e-${i}`" class="flex flex-col gap-5 border-t border-filete-suave p-5 sm:p-6">
+              <div class="grid gap-5 sm:grid-cols-2">
+                <PanelCampo v-model="e.rol" etiqueta="rol" />
+                <PanelCampo v-model="e.org" etiqueta="organización" />
+                <PanelCampo v-model="e.periodo" etiqueta="periodo" mono />
+                <PanelCampo v-model="e.lugar" etiqueta="lugar" />
+              </div>
+              <PanelListaTexto v-model="e.puntos" etiqueta="qué hiciste" area />
+              <PanelCampo v-model="e.tecnologias as string" etiqueta="tecnologías (opcional)" mono />
+            </div>
+          </article>
+
+          <div class="panel flex flex-col gap-6 p-5 sm:p-6">
+            <PanelListaTexto v-model="cvActual.blandas" etiqueta="habilidades blandas" />
+            <PanelListaTexto v-model="cvActual.idiomas" etiqueta="idiomas" />
+          </div>
+
+          <div v-for="(g, i) in cvActual.habilidades" :key="`h-${idioma}-${i}`" class="panel flex flex-col gap-5 p-5 sm:p-6">
+            <PanelCampo v-model="g.titulo" etiqueta="grupo de habilidades" />
+            <PanelListaTexto v-model="g.lineas" etiqueta="líneas" mono />
+          </div>
+
+          <div v-for="(f, i) in cvActual.formacion" :key="`f-${idioma}-${i}`" class="panel flex flex-col gap-5 p-5 sm:p-6">
+            <div class="grid gap-5 sm:grid-cols-2">
+              <PanelCampo v-model="f.titulo" etiqueta="titulación" />
+              <PanelCampo v-model="f.periodo" etiqueta="periodo" mono />
+            </div>
+            <PanelCampo v-model="f.centro" etiqueta="centro" />
+            <PanelCampo v-model="f.nota" etiqueta="nota" area :filas="2" />
+          </div>
+        </template>
+      </section>
+
+      <!-- ── mensajes ── -->
+      <section v-show="pestana === 'mensajes'" class="flex flex-col gap-4">
+        <p v-if="sinBase" class="text-[0.9rem] text-[#E8A33D]">
+          No hay base de datos conectada en este despliegue, así que no puedo leer los mensajes.
+        </p>
+        <p v-else-if="mensajes.length === 0" class="text-[0.9rem] text-muted">
+          Todavía no ha escrito nadie por el formulario de Servicios.
+        </p>
+
+        <article
+          v-for="m in mensajes"
+          :key="m.id"
+          class="panel p-5 sm:p-6"
+          :class="{ 'opacity-60': m.leido }"
+        >
+          <header class="flex flex-wrap items-baseline justify-between gap-3">
+            <div class="flex flex-wrap items-baseline gap-3">
+              <span class="text-[1.02rem] font-light text-light">{{ m.nombre }}</span>
+              <a
+                :href="`mailto:${m.correo}?subject=Re: tu mensaje desde enerby.dev`"
+                class="border-b border-filete font-mono text-[0.8rem] text-aqua hover:border-aqua"
+              >{{ m.correo }}</a>
+              <span v-if="m.empresa" class="font-mono text-[0.72rem] text-muted">{{ m.empresa }}</span>
+            </div>
+            <span class="font-mono text-[0.7rem] text-muted">{{ fecha(m.creado) }}</span>
+          </header>
+
+          <p class="mt-2 flex flex-wrap gap-x-4 font-mono text-[0.72rem] text-azul">
+            <span>{{ m.tipo }}</span>
+            <span v-if="m.plazo">plazo: {{ m.plazo }}</span>
+            <span v-if="m.presupuesto">presupuesto: {{ m.presupuesto }}</span>
+          </p>
+
+          <p class="medida mt-4 whitespace-pre-line text-[0.95rem] leading-relaxed text-light/85">
+            {{ m.mensaje }}
+          </p>
+
+          <button type="button" class="btn-linea mt-5" @click="marcarLeido(m)">
+            {{ m.leido ? 'Marcar sin leer' : 'Marcar leído' }}
+          </button>
+        </article>
+      </section>
+
+      <!-- ═══ publicar ═══ -->
+      <div v-show="pestana !== 'mensajes'" class="panel sticky bottom-4 flex flex-col gap-4 p-5 sm:p-6">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-end">
+          <div class="flex-1">
+            <PanelCampo
+              v-model="mensaje"
+              etiqueta="qué cambiaste (opcional)"
+              placeholder="añado el proyecto X"
+              ayuda="Va en el mensaje del commit. Dentro de un mes lo agradecerás."
+            />
+          </div>
+          <button type="button" class="btn-señal shrink-0" :disabled="publicando" @click="publicar">
+            {{ publicando ? 'Publicando…' : 'Publicar' }}
+          </button>
+        </div>
+
+        <p v-if="errorPublicar" class="text-[0.88rem] leading-relaxed text-[#E8A33D]">
+          {{ errorPublicar }}
+        </p>
+
+        <div v-if="resultado" class="flex flex-col gap-2 border-t border-filete-suave pt-4">
+          <p class="text-[0.9rem] text-light/85">
+            Publicado. El despliegue tarda unos dos minutos y medio.
+          </p>
+          <a
+            :href="resultado.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="w-fit border-b border-filete font-mono text-[0.8rem] text-aqua hover:border-aqua"
+          >ver el commit {{ resultado.sha.slice(0, 7) }}</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.btn-señal,
+.btn-linea {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 0.8rem 1.3rem;
+  cursor: pointer;
+  border: 1px solid;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+.btn-señal {
+  background: var(--color-aqua);
+  border-color: var(--color-aqua);
+  color: var(--color-negro);
+}
+.btn-señal:hover:not(:disabled),
+.btn-señal:focus-visible:not(:disabled) {
+  background: var(--color-light);
+  border-color: var(--color-light);
+}
+.btn-señal:disabled { opacity: 0.45; cursor: default; }
+.btn-linea {
+  background: transparent;
+  border-color: var(--color-filete);
+  color: var(--color-azul);
+}
+.btn-linea:hover,
+.btn-linea:focus-visible { border-color: var(--color-aqua); color: var(--color-aqua); }
+
+.pestana {
+  flex: 1;
+  background: var(--color-panel);
+  border: none;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  padding: 0.9rem 1.2rem;
+  cursor: pointer;
+  transition: color 180ms ease, background-color 180ms ease;
+}
+.pestana-mini { flex: none; }
+.pestana:hover { color: var(--color-light); }
+.pestana-activa { background: var(--color-panel-alto); color: var(--color-aqua); }
+
+.chip {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--color-filete);
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  transition: border-color 160ms ease, color 160ms ease;
+}
+.chip:hover { border-color: var(--color-senal); color: var(--color-light); }
+.chip-activo { border-color: var(--color-aqua); color: var(--color-aqua); }
+
+.mini {
+  width: 1.9rem;
+  height: 2.1rem;
+  border: 1px solid var(--color-filete);
+  background: transparent;
+  color: var(--color-azul);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: border-color 160ms ease, color 160ms ease;
+}
+.mini:hover:not(:disabled) { border-color: var(--color-aqua); color: var(--color-aqua); }
+.mini:disabled { opacity: 0.3; cursor: default; }
+.mini-quitar:hover { border-color: #E8A33D; color: #E8A33D; }
+
+.insignia {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.35rem;
+  background: var(--color-aqua);
+  color: var(--color-negro);
+  font-size: 0.68rem;
+  line-height: 1;
+}
+</style>
