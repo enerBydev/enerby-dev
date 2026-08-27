@@ -223,6 +223,24 @@ la que impide entrar por la puerta de atrás desde un host sin proteger.
 por eso van numerados: `01-host-canonico` tiene que correr antes que `02-panel`, o una
 petición a `www/panel` moriría en el 404 sin llegar a redirigirse.
 
+**UNA sola aplicación de Access, y la API cuelga de `/panel` por eso.** Una sesión de
+Access es **por aplicación**. Con la API en `/api/panel` hacían falta dos aplicaciones —la
+segunda no cuelga del prefijo de la primera— y eso rompía el acceso de una forma que no se
+ve venir: iniciabas sesión en la aplicación del panel, la página cargaba, y su primera
+llamada a la API caía en la **otra** aplicación, sin sesión. Access la desafiaba con una
+redirección al login, y un XHR no puede hacer un login interactivo: la llamada fallaba y el
+panel enseñaba el formulario de reserva como si no hubiera Access delante. Reportado en los
+tres dominios el 2026-08-27.
+
+Meter las dos rutas en una sola aplicación tampoco era salida: con seis destinos Cloudflare
+responde «too many destinations». La solución no es un parche sino quitar la causa — todo
+el panel bajo `/panel`, una aplicación, una sesión, un `aud`.
+
+**El panel no ofrece un token que en producción no existe.** Cuando la carga falla y hay
+Access delante, lo que se enseña es «la sesión no vale» y un botón para volver a entrar. El
+formulario de token queda **solo en desarrollo local**, que es donde sirve. Ofrecerlo en
+producción era mandar a alguien a una puerta que no abre.
+
 **Dos proveedores de identidad**: el de Cloudflare y uno de **código por correo**. El
 segundo existe para que entrar no dependa de tener cuenta en el panel de Cloudflare — si esa
 cuenta cambia de correo o se pierde, la puerta sigue abriéndose con un código.
@@ -242,6 +260,21 @@ tarde», no «se perdió». Un fallo del aviso no tumba la petición, porque el 
 su propio iframe, y cargarlo siempre significa que todo el que pasa por Servicios lo
 descarga aunque nunca vaya a escribir. Y `enviar` espera al token hasta nueve segundos, para
 que quien rellena rápido no reciba un «no se pudo verificar» que no es culpa suya.
+
+**Un fallo de configuración no se le echa al visitante.** Si la clave secreta de Turnstile
+no fuera la del widget, fallarían **todos** los envíos — y decirle a cada persona «no pudimos
+verificar que no eres un bot» convierte una configuración rota en una acusación, y en un
+fallo que nadie reporta porque parece culpa suya. El endpoint distingue: `invalid-input-secret`
+devuelve un 503 que dice que el problema es nuestro y ofrece el correo;
+`timeout-or-duplicate` dice que el token caducó y que reintentar sí sirve.
+
+**Los dominios del widget son los que de verdad sirven el sitio**: el apex, `pages.dev` y
+los dos locales. `www` no está porque redirige, y allí el widget no llega a pintarse. Con
+`pages.dev` fuera de la lista, el formulario fallaba ahí con «no es posible conectarse al
+sitio web» — reportado el 2026-08-27.
+
+**El idioma del widget lo manda la página, no el navegador.** Con `lang=auto`, alguien con
+Chrome en inglés leía «Verify you are human» en mitad de un formulario en español.
 
 **El correo sigue visible debajo del formulario.** Un formulario es una promesa —«esto
 llega»— y quien no se fía necesita una salida. La dirección va siempre en el DOM y **no**

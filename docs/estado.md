@@ -144,6 +144,31 @@ políticas admiten ya `hola@enerby.dev`.
 apex y en pages.dev con sesión real de Access —seis proyectos y el CV cargados, cero errores
 de consola— y sigue cerrado sin ella.
 
+### v8 — 2026-08-27 · el login, el widget y el dinero
+
+Tres fallos reportados. El del login tenía una causa de raíz que explicaba por qué los tres
+dominios enseñaban el formulario de reserva.
+
+1. **Había DOS aplicaciones de Cloudflare Access** —una para `/panel` y otra para
+   `/api/panel`—, y una sesión de Access es **por aplicación**. Entrabas al panel, la página
+   cargaba, y su llamada a la API caía en la otra aplicación sin sesión: Access la desafiaba
+   y el XHR no puede hacer login interactivo. La API pasa a colgar de `/panel/api/*`: una
+   aplicación, una sesión, un `aud`. Y el panel deja de ofrecer un token de reserva que en
+   producción no existe.
+2. **Turnstile no tenía `enerbydev.pages.dev`** entre sus dominios, así que allí fallaba con
+   «no es posible conectarse al sitio web». Y hablaba inglés: `lang=auto` sigue al navegador,
+   no al documento.
+3. **El presupuesto era texto libre** y llegaba `4654351`. Ahora es un campo de dinero con
+   moneda (MXN, USD, EUR) y formato al teclear.
+
+**Verificado contra producción**: el panel carga en el apex y en `pages.dev` con una sola
+sesión —la llamada a `/panel/api/contenido` responde 200 y el formulario de reserva no
+aparece—, la sitekey servida coincide con el widget y el secreto es el suyo.
+
+**Lo que no se puede verificar automáticamente**: que el widget pinte su iframe. Turnstile
+rechaza navegadores automatizados a propósito — `render` se ejecuta y reserva su hueco de
+73 px, pero el iframe no llega. Es la prueba de que funciona, no de que falle.
+
 Pendiente, y por qué no está:
 
 - [ ] **BLOQUEANTE — reemitir el token de GitHub con `Contents: Read and write`.** El actual

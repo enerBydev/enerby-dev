@@ -59,6 +59,25 @@ const MOTORES = (process.env.MOTORES || 'firefox,chromium').split(',')
 
 // El selector es la prueba de que la página montó, y no es el mismo en todas: el
 // CV usa un armazón propio sin la cabecera del sitio, así que no tiene #contenido.
+/**
+ * Qué error NO es de este sitio.
+ *
+ * El beacon de Cloudflare Web Analytics solo acepta el host REGISTRADO: en cualquier
+ * dominio de preview su POST a /cdn-cgi/rum se rechaza sin CORS. En producción el
+ * mismo beacon responde 204, así que no es un fallo del sitio — pero sin este filtro
+ * toda verificación de un preview saldría roja para siempre, y un gate que siempre
+ * falla deja de leerse. Lo mismo con el iframe de Turnstile y con los avisos de
+ * fuentes que ese iframe provoca.
+ *
+ * Vive aquí, en un solo sitio, porque el bucle de páginas y el de móvil lo usan los
+ * dos: dos listas de «esto no es nuestro» se desincronizan, y la que se olvide dará
+ * rojos falsos.
+ */
+const esAjeno = (url, texto) =>
+  url.includes('challenges.cloudflare.com') ||
+  /downloadable font:/i.test(texto) ||
+  /cloudflareinsights\.com/i.test(texto)
+
 const paginas = [
   ['portada', '/', '#contenido'],
   ['portafolio', '/portafolio/', '#contenido'],
@@ -84,12 +103,15 @@ for (const nombreMotor of MOTORES) {
     // Un error que nace en el iframe de Turnstile no es un fallo de este sitio: no
     // podemos arreglarlo y no informa de nada. Pero se cuenta y se imprime aparte,
     // porque filtrar en silencio es como no medir.
-    const ajeno = (url, texto) =>
-      url.includes('challenges.cloudflare.com') || /downloadable font:/i.test(texto)
+    // El beacon de Cloudflare Web Analytics solo acepta el host REGISTRADO del
+    // sitio: en cualquier dominio de preview su POST a /cdn-cgi/rum se rechaza sin
+    // CORS. Medido: en producción ese mismo beacon responde 204, así que no es un
+    // fallo del sitio — pero sin este filtro toda verificación de un preview saldría
+    // roja para siempre, y un gate que siempre falla deja de leerse.
     page.on('console', (m) => {
       if (m.type() !== 'error') return
       const texto = m.text()
-      ;(ajeno(m.location()?.url ?? '', texto) ? ajenos : errores).push(texto)
+      ;(esAjeno(m.location()?.url ?? '', texto) ? ajenos : errores).push(texto)
     })
     page.on('pageerror', (e) => errores.push(String(e)))
 
@@ -162,7 +184,12 @@ for (const nombreMotor of MOTORES) {
   // Móvil: sin desbordamiento horizontal y con el menú abierto y opaco.
   const mov = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
   const errMov = []
-  mov.on('console', (c) => c.type() === 'error' && errMov.push(c.text()))
+  const ajenosMov = []
+  mov.on('console', (c) => {
+    if (c.type() !== 'error') return
+    const t = c.text()
+    ;(esAjeno(c.location()?.url ?? '', t) ? ajenosMov : errMov).push(t)
+  })
   mov.on('pageerror', (e) => errMov.push(String(e)))
   await mov.goto(`${BASE}/`, { waitUntil: 'load' })
   await mov.waitForSelector('#contenido')
@@ -186,8 +213,9 @@ for (const nombreMotor of MOTORES) {
   const okMov = mm.desborde === 0 && errMov.length === 0 && panel.opaco
   if (!okMov) fallos++
   console.log(
-    `${nombreMotor.padEnd(8)} ${'móvil'.padEnd(11)} ${okMov ? 'OK ' : 'MAL'} ${JSON.stringify({ ...mm, ...panel })} errores=${errMov.length}`,
+    `${nombreMotor.padEnd(8)} ${'móvil'.padEnd(11)} ${okMov ? 'OK ' : 'MAL'}${ajenosMov.length ? ` (+${ajenosMov.length} de terceros)` : ''} ${JSON.stringify({ ...mm, ...panel })} errores=${errMov.length}`,
   )
+  errMov.slice(0, 3).forEach((e) => console.log(`         console.error: ${e.slice(0, 170)}`))
 
   await browser.close()
 }
@@ -214,13 +242,14 @@ if (BASE.includes('enerby.dev') || BASE.includes('pages.dev')) {
   const casos = [
     ['https://enerby.dev/', [200], 'el apex sirve el sitio'],
     ['https://enerby.dev/panel', [302], 'el panel del apex, tras Access'],
-    ['https://enerby.dev/api/panel/contenido', [302], 'la api del apex, tras Access'],
+    ['https://enerby.dev/panel/api/contenido', [302], 'la api del apex, tras Access'],
+    ['https://enerby.dev/api/panel/contenido', [404], 'la ruta vieja ya no existe'],
     ['https://www.enerby.dev/', [301], 'www redirige al apex'],
     ['https://www.enerby.dev/servicios/', [301], 'www redirige en cualquier ruta'],
     ['https://www.enerby.dev/panel', [301, 302], 'www no sirve el panel'],
     ['https://enerbydev.pages.dev/', [200], 'pages.dev sirve el sitio'],
     ['https://enerbydev.pages.dev/panel', [302, 404], 'pages.dev no sirve el panel a nadie'],
-    ['https://enerbydev.pages.dev/api/panel/contenido', [302, 404], 'ni su api'],
+    ['https://enerbydev.pages.dev/panel/api/contenido', [302], 'ni su api'],
   ]
 
   for (const [url, esperados, que] of casos) {
@@ -244,6 +273,42 @@ if (BASE.includes('enerby.dev') || BASE.includes('pages.dev')) {
   console.log(`${'dominios'.padEnd(8)} ${'www conserva ruta y consulta'.padEnd(38)} ${conserva ? 'OK ' : 'MAL'} ${destino}`)
 
   await api.dispose()
+}
+
+// ── el campo de dinero, tecleado ANTES DE QUE HIDRATE ───────────────────────
+//
+// Ésta es la prueba que de verdad reproduce el fallo reportado, y la anterior no.
+// La anterior tecleaba «deprisa» con `type({delay:0})`, pero Playwright espera la
+// respuesta de cada tecla, y entre tecla y tecla el planificador de Vue ya vació su
+// cola: no había carrera que provocar. Se comprobó — pasaba en VERDE contra el
+// código roto, que es exactamente el gate que no puede ponerse rojo.
+//
+// Lo que sí lo reproduce: `/servicios/` se prerrenderiza, así que el <input> existe
+// antes de que Vue arranque, y al hidratar Vue repinta la propiedad `value` de los
+// <input> con el estado inicial. Tecleando en esa ventana, el campo se vaciaba.
+// Solo se ve con latencia real: en local hidrata demasiado rápido.
+if (!BASE.includes('127.0.0.1') && !BASE.includes('localhost')) {
+  const nav = await firefox.launch()
+  for (const intento of [1, 2, 3]) {
+    const p = await nav.newPage({ viewport: { width: 1440, height: 900 } })
+    // `commit` devuelve en cuanto llega la respuesta: el HTML está, el JS todavía no.
+    await p.goto(`${BASE}/servicios/`, { waitUntil: 'commit' })
+    const campo = await p.waitForSelector('.dinero-cifra', { state: 'attached', timeout: 15000 })
+    await campo.focus().catch(() => {})
+    await p.keyboard.type('4654351', { delay: 0 })
+    await p.waitForTimeout(2500)
+    const valor = await campo.inputValue()
+    // Conservado NO basta: si el estado no adopta lo tecleado, la cifra se ve en la
+    // caja y no se envía — una pérdida silenciosa, peor que el borrado visible.
+    // Que esté FORMATEADA es la prueba de que el componente la adoptó.
+    const bien = valor === '4,654,351'
+    if (!bien) fallos++
+    console.log(
+      `${'dinero'.padEnd(8)} ${`antes de hidratar ${intento}/3`.padEnd(24)} ${bien ? 'OK ' : 'MAL'} "${valor}"`,
+    )
+    await p.close()
+  }
+  await nav.close()
 }
 
 console.log(fallos === 0 ? '\nRECORRIDO: TODO OK' : `\nRECORRIDO: ${fallos} PROBLEMAS`)
