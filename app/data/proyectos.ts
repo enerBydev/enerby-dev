@@ -52,8 +52,9 @@ export interface Proyecto {
 }
 
 import datos from '../../content/proyectos.json'
+import { esProyecto } from './contrato-proyecto'
 
-export const proyectos: Proyecto[] = datos as Proyecto[]
+export const proyectos: Proyecto[] = (datos as unknown[]).filter(esProyecto)
 
 export const proyectoPorSlug = (slug: string): Proyecto | undefined =>
   proyectos.find((p) => p.slug === slug)

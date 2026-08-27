@@ -93,8 +93,18 @@ const esAjeno = (url, texto) =>
 const proyectos = JSON.parse(
   readFileSync(new URL('../content/proyectos.json', import.meta.url), 'utf8'),
 )
-const fichas = (Array.isArray(proyectos) ? proyectos : proyectos.proyectos).map((p) => [
-  `ficha:${p.slug.slice(0, 14)}`,
+const listaProyectos = Array.isArray(proyectos) ? proyectos : proyectos.proyectos
+// Cero fichas es el falso-verde-por-vacío que `just probar` ya caza y que aquí se
+// coló: con `proyectos: []` el recorrido decía TODO OK sin haber mirado ninguna.
+// La lección estaba escrita en el `justfile` y no se aplicó al copiarla.
+if (!Array.isArray(listaProyectos) || listaProyectos.length === 0) {
+  console.error(
+    'recorrido: cero fichas en content/proyectos.json — el gate no puede estar verde por vacío',
+  )
+  process.exit(1)
+}
+const fichas = listaProyectos.map((p) => [
+  `ficha-${p.slug.slice(0, 16)}`,
   `/proyectos/${p.slug}/`,
   '#contenido',
 ])
@@ -157,7 +167,7 @@ for (const nombreMotor of MOTORES) {
       fallos++
       const estado = respuesta ? respuesta.status() : 'sin respuesta'
       console.log(
-        `${nombreMotor.padEnd(8)} ${nombre.padEnd(11)} MAL no montó ${selector} · HTTP ${estado} · ${ruta}`,
+        `${nombreMotor.padEnd(8)} ${nombre.padEnd(22)} MAL no montó ${selector} · HTTP ${estado} · ${ruta}`,
       )
       await page.close()
       continue
@@ -218,7 +228,7 @@ for (const nombreMotor of MOTORES) {
 
     const sufijo = ajenos.length ? ` (+${ajenos.length} de terceros)` : ''
     console.log(
-      `${nombreMotor.padEnd(8)} ${nombre.padEnd(11)} ${ok ? 'OK ' : 'MAL'}${sufijo} ${JSON.stringify(m)}`,
+      `${nombreMotor.padEnd(8)} ${nombre.padEnd(22)} ${ok ? 'OK ' : 'MAL'}${sufijo} ${JSON.stringify(m)}`,
     )
     errores.slice(0, 4).forEach((e) => {
       console.log(`         console.error: ${e.slice(0, 170)}`)
@@ -265,7 +275,7 @@ for (const nombreMotor of MOTORES) {
   const okMov = mm.desborde === 0 && errMov.length === 0 && panel.opaco
   if (!okMov) fallos++
   console.log(
-    `${nombreMotor.padEnd(8)} ${'móvil'.padEnd(11)} ${okMov ? 'OK ' : 'MAL'}${ajenosMov.length ? ` (+${ajenosMov.length} de terceros)` : ''} ${JSON.stringify({ ...mm, ...panel })} errores=${errMov.length}`,
+    `${nombreMotor.padEnd(8)} ${'móvil'.padEnd(22)} ${okMov ? 'OK ' : 'MAL'}${ajenosMov.length ? ` (+${ajenosMov.length} de terceros)` : ''} ${JSON.stringify({ ...mm, ...panel })} errores=${errMov.length}`,
   )
   errMov.slice(0, 3).forEach((e) => {
     console.log(`         console.error: ${e.slice(0, 170)}`)

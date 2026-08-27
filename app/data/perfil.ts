@@ -46,7 +46,7 @@ export const perfil = {
    * importa. Ambos con algo concreto detrás, no declaraciones de intenciones.
    */
   sobre: [
-    'Trabajo en los dos extremos: interfaces que tienen que sentirse instantáneas y las herramientas de línea de comandos y automatización que las sostienen. Me interesa el punto donde se tocan — dónde una decisión de arquitectura se nota en la percepción del usuario.',
+    'Trabajo en los dos extremos, empezando por el de dentro: servicios, herramientas de sistemas y la automatización que los sostiene, y encima las interfaces que tienen que sentirse instantáneas. Me interesa el punto donde se tocan — dónde una decisión de arquitectura se nota en la percepción del usuario.',
     'Prefiero medir antes que opinar. Un pipeline que no se puede ejecutar en local no es un pipeline, un gate que nunca ha fallado no está probado, y una captura de pantalla no prueba que una aplicación funcione. Eso condiciona cómo construyo más que cualquier preferencia de framework.',
   ],
 
