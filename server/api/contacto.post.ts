@@ -82,9 +82,41 @@ export default defineEventHandler(async (evento) => {
         method: 'POST',
         body: { secret: config.turnstileSecret, response: cuerpo.turnstile ?? '', remoteip: ip },
       },
-    ).catch(() => ({ success: false }) as { success: boolean })
+    ).catch(() => ({ success: false, 'error-codes': ['sin-respuesta'] }) as {
+      success: boolean
+      'error-codes'?: string[]
+    })
 
     if (!r.success) {
+      const codigos = r['error-codes'] ?? []
+
+      // ═══ NO CULPAR AL VISITANTE DE UN FALLO NUESTRO ═══
+      //
+      // `invalid-input-secret` significa que la clave secreta de ESTE despliegue no
+      // es la del widget — una rotación a medias, un entorno sin la variable. En ese
+      // caso fallan TODOS los envíos, y decirle a cada persona «no pudimos verificar
+      // que no eres un bot» convierte una configuración rota en una acusación, y en
+      // un fallo que nadie reporta porque parece culpa suya.
+      //
+      // Se distingue: 503 (esto está roto, no tú) con la salida por correo a mano.
+      if (codigos.includes('invalid-input-secret')) {
+        console.error('[contacto] La clave secreta de Turnstile no es la del widget')
+        throw createError({
+          statusCode: 503,
+          message:
+            'El formulario está mal configurado por mi parte, no por la tuya. Escríbeme al correo que hay debajo y lo arreglo.',
+        })
+      }
+
+      // `timeout-or-duplicate`: el token caducó (dura cinco minutos) o ya se usó.
+      // Reintentar SÍ sirve, y decirlo evita que alguien se rinda al primer intento.
+      if (codigos.includes('timeout-or-duplicate')) {
+        throw createError({
+          statusCode: 400,
+          message: 'La verificación caducó. Vuelve a enviarlo: se renueva sola.',
+        })
+      }
+
       throw createError({
         statusCode: 400,
         message: 'No se pudo verificar que no eres un bot. Recarga la página e inténtalo otra vez.',
