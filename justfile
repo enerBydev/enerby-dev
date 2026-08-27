@@ -61,11 +61,15 @@ typecheck:
 probar:
     #!/usr/bin/env bash
     set -euo pipefail
-    shopt -s nullglob
+    shopt -s nullglob globstar
     # `node --test` con un patrón que no casa nada SALE CERO. Un gate que no puede
     # ponerse rojo por ausencia no informa de nada: renombrar la carpeta, mover un
     # archivo o una errata en el patrón dejarían `just ci` verde sin probar nada.
-    archivos=(pruebas/*.test.ts)
+    #
+    # `**` y no `*`: con `pruebas/*.test.ts`, un archivo en `pruebas/unidad/` NO se
+    # ejecutaba y el resultado seguía siendo verde con exit 0 — una prueba saltada en
+    # silencio, que es el mismo falso verde por otra puerta. Medido, no supuesto.
+    archivos=(pruebas/**/*.test.ts)
     (( ${#archivos[@]} )) || { echo "probar: cero archivos de prueba; el gate no puede estar verde por vacío" >&2; exit 1; }
     node --test --experimental-strip-types "${archivos[@]}"
 

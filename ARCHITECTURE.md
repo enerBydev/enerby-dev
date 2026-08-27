@@ -112,13 +112,15 @@ Las tres producen HTML y CSS válidos. Ninguna se ve leyendo el código.
 | Capa | Cuándo | Qué caza |
 |---|---|---|
 | `just ci` | antes de cada commit, y en CI | que compila, tipa, no filtra secretos, no usa sintaxis obsoleta, y que la lógica que un navegador no puede ejercitar hace lo que dice |
+| `just probar` | dentro de `just ci` | el reparto de fallos de Turnstile, la costura con `siteverify` y la limpieza de los campos — todo lo que no necesita navegador |
+| `just antes-de-subir` | antes de cada despliegue | el **síntoma visible**: bordes blancos, iconos desbocados, contenido invisible, desborde horizontal, errores de consola, y que **el formulario no se envíe sin verificación** — en Firefox **y** Chromium |
 
 **`just probar` no puede estar verde por vacío.** `node --test` con un patrón que no casa
 nada **sale cero**: renombrar la carpeta, mover un archivo o una errata en el patrón dejarían
 el gate verde sin probar nada. La receta cuenta los archivos y falla si no hay ninguno — es
 la misma doctrina que el `failOnError` del prerender, aplicada al sitio donde más fácil es
-engañarse.
-| `just antes-de-subir` | antes de cada despliegue | el **síntoma visible**: bordes blancos, iconos desbocados, contenido invisible, desborde horizontal, errores de consola — en Firefox **y** Chromium |
+engañarse. El patrón es `pruebas/**/*.test.ts`, con `globstar`: con `*` una prueba en una
+subcarpeta no se ejecutaba y el gate seguía verde, que es el mismo falso verde por otra puerta.
 
 La división importa y está medida, no supuesta. Se probó rompiendo `bg-filete-suave` en un
 separador de 1 px: el guardia estático lo cazó y el recorrido no, porque un fondo que cae a
@@ -282,23 +284,36 @@ fallo que nadie reporta porque parece culpa suya. El reparto vive en `server/uti
 **culpable**, no por código: lo nuestro (`invalid-input-secret`, `missing-input-secret`,
 `bad-request`) es un 503 que dice que el problema es mío; lo transitorio
 (`internal-error`, o que `siteverify` no responda) es un 503 con `Retry-After`; y lo del
-token (`invalid-input-response`, `timeout-or-duplicate`, `missing-input-response`) es un
-400 que dice que caducó y que reintentar sirve.
+token (`invalid-input-response`, `timeout-or-duplicate`) es un 400 que dice que caducó y que
+reintentar sirve. Y **no haber token** (`missing-input-response`) tiene su propia rama: no
+caducó, es que nadie marcó la casilla, y la instrucción que resuelve eso es otra.
 
-**`siteverify` responde 400, no 200, para los errores de clave secreta.** Sin
-`ignoreResponseError: true`, `$fetch` lanzaba, el cuerpo se perdía y la rama de «culpa
-nuestra» quedaba en **código muerto**: un despliegue mal configurado respondía «vuelve en un
-minuto» para siempre y el log culpaba a un corte de red que no había ocurrido. Es el mismo
-fallo que este código existe para evitar, con otro disfraz — y peor, porque parece
-transitorio y nadie lo reporta. Lo cubre ahora una prueba de la **costura**, no solo de la
-función: las diez primeras pasaban en verde sobre un camino que en producción no se recorría.
+**`siteverify` responde 400, no 200, para los errores de clave secreta** — medido contra el
+servicio real: `invalid-input-secret` y `missing-input-secret` son 400, todo lo demás es 200.
+Con `$fetch` eso lanzaba, el cuerpo se perdía y la rama de «culpa nuestra» quedaba en
+**código muerto**: un despliegue mal configurado respondía «vuelve en un minuto» para siempre
+y el log culpaba a un corte de red que no había ocurrido. Es el mismo fallo que este código
+existe para evitar, con otro disfraz — y peor, porque parece transitorio y nadie lo reporta.
+
+La llamada vive en `verificarToken`, con la URL inyectable, y **usa `fetch` nativo, no
+`$fetch`**. Las dos cosas por la misma razón: poder probarla. `pruebas/costura.test.ts`
+levanta un `node:http` que responde 400 con JSON y comprueba que el código llega — y se probó
+en rojo reintroduciendo el defecto. Antes había tres pruebas tituladas «la costura» que
+ejercitaban `codigosDeRespuesta`, **aguas abajo**: una revisión adversarial quitó el arreglo
+del código de producción y las diecinueve pruebas siguieron en verde.
+
+`fetch` en vez de `$fetch` cierra además la otra mitad del mismo defecto. `$fetch` parsea
+según el `content-type`, así que ante un **cuerpo HTML** —un 502 del edge durante un
+incidente— devolvía una CADENA, truthy, con los códigos vacíos: se caía al genérico y todo el
+que enviara el formulario leía «No se pudo verificar que no eres un bot» por un fallo ajeno.
+Ahora un cuerpo que no sea JSON es un fallo de transporte, que es lo que de verdad es.
 
 Es pura **porque esta rama no se puede ejercitar desde fuera**: Turnstile rechaza
 navegadores automatizados, así que no hay forma de provocar un `invalid-input-secret` real
 sin romper producción. La primera versión colgaba el mensaje de «caducó» de
 `timeout-or-duplicate` —que es *reutilización*— mientras el código de caducidad real,
 `invalid-input-response`, caía en el genérico de «no eres un bot». Nada lo delataba. Ahora
-lo cubre una tabla de diez casos en `pruebas/`, probada también en rojo.
+lo cubre una tabla de casos en `pruebas/`, probada también en rojo.
 
 **Los dominios del widget son los que de verdad sirven el sitio**: el apex, `pages.dev` y
 los dos locales. `www` no está porque redirige, y allí el widget no llega a pintarse. Con

@@ -59,10 +59,6 @@ function avisarUnaVez(mensaje: string) {
   console.error(mensaje)
 }
 
-function limpiar(v: unknown, max: number): string {
-  return typeof v === 'string' ? v.trim().slice(0, max) : ''
-}
-
 export default defineEventHandler(async (evento) => {
   const cuerpo = await readBody<Cuerpo>(evento)
 
@@ -72,14 +68,16 @@ export default defineEventHandler(async (evento) => {
     return { ok: true }
   }
 
-  const nombre = limpiar(cuerpo.nombre, 120)
-  const correo = limpiar(cuerpo.correo, 200)
+  // De una línea todos los que se pintan como una línea del aviso. `nombre` además
+  // va en el ASUNTO, donde un CRLF es un intento de inyección de cabecera.
+  const nombre = unaLinea(cuerpo.nombre, 120)
+  const correo = unaLinea(cuerpo.correo, 200)
   const mensaje = limpiar(cuerpo.mensaje, LARGO_MAX)
   // Se limpian AQUÍ y se usan en los dos sitios —la base y el aviso—: tenerlos
   // limpios en uno y crudos en el otro es como no limpiarlos.
-  const empresa = limpiar(cuerpo.empresa, 160)
-  const plazo = limpiar(cuerpo.plazo, 80)
-  const presupuesto = limpiar(cuerpo.presupuesto, 80)
+  const empresa = unaLinea(cuerpo.empresa, 160)
+  const plazo = unaLinea(cuerpo.plazo, 80)
+  const presupuesto = unaLinea(cuerpo.presupuesto, 80)
   const tipo = TIPOS.includes(limpiar(cuerpo.tipo, 40)) ? limpiar(cuerpo.tipo, 40) : 'otro'
 
   if (!nombre || !correo || !mensaje) {
@@ -128,23 +126,16 @@ export default defineEventHandler(async (evento) => {
 
   if (config.turnstileSecret) {
     const ip = getRequestHeader(evento, 'cf-connecting-ip') ?? ''
-    // No se falsifica la forma de la respuesta con un código inventado: un fallo de
-    // transporte es `null`, y así el tipo no miente sobre de dónde vino el dato.
-    const r = await $fetch<{ success: boolean; 'error-codes'?: string[] }>(
-      'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-      {
-        method: 'POST',
-        // `siteverify` responde 400 —no 200— para los errores de clave secreta, y sin
-        // esto `$fetch` lanzaría y perdería el cuerpo: la rama de «culpa nuestra»
-        // quedaba en código muerto y un despliegue roto decía «vuelve en un minuto»
-        // para siempre. Un corte de red de verdad sigue rechazando y dando `null`.
-        ignoreResponseError: true,
-        body: { secret: config.turnstileSecret, response: cuerpo.turnstile ?? '', remoteip: ip },
-      },
-    ).catch(() => null)
+    // La llamada vive en `server/utils/turnstile.ts` para que se pueda PROBAR: es
+    // donde estaba el defecto —`siteverify` responde 400 y el cuerpo se perdía— y
+    // aquí, en línea, no había forma de ejercitarla sin romper producción.
+    const { exito, codigos } = await verificarToken(
+      config.turnstileSecret,
+      cuerpo.turnstile ?? '',
+      ip,
+    )
 
-    if (!r?.success) {
-      const codigos = codigosDeRespuesta(r)
+    if (!exito) {
       const fallo = clasificarFalloTurnstile(codigos)
 
       if (fallo.registrar) {
@@ -200,10 +191,12 @@ export default defineEventHandler(async (evento) => {
         to: [config.public.correoAviso],
         reply_to: correo,
         subject: `[enerby.dev] ${tipo} · ${nombre}`,
-        // Los campos YA LIMPIOS, no los crudos: con los crudos se pueden falsificar
-        // líneas del aviso metiendo saltos de línea, y un campo enorme puede hacer
-        // fallar el envío — cuyo error se traga el `.catch` de abajo, así que el
-        // mensaje entraría en la base y nadie se enteraría.
+        // Los campos pasados por `unaLinea`, que SÍ borra los saltos internos: con
+        // los crudos se falsifican líneas del aviso, y con `limpiar` a secas
+        // también, porque `trim` solo toca los extremos. Además el recorte evita
+        // que un campo enorme haga fallar el envío — cuyo error se traga el
+        // `.catch` de abajo, así que el mensaje entraría en la base sin que nadie
+        // se enterara.
         text: [
           `De: ${nombre} <${correo}>`,
           empresa ? `Empresa: ${empresa}` : null,

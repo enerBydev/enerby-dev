@@ -50,23 +50,83 @@ const REINTENTABLE = [SIN_RESPUESTA, 'internal-error']
 const TOKEN_MUERTO = ['timeout-or-duplicate', 'invalid-input-response', 'missing-input-response']
 
 /**
- * Los códigos de una respuesta de `siteverify`, o el centinela si no hubo respuesta.
+ * Los códigos de una respuesta de `siteverify`, o el centinela si no hubo respuesta
+ * USABLE.
  *
- * ═══ LA COSTURA DONDE VIVÍA EL DEFECTO ═══
+ * ═══ POR QUÉ EL PARÁMETRO ES `unknown` Y NO UN TIPO ═══
  *
- * `siteverify` responde **HTTP 400**, no 200, para los errores de clave secreta. Con
- * un `$fetch` normal eso LANZA, el cuerpo se pierde, y la rama de «culpa nuestra»
- * quedaba en código muerto: el despliegue mal configurado devolvía «vuelve en un
- * minuto» para siempre y el log decía `sin-respuesta`, señalando un corte de red que
- * no había ocurrido. Un fallo que nadie reporta porque parece transitorio.
+ * Porque lo que llega de la red no es de fiar, y declararlo con forma es una mentira
+ * que el compilador se cree. La versión anterior lo tipaba
+ * `{ 'error-codes'?: string[] } | null` y con eso:
  *
- * Se arregla con `ignoreResponseError: true` en la llamada —para que un 400 resuelva
- * con su cuerpo— y esta función es la que separa «respondió con errores» de «no
- * respondió». Se prueba: las diez pruebas de la clasificación pasaban en verde sobre
- * un camino que en producción no se recorría nunca.
+ *   - un cuerpo **HTML** (un 502 del edge de Cloudflare) daba `[]` → el genérico →
+ *     «No se pudo verificar que no eres un bot» a TODO el que enviara el formulario
+ *     durante un incidente que no tenía nada que ver con él;
+ *   - un `error-codes` que fuera cadena en vez de array reventaba con
+ *     `codigos.some is not a function` → 500.
+ *
+ * Con `unknown` hay que comprobar, y comprobar es justo lo que faltaba. Cualquier
+ * cosa que no sea un objeto es «no respondió de forma útil», que es un 503
+ * transitorio con `Retry-After` — nunca una acusación.
  */
-export function codigosDeRespuesta(r: { 'error-codes'?: string[] } | null): string[] {
-  return r ? (r['error-codes'] ?? []) : [SIN_RESPUESTA]
+export function codigosDeRespuesta(r: unknown): string[] {
+  if (r === null || typeof r !== 'object') return [SIN_RESPUESTA]
+  const codigos = (r as { 'error-codes'?: unknown })['error-codes']
+  return Array.isArray(codigos) ? codigos.filter((c): c is string => typeof c === 'string') : []
+}
+
+export const URL_SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
+
+export interface VerificacionTurnstile {
+  exito: boolean
+  codigos: string[]
+}
+
+/**
+ * Pregunta a `siteverify` si el token vale. ESTA función es la costura.
+ *
+ * ═══ POR QUÉ ESTÁ AQUÍ Y NO EN LÍNEA EN EL ENDPOINT ═══
+ *
+ * Porque el defecto vivía exactamente aquí y ninguna prueba podía verlo. `siteverify`
+ * responde **HTTP 400**, no 200, para los errores de clave secreta —medido contra el
+ * servicio real: `invalid-input-secret` y `missing-input-secret` son 400, todo lo
+ * demás es 200—. Con el `$fetch` de Nitro eso LANZA, el cuerpo se pierde, y la rama
+ * de «esto es culpa mía» quedaba en código muerto: un despliegue mal configurado
+ * decía «vuelve en un minuto» para siempre, señalando un corte de red que no existía.
+ *
+ * Con la función extraída y el parámetro `url`, una prueba levanta un `node:http` que
+ * responde 400 con JSON y comprueba que el código llega. Antes había tres pruebas
+ * bajo el título «la costura donde vivía el defecto» que en realidad ejercitaban
+ * `codigosDeRespuesta`, aguas abajo: quitar el arreglo las dejaba en VERDE. Eso lo
+ * midió una revisión adversarial, y tenía razón.
+ *
+ * ═══ POR QUÉ `fetch` NATIVO Y NO `$fetch` ═══
+ *
+ * `$fetch` parsea según el `content-type` de la respuesta, así que ante un cuerpo que
+ * no sea JSON devuelve una CADENA, y una cadena pasa por cualquier comprobación de
+ * «hay respuesta». Con `fetch` el parseo lo hacemos aquí: si el cuerpo no es JSON,
+ * `json()` rechaza y eso es un fallo de transporte, que es lo que de verdad es.
+ * Además desaparece la necesidad de `ignoreResponseError`, que era una opción fácil
+ * de borrar en un refactor sin que nada se pusiera rojo.
+ */
+export async function verificarToken(
+  secreto: string,
+  token: string,
+  ip: string,
+  url: string = URL_SITEVERIFY,
+): Promise<VerificacionTurnstile> {
+  const respuesta = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ secret: secreto, response: token, remoteip: ip }),
+  }).catch(() => null)
+
+  if (!respuesta) return { exito: false, codigos: [SIN_RESPUESTA] }
+
+  const datos: unknown = await respuesta.json().catch(() => null)
+  if (datos === null || typeof datos !== 'object') return { exito: false, codigos: [SIN_RESPUESTA] }
+  if ((datos as { success?: unknown }).success === true) return { exito: true, codigos: [] }
+  return { exito: false, codigos: codigosDeRespuesta(datos) }
 }
 
 /**
