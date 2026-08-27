@@ -200,21 +200,49 @@ for (const nombreMotor of MOTORES) {
 // es una regla del servidor, no de una página.
 if (BASE.includes('enerby.dev') || BASE.includes('pages.dev')) {
   // Un contexto de peticiones, no un navegador: esto son códigos HTTP, no páginas.
-  // (La primera versión reutilizaba `browser`, que vive DENTRO del bucle de motores
-  // y ya no existe aquí. No falló en local porque este bloque se salta cuando el
-  // recorrido apunta a localhost — solo se vio ejecutándolo contra producción.)
-  const api = await request.newContext({ ignoreHTTPSErrors: false })
-  for (const host of ['https://www.enerby.dev', 'https://enerbydev.pages.dev']) {
-    for (const ruta of ['/panel', '/api/panel/contenido']) {
-      const r = await api.get(host + ruta, { maxRedirects: 0 }).catch(() => null)
-      const codigo = r?.status() ?? 0
-      // 404 (el guardia del servidor) o 302 (Access delante) valen. Un 200 significa
-      // que la puerta se está sirviendo a quien pase.
-      const bien = codigo === 404 || codigo === 302
-      if (!bien) fallos++
-      console.log(`${'guardia'.padEnd(8)} ${(host.replace('https://', '') + ruta).padEnd(34)} ${bien ? 'OK ' : 'MAL'} HTTP ${codigo}`)
-    }
+  const api = await request.newContext()
+
+  // ── los tres dominios, y lo que debe hacer cada uno ────────────────────────
+  //
+  // Se comprueba SIN sesión de Access: es lo que ve cualquiera que llegue.
+  //
+  //   apex        el sitio, y el panel detrás de Access (302 al login)
+  //   www         redirige TODO al apex (301) — un sitio, un dominio
+  //   pages.dev   sirve el sitio, y el panel detrás de Access (302)
+  //
+  // Un 200 en cualquier /panel significaría que la puerta se sirve a quien pase.
+  const casos = [
+    ['https://enerby.dev/', [200], 'el apex sirve el sitio'],
+    ['https://enerby.dev/panel', [302], 'el panel del apex, tras Access'],
+    ['https://enerby.dev/api/panel/contenido', [302], 'la api del apex, tras Access'],
+    ['https://www.enerby.dev/', [301], 'www redirige al apex'],
+    ['https://www.enerby.dev/servicios/', [301], 'www redirige en cualquier ruta'],
+    ['https://www.enerby.dev/panel', [301, 302], 'www no sirve el panel'],
+    ['https://enerbydev.pages.dev/', [200], 'pages.dev sirve el sitio'],
+    ['https://enerbydev.pages.dev/panel', [302, 404], 'pages.dev no sirve el panel a nadie'],
+    ['https://enerbydev.pages.dev/api/panel/contenido', [302, 404], 'ni su api'],
+  ]
+
+  for (const [url, esperados, que] of casos) {
+    const r = await api.get(url, { maxRedirects: 0 }).catch(() => null)
+    const codigo = r?.status() ?? 0
+    const bien = esperados.includes(codigo)
+    if (!bien) fallos++
+    console.log(
+      `${'dominios'.padEnd(8)} ${que.padEnd(38)} ${bien ? 'OK ' : 'MAL'} HTTP ${codigo}` +
+        (bien ? '' : ` (esperaba ${esperados.join(' o ')})`),
+    )
   }
+
+  // Que la redirección de www conserve la ruta y la consulta: un 301 que tira
+  // todo el mundo a la portada pierde el enlace que alguien acaba de pulsar.
+  const r = await api.get('https://www.enerby.dev/proyectos/oc-diagdoc/?x=1', { maxRedirects: 0 })
+    .catch(() => null)
+  const destino = r?.headers()?.location ?? ''
+  const conserva = destino === 'https://enerby.dev/proyectos/oc-diagdoc/?x=1'
+  if (!conserva) fallos++
+  console.log(`${'dominios'.padEnd(8)} ${'www conserva ruta y consulta'.padEnd(38)} ${conserva ? 'OK ' : 'MAL'} ${destino}`)
+
   await api.dispose()
 }
 
