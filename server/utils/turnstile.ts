@@ -23,8 +23,17 @@
 /** Nuestra: el despliegue está mal. Fallan TODOS los envíos hasta que se arregle. */
 const CULPA_NUESTRA = ['invalid-input-secret', 'missing-input-secret', 'bad-request']
 
+/**
+ * Cuando `siteverify` no contesta.
+ *
+ * Vive aquí, exportado, porque el endpoint también lo necesita: tenerlo escrito a
+ * mano en los dos sitios es un literal mágico duplicado, y renombrarlo en uno
+ * dejaría las pruebas verdes mientras producción cae al genérico de «no eres un bot».
+ */
+export const SIN_RESPUESTA = 'sin-respuesta'
+
 /** De nadie: algo transitorio. Reintentar sirve de verdad. */
-const REINTENTABLE = ['sin-respuesta', 'internal-error']
+const REINTENTABLE = [SIN_RESPUESTA, 'internal-error']
 
 /**
  * El token no vale: caducado, ya usado, o nunca llegó.
@@ -38,11 +47,38 @@ const REINTENTABLE = ['sin-respuesta', 'internal-error']
  * Es exactamente lo que pasaba cuando a `enerbydev.pages.dev` le faltaba estar en
  * la lista de dominios, y entonces el visitante recibía la acusación de bot.
  */
-const TOKEN_MUERTO = [
-  'timeout-or-duplicate',
-  'invalid-input-response',
-  'missing-input-response',
-]
+const TOKEN_MUERTO = ['timeout-or-duplicate', 'invalid-input-response', 'missing-input-response']
+
+/**
+ * Los códigos de una respuesta de `siteverify`, o el centinela si no hubo respuesta.
+ *
+ * ═══ LA COSTURA DONDE VIVÍA EL DEFECTO ═══
+ *
+ * `siteverify` responde **HTTP 400**, no 200, para los errores de clave secreta. Con
+ * un `$fetch` normal eso LANZA, el cuerpo se pierde, y la rama de «culpa nuestra»
+ * quedaba en código muerto: el despliegue mal configurado devolvía «vuelve en un
+ * minuto» para siempre y el log decía `sin-respuesta`, señalando un corte de red que
+ * no había ocurrido. Un fallo que nadie reporta porque parece transitorio.
+ *
+ * Se arregla con `ignoreResponseError: true` en la llamada —para que un 400 resuelva
+ * con su cuerpo— y esta función es la que separa «respondió con errores» de «no
+ * respondió». Se prueba: las diez pruebas de la clasificación pasaban en verde sobre
+ * un camino que en producción no se recorría nunca.
+ */
+export function codigosDeRespuesta(r: { 'error-codes'?: string[] } | null): string[] {
+  return r ? (r['error-codes'] ?? []) : [SIN_RESPUESTA]
+}
+
+/**
+ * ¿Hay que cerrar el formulario por no tener clave secreta?
+ *
+ * Sacado aquí para poder probarlo: es la decisión más peligrosa del endpoint —sin
+ * ella el formulario acepta cualquier cosa y escribe en la base de producción— y
+ * estaba en línea, sin más guardián que acordarse de construir y hacer un curl.
+ */
+export function debeCerrarSinSecreto(secreto: string, esDesarrollo: boolean): boolean {
+  return !secreto && !esDesarrollo
+}
 
 export interface FalloTurnstile {
   statusCode: number

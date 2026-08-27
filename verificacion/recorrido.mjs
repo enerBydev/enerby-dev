@@ -144,7 +144,9 @@ for (const nombreMotor of MOTORES) {
         // El 0.86 sale del rootMargin del observador, que recorta el 12 % inferior.
         pendientes: [...document.querySelectorAll('.revelar-listo')].filter((e) => {
           const b = e.getBoundingClientRect()
-          return !e.classList.contains('revelar-dentro') && b.top < innerHeight * 0.86 && b.bottom > 0
+          return (
+            !e.classList.contains('revelar-dentro') && b.top < innerHeight * 0.86 && b.bottom > 0
+          )
         }).length,
         // Un borde que cae a currentColor es blanco. Es el defecto nº 1.
         // La hoja del CV queda fuera: es clara A PROPÓSITO —un CV se imprime— y
@@ -154,9 +156,7 @@ for (const nombreMotor of MOTORES) {
           if (e.closest('#hoja')) return false
           const c = getComputedStyle(e)
           return (
-            c.borderTopWidth !== '0px' &&
-            c.borderTopColor === 'rgb(233, 255, 255)' &&
-            visible(e)
+            c.borderTopWidth !== '0px' && c.borderTopColor === 'rgb(233, 255, 255)' && visible(e)
           )
         }).length,
       }
@@ -173,9 +173,15 @@ for (const nombreMotor of MOTORES) {
     if (!ok) fallos++
 
     const sufijo = ajenos.length ? ` (+${ajenos.length} de terceros)` : ''
-    console.log(`${nombreMotor.padEnd(8)} ${nombre.padEnd(11)} ${ok ? 'OK ' : 'MAL'}${sufijo} ${JSON.stringify(m)}`)
-    errores.slice(0, 4).forEach((e) => console.log(`         console.error: ${e.slice(0, 170)}`))
-    ajenos.slice(0, 2).forEach((e) => console.log(`         (de terceros) ${e.slice(0, 120)}`))
+    console.log(
+      `${nombreMotor.padEnd(8)} ${nombre.padEnd(11)} ${ok ? 'OK ' : 'MAL'}${sufijo} ${JSON.stringify(m)}`,
+    )
+    errores.slice(0, 4).forEach((e) => {
+      console.log(`         console.error: ${e.slice(0, 170)}`)
+    })
+    ajenos.slice(0, 2).forEach((e) => {
+      console.log(`         (de terceros) ${e.slice(0, 120)}`)
+    })
 
     await page.screenshot({ path: `${DIR}/${nombreMotor}-${nombre}.png` })
     await page.close()
@@ -206,7 +212,9 @@ for (const nombreMotor of MOTORES) {
     const c = getComputedStyle(p)
     // Un panel de navegación translúcido deja competir dos textos y no se lee ninguno.
     const alfa = c.backgroundColor.match(/[\d.]+\)$/)
-    return { opaco: !c.backgroundColor.startsWith('rgba') || Number(alfa?.[0].slice(0, -1)) >= 0.99 }
+    return {
+      opaco: !c.backgroundColor.startsWith('rgba') || Number(alfa?.[0].slice(0, -1)) >= 0.99,
+    }
   })
   await mov.screenshot({ path: `${DIR}/${nombreMotor}-movil-menu.png` })
 
@@ -215,7 +223,9 @@ for (const nombreMotor of MOTORES) {
   console.log(
     `${nombreMotor.padEnd(8)} ${'móvil'.padEnd(11)} ${okMov ? 'OK ' : 'MAL'}${ajenosMov.length ? ` (+${ajenosMov.length} de terceros)` : ''} ${JSON.stringify({ ...mm, ...panel })} errores=${errMov.length}`,
   )
-  errMov.slice(0, 3).forEach((e) => console.log(`         console.error: ${e.slice(0, 170)}`))
+  errMov.slice(0, 3).forEach((e) => {
+    console.log(`         console.error: ${e.slice(0, 170)}`)
+  })
 
   await browser.close()
 }
@@ -265,12 +275,15 @@ if (BASE.includes('enerby.dev') || BASE.includes('pages.dev')) {
 
   // Que la redirección de www conserve la ruta y la consulta: un 301 que tira
   // todo el mundo a la portada pierde el enlace que alguien acaba de pulsar.
-  const r = await api.get('https://www.enerby.dev/proyectos/oc-diagdoc/?x=1', { maxRedirects: 0 })
+  const r = await api
+    .get('https://www.enerby.dev/proyectos/oc-diagdoc/?x=1', { maxRedirects: 0 })
     .catch(() => null)
   const destino = r?.headers()?.location ?? ''
   const conserva = destino === 'https://enerby.dev/proyectos/oc-diagdoc/?x=1'
   if (!conserva) fallos++
-  console.log(`${'dominios'.padEnd(8)} ${'www conserva ruta y consulta'.padEnd(38)} ${conserva ? 'OK ' : 'MAL'} ${destino}`)
+  console.log(
+    `${'dominios'.padEnd(8)} ${'www conserva ruta y consulta'.padEnd(38)} ${conserva ? 'OK ' : 'MAL'} ${destino}`,
+  )
 
   await api.dispose()
 }

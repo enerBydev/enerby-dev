@@ -11,7 +11,12 @@
  */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { clasificarFalloTurnstile } from '../server/utils/turnstile.ts'
+import {
+  clasificarFalloTurnstile,
+  codigosDeRespuesta,
+  debeCerrarSinSecreto,
+  SIN_RESPUESTA,
+} from '../server/utils/turnstile.ts'
 
 describe('clasificarFalloTurnstile', () => {
   it('la clave secreta equivocada es culpa nuestra, no del visitante', () => {
@@ -70,5 +75,60 @@ describe('clasificarFalloTurnstile', () => {
 
   it('sin códigos no revienta', () => {
     assert.equal(clasificarFalloTurnstile([]).statusCode, 400)
+  })
+
+  it('una petición mal formada también es culpa nuestra', () => {
+    assert.equal(clasificarFalloTurnstile(['bad-request']).statusCode, 503)
+  })
+
+  it('lo que es culpa nuestra NO pide reintentar', () => {
+    // Un `Retry-After` sobre un fallo permanente invita a reintentar para siempre.
+    assert.equal(clasificarFalloTurnstile(['invalid-input-secret']).reintentarEn, undefined)
+  })
+
+  it('un token muerto NO se registra: es la propiedad antispam del log', () => {
+    // El endpoint es público y sin límite de tasa: registrar cada token caducado
+    // es amplificación de logs gratis para quien la provoque.
+    for (const c of ['timeout-or-duplicate', 'invalid-input-response', 'missing-input-response']) {
+      assert.equal(clasificarFalloTurnstile([c]).registrar, false, c)
+    }
+  })
+})
+
+describe('codigosDeRespuesta · la costura donde vivía el defecto', () => {
+  it('sin respuesta devuelve el centinela', () => {
+    // `siteverify` caído, o un corte de red: `$fetch` rechaza y llega `null`.
+    assert.deepEqual(codigosDeRespuesta(null), [SIN_RESPUESTA])
+  })
+
+  it('una respuesta 400 con códigos SÍ llega al clasificador', () => {
+    // Éste es el caso que estaba roto: siteverify responde 400 —no 200— para los
+    // errores de clave, `$fetch` lanzaba, el cuerpo se perdía y la rama de «culpa
+    // nuestra» era código muerto. Con `ignoreResponseError` el cuerpo llega aquí.
+    const codigos = codigosDeRespuesta({ 'error-codes': ['invalid-input-secret'] })
+    assert.deepEqual(codigos, ['invalid-input-secret'])
+    assert.equal(clasificarFalloTurnstile(codigos).statusCode, 503)
+    assert.match(clasificarFalloTurnstile(codigos).message, /por mi parte/)
+  })
+
+  it('una respuesta sin el campo de códigos no revienta', () => {
+    assert.deepEqual(codigosDeRespuesta({}), [])
+  })
+})
+
+describe('debeCerrarSinSecreto', () => {
+  it('sin secreto y fuera de desarrollo: se cierra', () => {
+    // Es la decisión más peligrosa del endpoint: sin ella el formulario acepta
+    // cualquier cosa y escribe en la base de producción.
+    assert.equal(debeCerrarSinSecreto('', false), true)
+  })
+
+  it('sin secreto pero en desarrollo: se deja pasar', () => {
+    assert.equal(debeCerrarSinSecreto('', true), false)
+  })
+
+  it('con secreto no se cierra, esté donde esté', () => {
+    assert.equal(debeCerrarSinSecreto('abc', false), false)
+    assert.equal(debeCerrarSinSecreto('abc', true), false)
   })
 })

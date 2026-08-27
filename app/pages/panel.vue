@@ -14,9 +14,10 @@
 
   ═══ LA CERRADURA ═══
 
-  NO HAY CONTRASEÑA QUE TECLEAR. Cloudflare Access va delante de /panel y de
-  /api/panel: entras con tu correo, Access te deja pasar y le adjunta a cada
-  petición un JWT firmado que el servidor verifica. Por eso la página intenta
+  NO HAY CONTRASEÑA QUE TECLEAR. Cloudflare Access va delante de /panel, y todo el
+  panel cuelga de ahí —su API incluida, en /panel/api/*— para que una sola
+  aplicación lo cubra y baste una sesión: entras con tu correo, Access te deja pasar
+  y le adjunta a cada petición un JWT firmado que el servidor verifica. Por eso la página intenta
   cargar el contenido SIN pedir nada, y solo enseña el formulario de token si esa
   vía falla — que en la práctica solo ocurre en desarrollo local, donde no hay
   Access delante.

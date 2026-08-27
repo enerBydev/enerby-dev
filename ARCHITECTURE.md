@@ -112,6 +112,12 @@ Las tres producen HTML y CSS válidos. Ninguna se ve leyendo el código.
 | Capa | Cuándo | Qué caza |
 |---|---|---|
 | `just ci` | antes de cada commit, y en CI | que compila, tipa, no filtra secretos, no usa sintaxis obsoleta, y que la lógica que un navegador no puede ejercitar hace lo que dice |
+
+**`just probar` no puede estar verde por vacío.** `node --test` con un patrón que no casa
+nada **sale cero**: renombrar la carpeta, mover un archivo o una errata en el patrón dejarían
+el gate verde sin probar nada. La receta cuenta los archivos y falla si no hay ninguno — es
+la misma doctrina que el `failOnError` del prerender, aplicada al sitio donde más fácil es
+engañarse.
 | `just antes-de-subir` | antes de cada despliegue | el **síntoma visible**: bordes blancos, iconos desbocados, contenido invisible, desborde horizontal, errores de consola — en Firefox **y** Chromium |
 
 La división importa y está medida, no supuesta. Se probó rompiendo `bg-filete-suave` en un
@@ -278,6 +284,14 @@ fallo que nadie reporta porque parece culpa suya. El reparto vive en `server/uti
 (`internal-error`, o que `siteverify` no responda) es un 503 con `Retry-After`; y lo del
 token (`invalid-input-response`, `timeout-or-duplicate`, `missing-input-response`) es un
 400 que dice que caducó y que reintentar sirve.
+
+**`siteverify` responde 400, no 200, para los errores de clave secreta.** Sin
+`ignoreResponseError: true`, `$fetch` lanzaba, el cuerpo se perdía y la rama de «culpa
+nuestra» quedaba en **código muerto**: un despliegue mal configurado respondía «vuelve en un
+minuto» para siempre y el log culpaba a un corte de red que no había ocurrido. Es el mismo
+fallo que este código existe para evitar, con otro disfraz — y peor, porque parece
+transitorio y nadie lo reporta. Lo cubre ahora una prueba de la **costura**, no solo de la
+función: las diez primeras pasaban en verde sobre un camino que en producción no se recorría.
 
 Es pura **porque esta rama no se puede ejercitar desde fuera**: Turnstile rechaza
 navegadores automatizados, así que no hay forma de provocar un `invalid-input-secret` real

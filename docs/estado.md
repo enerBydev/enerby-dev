@@ -169,6 +169,31 @@ aparece—, la sitekey servida coincide con el widget y el secreto es el suyo.
 rechaza navegadores automatizados a propósito — `render` se ejecuta y reserva su hueco de
 73 px, pero el iframe no llega. Es la prueba de que funciona, no de que falle.
 
+### v9 — 2026-08-27 · lo que dos revisiones adversariales encontraron
+
+Dos revisiones con el agente `grill` sobre trabajo que yo daba por bueno. Encontraron seis
+cosas serias; verifiqué las seis antes de aceptarlas y las seis eran ciertas.
+
+1. **Mi diagnóstico del campo de dinero era erróneo**, y la prueba que añadí **no podía
+   ponerse roja** — comprobado: pasaba en verde contra el código defectuoso. La causa real
+   era la hidratación, que repinta la prop `value` de los `<input>` con el estado inicial y
+   borra lo tecleado antes. Medido contra producción, tres de tres.
+2. **La rama de «culpa nuestra» de Turnstile era código muerto**: `siteverify` responde
+   **400**, no 200, para los errores de clave, así que `$fetch` lanzaba y el cuerpo se
+   perdía. Un despliegue roto decía «vuelve en un minuto» para siempre.
+3. **`if (config.turnstileSecret)` era un fail-open**: un entorno sin la variable aceptaba
+   cualquier envío y escribía en la base de producción. Y mi comentario afirmaba cubrir
+   justo ese caso.
+4. **`just probar` salía verde con cero pruebas.**
+5. `Delete` sobre un separador dejaba a la persona pulsando sin avanzar; faltaba guarda de
+   composición IME; un cero producía «$0 MXN» en la base.
+6. El recorrido vigilaba una ruta del panel que dejó de existir, y la documentación se
+   contradecía en tres sitios.
+
+**La lección**: lo que más costó no fue arreglar, fue descubrir que dos de mis
+verificaciones no verificaban nada. Una prueba que pasa contra el código roto es peor que no
+tener prueba, porque además da permiso para dejar de mirar.
+
 Pendiente, y por qué no está:
 
 - [ ] **BLOQUEANTE — reemitir el token de GitHub con `Contents: Read and write`.** El actual

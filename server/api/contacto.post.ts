@@ -38,16 +38,24 @@ const TIPOS = ['sitio', 'app', 'api', 'automatizacion', 'rendimiento', 'infra', 
 const LARGO_MAX = 4000
 
 /**
- * Un aviso por isolate, no uno por petición.
+ * Un aviso por minuto y por mensaje, no uno por petición.
  *
  * El endpoint es público y no tiene límite de tasa: con la configuración rota y un
  * bot insistiendo, un `console.error` por petición es amplificación de logs gratis
- * para quien la provoque. Lo que importa es enterarse, no contar cuántas veces.
+ * para quien la provoque.
+ *
+ * Pero «una vez y nunca más» borra justo lo que hace falta para diagnosticar un
+ * fallo TRANSITORIO: un corte de una hora dejaría una sola línea, sin duración ni
+ * frecuencia. Una ventana de un minuto acota el ruido y conserva la forma del
+ * problema. (El estado es por isolate, y Cloudflare crea y recicla muchos: esto
+ * acota, no garantiza.)
  */
-let yaAvisado = ''
+const ultimoAviso = new Map<string, number>()
 function avisarUnaVez(mensaje: string) {
-  if (yaAvisado === mensaje) return
-  yaAvisado = mensaje
+  const ahora = Date.now()
+  const previo = ultimoAviso.get(mensaje) ?? 0
+  if (ahora - previo < 60_000) return
+  ultimoAviso.set(mensaje, ahora)
   console.error(mensaje)
 }
 
@@ -67,6 +75,11 @@ export default defineEventHandler(async (evento) => {
   const nombre = limpiar(cuerpo.nombre, 120)
   const correo = limpiar(cuerpo.correo, 200)
   const mensaje = limpiar(cuerpo.mensaje, LARGO_MAX)
+  // Se limpian AQUÍ y se usan en los dos sitios —la base y el aviso—: tenerlos
+  // limpios en uno y crudos en el otro es como no limpiarlos.
+  const empresa = limpiar(cuerpo.empresa, 160)
+  const plazo = limpiar(cuerpo.plazo, 80)
+  const presupuesto = limpiar(cuerpo.presupuesto, 80)
   const tipo = TIPOS.includes(limpiar(cuerpo.tipo, 40)) ? limpiar(cuerpo.tipo, 40) : 'otro'
 
   if (!nombre || !correo || !mensaje) {
@@ -79,7 +92,10 @@ export default defineEventHandler(async (evento) => {
     throw createError({ statusCode: 400, message: 'Ese correo no parece válido.' })
   }
   if (mensaje.length < 20) {
-    throw createError({ statusCode: 400, message: 'Cuéntame un poco más: al menos veinte caracteres.' })
+    throw createError({
+      statusCode: 400,
+      message: 'Cuéntame un poco más: al menos veinte caracteres.',
+    })
   }
 
   const config = useRuntimeConfig(evento)
@@ -101,16 +117,16 @@ export default defineEventHandler(async (evento) => {
   //
   // En desarrollo local sí se salta: ahí no hay secreto y exigirlo haría imposible
   // trabajar el formulario.
-  if (!config.turnstileSecret) {
-    if (!import.meta.dev) {
-      avisarUnaVez('[contacto] Sin NUXT_TURNSTILE_SECRET: el formulario se cierra')
-      throw createError({
-        statusCode: 503,
-        message:
-          'El formulario está mal configurado por mi parte, no por la tuya. Escríbeme al correo que hay debajo y lo arreglo.',
-      })
-    }
-  } else {
+  if (debeCerrarSinSecreto(config.turnstileSecret, import.meta.dev)) {
+    avisarUnaVez('[contacto] Sin NUXT_TURNSTILE_SECRET: el formulario se cierra')
+    throw createError({
+      statusCode: 503,
+      message:
+        'El formulario está mal configurado por mi parte, no por la tuya. Escríbeme al correo que hay debajo y lo arreglo.',
+    })
+  }
+
+  if (config.turnstileSecret) {
     const ip = getRequestHeader(evento, 'cf-connecting-ip') ?? ''
     // No se falsifica la forma de la respuesta con un código inventado: un fallo de
     // transporte es `null`, y así el tipo no miente sobre de dónde vino el dato.
@@ -118,12 +134,17 @@ export default defineEventHandler(async (evento) => {
       'https://challenges.cloudflare.com/turnstile/v0/siteverify',
       {
         method: 'POST',
+        // `siteverify` responde 400 —no 200— para los errores de clave secreta, y sin
+        // esto `$fetch` lanzaría y perdería el cuerpo: la rama de «culpa nuestra»
+        // quedaba en código muerto y un despliegue roto decía «vuelve en un minuto»
+        // para siempre. Un corte de red de verdad sigue rechazando y dando `null`.
+        ignoreResponseError: true,
         body: { secret: config.turnstileSecret, response: cuerpo.turnstile ?? '', remoteip: ip },
       },
     ).catch(() => null)
 
     if (!r?.success) {
-      const codigos = r ? (r['error-codes'] ?? []) : ['sin-respuesta']
+      const codigos = codigosDeRespuesta(r)
       const fallo = clasificarFalloTurnstile(codigos)
 
       if (fallo.registrar) {
@@ -156,10 +177,10 @@ export default defineEventHandler(async (evento) => {
       creado,
       nombre,
       correo,
-      limpiar(cuerpo.empresa, 160) || null,
+      empresa || null,
       tipo,
-      limpiar(cuerpo.plazo, 80) || null,
-      limpiar(cuerpo.presupuesto, 80) || null,
+      plazo || null,
+      presupuesto || null,
       mensaje,
       getRequestHeader(evento, 'referer') ?? null,
       getRequestHeader(evento, 'cf-ipcountry') ?? null,
@@ -179,12 +200,16 @@ export default defineEventHandler(async (evento) => {
         to: [config.public.correoAviso],
         reply_to: correo,
         subject: `[enerby.dev] ${tipo} · ${nombre}`,
+        // Los campos YA LIMPIOS, no los crudos: con los crudos se pueden falsificar
+        // líneas del aviso metiendo saltos de línea, y un campo enorme puede hacer
+        // fallar el envío — cuyo error se traga el `.catch` de abajo, así que el
+        // mensaje entraría en la base y nadie se enteraría.
         text: [
           `De: ${nombre} <${correo}>`,
-          cuerpo.empresa ? `Empresa: ${cuerpo.empresa}` : null,
+          empresa ? `Empresa: ${empresa}` : null,
           `Tipo: ${tipo}`,
-          cuerpo.plazo ? `Plazo: ${cuerpo.plazo}` : null,
-          cuerpo.presupuesto ? `Presupuesto: ${cuerpo.presupuesto}` : null,
+          plazo ? `Plazo: ${plazo}` : null,
+          presupuesto ? `Presupuesto: ${presupuesto}` : null,
           '',
           mensaje,
         ]
