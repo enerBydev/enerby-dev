@@ -51,7 +51,7 @@
  * el package.json lo fija sin rango (`1.61.1`, no `^1.61.1`): un `^` deja que un
  * `pnpm update` rompa el recorrido sin tocar una línea de código.
  */
-import { chromium, firefox } from 'playwright'
+import { chromium, firefox, request } from 'playwright'
 
 const BASE = (process.env.BASE || 'http://127.0.0.1:8099').replace(/\/$/, '')
 const DIR = process.env.DIR || './verificacion/capturas'
@@ -199,19 +199,23 @@ for (const nombreMotor of MOTORES) {
 // ahí a cualquiera. Se comprueba SIEMPRE, aunque el recorrido apunte a local:
 // es una regla del servidor, no de una página.
 if (BASE.includes('enerby.dev') || BASE.includes('pages.dev')) {
-  const pagina = await browser.newPage()
+  // Un contexto de peticiones, no un navegador: esto son códigos HTTP, no páginas.
+  // (La primera versión reutilizaba `browser`, que vive DENTRO del bucle de motores
+  // y ya no existe aquí. No falló en local porque este bloque se salta cuando el
+  // recorrido apunta a localhost — solo se vio ejecutándolo contra producción.)
+  const api = await request.newContext({ ignoreHTTPSErrors: false })
   for (const host of ['https://www.enerby.dev', 'https://enerbydev.pages.dev']) {
     for (const ruta of ['/panel', '/api/panel/contenido']) {
-      const r = await pagina.request.get(host + ruta, { maxRedirects: 0 }).catch(() => null)
+      const r = await api.get(host + ruta, { maxRedirects: 0 }).catch(() => null)
       const codigo = r?.status() ?? 0
-      // 404 (el guardia) o 302 (Access delante) valen; un 200 significa que la
-      // puerta se está sirviendo a quien pase.
+      // 404 (el guardia del servidor) o 302 (Access delante) valen. Un 200 significa
+      // que la puerta se está sirviendo a quien pase.
       const bien = codigo === 404 || codigo === 302
       if (!bien) fallos++
       console.log(`${'guardia'.padEnd(8)} ${(host.replace('https://', '') + ruta).padEnd(34)} ${bien ? 'OK ' : 'MAL'} HTTP ${codigo}`)
     }
   }
-  await pagina.close()
+  await api.dispose()
 }
 
 console.log(fallos === 0 ? '\nRECORRIDO: TODO OK' : `\nRECORRIDO: ${fallos} PROBLEMAS`)
