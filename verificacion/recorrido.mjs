@@ -59,6 +59,25 @@ const MOTORES = (process.env.MOTORES || 'firefox,chromium').split(',')
 
 // El selector es la prueba de que la página montó, y no es el mismo en todas: el
 // CV usa un armazón propio sin la cabecera del sitio, así que no tiene #contenido.
+/**
+ * Qué error NO es de este sitio.
+ *
+ * El beacon de Cloudflare Web Analytics solo acepta el host REGISTRADO: en cualquier
+ * dominio de preview su POST a /cdn-cgi/rum se rechaza sin CORS. En producción el
+ * mismo beacon responde 204, así que no es un fallo del sitio — pero sin este filtro
+ * toda verificación de un preview saldría roja para siempre, y un gate que siempre
+ * falla deja de leerse. Lo mismo con el iframe de Turnstile y con los avisos de
+ * fuentes que ese iframe provoca.
+ *
+ * Vive aquí, en un solo sitio, porque el bucle de páginas y el de móvil lo usan los
+ * dos: dos listas de «esto no es nuestro» se desincronizan, y la que se olvide dará
+ * rojos falsos.
+ */
+const esAjeno = (url, texto) =>
+  url.includes('challenges.cloudflare.com') ||
+  /downloadable font:/i.test(texto) ||
+  /cloudflareinsights\.com/i.test(texto)
+
 const paginas = [
   ['portada', '/', '#contenido'],
   ['portafolio', '/portafolio/', '#contenido'],
@@ -89,14 +108,10 @@ for (const nombreMotor of MOTORES) {
     // CORS. Medido: en producción ese mismo beacon responde 204, así que no es un
     // fallo del sitio — pero sin este filtro toda verificación de un preview saldría
     // roja para siempre, y un gate que siempre falla deja de leerse.
-    const ajeno = (url, texto) =>
-      url.includes('challenges.cloudflare.com') ||
-      /downloadable font:/i.test(texto) ||
-      /cloudflareinsights\.com/i.test(texto)
     page.on('console', (m) => {
       if (m.type() !== 'error') return
       const texto = m.text()
-      ;(ajeno(m.location()?.url ?? '', texto) ? ajenos : errores).push(texto)
+      ;(esAjeno(m.location()?.url ?? '', texto) ? ajenos : errores).push(texto)
     })
     page.on('pageerror', (e) => errores.push(String(e)))
 
@@ -169,7 +184,12 @@ for (const nombreMotor of MOTORES) {
   // Móvil: sin desbordamiento horizontal y con el menú abierto y opaco.
   const mov = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
   const errMov = []
-  mov.on('console', (c) => c.type() === 'error' && errMov.push(c.text()))
+  const ajenosMov = []
+  mov.on('console', (c) => {
+    if (c.type() !== 'error') return
+    const t = c.text()
+    ;(esAjeno(c.location()?.url ?? '', t) ? ajenosMov : errMov).push(t)
+  })
   mov.on('pageerror', (e) => errMov.push(String(e)))
   await mov.goto(`${BASE}/`, { waitUntil: 'load' })
   await mov.waitForSelector('#contenido')
@@ -193,8 +213,9 @@ for (const nombreMotor of MOTORES) {
   const okMov = mm.desborde === 0 && errMov.length === 0 && panel.opaco
   if (!okMov) fallos++
   console.log(
-    `${nombreMotor.padEnd(8)} ${'móvil'.padEnd(11)} ${okMov ? 'OK ' : 'MAL'} ${JSON.stringify({ ...mm, ...panel })} errores=${errMov.length}`,
+    `${nombreMotor.padEnd(8)} ${'móvil'.padEnd(11)} ${okMov ? 'OK ' : 'MAL'}${ajenosMov.length ? ` (+${ajenosMov.length} de terceros)` : ''} ${JSON.stringify({ ...mm, ...panel })} errores=${errMov.length}`,
   )
+  errMov.slice(0, 3).forEach((e) => console.log(`         console.error: ${e.slice(0, 170)}`))
 
   await browser.close()
 }
