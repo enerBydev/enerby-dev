@@ -1,18 +1,18 @@
 name: CI
 
-# LA COSTURA (methodOS, LOOP-4): este workflow NO repite la lista de comandos del
-# justfile — la EJECUTA. `just ci` aquí y `just ci` en local son la misma orden, así
-# que no pueden divergir por descuido. Para cambiar el gate se edita el justfile.
+# LA COSTURA (methodOS, LOOP-4): este workflow NO repite la lista de comandos del justfile
+# y ya ni siquiera la invoca a mano: delega en la accion compuesta `gate` de methodOS, que
+# instala Nix, escanea secretos, corre `nix develop -c just ci` y mide el repo con
+# methodos-doctor. El toolchain lo da el flake de ESTE repo, no el workflow.
 #
-# Sustituye (2026-08-22) al workflow anterior, que tenía cuatro jobs repitiendo los
-# comandos a mano y, peor, `continue-on-error: true` en clippy y fmt. Un gate que no
-# puede ponerse rojo no es un gate: el commit bd0e65f rompió la compilación y el CI lo
-# marcó como fallo sin que nadie lo mirara, mientras el sitio quedaba tres meses sin
-# desplegar.
-
+# POR QUE CAMBIO (Ola 1, 2026-08-26): antes esto era `run: just ci` inline. Funcionaba,
+# pero se saltaba la accion — y con ella el escaneo de secretos que ADR-0009 declara
+# BLOQUEANTE. Resultado medido por la auditoria: ningun proyecto nacido de methodOS
+# escaneaba secretos, y el doctor le daba CODE-5 en verde igualmente. La accion es el
+# unico sitio donde ese control vive una vez para todos.
 on:
   push:
-    branches: [main, "feat/**"]
+    branches: [main]
   pull_request:
     branches: [main]
 
@@ -20,48 +20,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  CARGO_TERM_COLOR: always
-  # Mismas versiones que fija el devshell por flake.lock. Si cambia una, cambia la otra.
-  RUST_VERSION: "1.97.1"
-  GITLEAKS_VERSION: "8.30.1"
-
 jobs:
   gate:
-    name: just ci
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     steps:
+      # fetch-depth 0 NO es opcional: la accion se niega a correr sobre un historial
+      # truncado, porque el escaneo de secretos solo veria el ultimo commit.
       - uses: actions/checkout@v4
         with:
-          # gitleaks escanea el historial: sin esto sólo vería el último commit.
           fetch-depth: 0
-
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ env.RUST_VERSION }}
-          components: clippy, rustfmt
-          targets: wasm32-unknown-unknown
-
-      - uses: Swatinem/rust-cache@v2
-
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: just,cargo-audit
-
-      # gitleaks NO está en el catálogo de taiki-e/install-action (verificado el
-      # 2026-08-22: manifests/gitleaks.json no existe), así que el paso anterior
-      # fallaría si se incluyera ahí. Se baja el release fijado por versión, que
-      # además es la misma que trae el devshell.
-      - name: Instalar gitleaks ${{ env.GITLEAKS_VERSION }}
-        run: |
-          curl -fsSL -o /tmp/gitleaks.tar.gz \
-            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          tar -xzf /tmp/gitleaks.tar.gz -C /usr/local/bin gitleaks
-          gitleaks version
-
-      - name: Gate (idéntico a `just ci` en local)
-        run: just ci
-
-      - name: El gate detecta una regresión de contenido
-        run: just probar-gate
+      - uses: enerBydev/methodOS/.github/actions/gate@main
