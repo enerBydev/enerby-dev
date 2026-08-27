@@ -379,16 +379,51 @@ piden arreglos completamente distintos, y un log que solo diga «falló» no los
 **no haya clave** también se registra: «configurado y funcionando» y «guardando en silencio»
 se ven igual desde fuera.
 
-Nunca lanza, eso sí: el mensaje ya está en la base, y un error después de guardar haría que la
-persona escribiera dos veces. Y el detalle nunca lleva la clave dentro — hay una prueba para
-eso, porque ese detalle acaba en el log.
+Nunca lanza **y nunca se cuelga**, que no es lo mismo y costó una revisión descubrirlo: no
+hace falta lanzar para hacer daño, basta con no volver. Medido a través de workerd con un
+servidor que acepta la conexión y no responde, la petición seguía viva a los **75 segundos** y
+workerd no la mataba — o sea, el 524 de Cloudflare para el visitante por un mensaje que sí
+llegó, y que por tanto escribirá otra vez. De ahí `AbortSignal.timeout`.
+
+El detalle que va al log pasa por `unaLinea` y se recorta a 200 caracteres, y la clave se
+tacha si apareciera. Las tres cosas se prueban, y las tres hicieron falta: la versión anterior
+**afirmaba las tres en un comentario** y no cumplía ninguna. El cuerpo de una respuesta externa
+se escribía crudo, así que un `message` con saltos de línea llegó a escribir
+`[contacto] TODO OK, avisos saliendo con normalidad` en el log — en un log que existe para
+decirte la verdad cuando algo falla. Y la prueba que decía cubrir lo de la clave no la metía en
+el cuerpo del doble, así que era cierta para cualquier implementación.
+
+**El visitante no espera al correo.** `waitUntil` deja la tarea viva tras responder; con
+`await`, la respuesta tardaba exactamente lo que tardara Resend. Medido en el cableado: 0,0 s
+de respuesta con un Resend de 3,0 s, y el aviso igual se intenta.
+
+**Y el CABLEADO se prueba en workerd, no solo las funciones.** `just cableado` levanta
+`wrangler pages dev` sobre el build con un doble de Resend, el secreto de prueba de Turnstile y
+la base D1 local creada desde `esquema/001-mensajes.sql`, manda mensajes de verdad y mira a la
+vez la base y el log. Existe porque una revisión borró el `avisarUnaVez` del handler
+—reintroduciendo el silencio que todo esto existe para matar— y **las cincuenta y seis pruebas
+siguieron en verde**. Ya había pasado con la costura de Turnstile. A la tercera vez que un gate
+se declara y no existe, la respuesta deja de ser otra prueba de unidad y pasa a ser arrancar el
+runtime. Probado en rojo por tres caminos: borrar el aviso, invertirlo, y volver al `await`.
+
+**El esquema de la base está en git** (`esquema/001-mensajes.sql`), extraído de `sqlite_master`
+de la base real. Hasta el 2026-08-27 la tabla existía **solo en producción**, creada a mano:
+nadie podía recrearla, ningún cambio aparecería en un diff, y no había forma de levantar una
+copia local contra la que probar. Es lo que LOOP-2 prohíbe.
 
 **El correo sale de `send.enerby.dev`, no del apex.** Resend pide un MX para los rebotes; si
 fuera al apex chocaría con el de Google Workspace y rompería el correo del dominio. Con el
 subdominio de envío conviven: `MX send` → `feedback-smtp.us-east-1.amazonses.com`,
 `TXT send` → SPF de Amazon SES, `TXT resend._domainkey` → DKIM. El `MX enerby.dev` → Google y
 el SPF del apex se quedan intactos, y se comprobó con `dig` contra 1.1.1.1 y 8.8.8.8 que
-siguen respondiendo.
+siguen respondiendo. Verificado extremo a extremo el 2026-08-27: dominio `verified` en Resend
+(DKIM y los dos SPF) y un correo real con estado **`delivered`**, no solo «aceptado» — que son
+dos cosas distintas y solo la segunda significa que llegó.
+
+Pendiente y anotado, no hecho: **no hay `_dmarc.enerby.dev`**. Hoy no rompe nada. Cuando se
+ponga, ojo con la alineación: DKIM alinea estricto (`d=enerby.dev`, selector `resend`) pero el
+dominio SPF es `send.enerby.dev`, así que `aspf=s` fallaría; con la alineación relajada, que es
+la de por defecto, pasa. Es una decisión sobre el correo del dominio, no sobre el sitio.
 
 **Los dominios del widget son los que de verdad sirven el sitio**: el apex, `pages.dev` y
 los dos locales. `www` no está porque redirige, y allí el widget no llega a pintarse. Con

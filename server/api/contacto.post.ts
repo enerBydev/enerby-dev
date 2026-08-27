@@ -38,26 +38,18 @@ const TIPOS = ['sitio', 'app', 'api', 'automatizacion', 'rendimiento', 'infra', 
 const LARGO_MAX = 4000
 
 /**
- * Un aviso por minuto y por mensaje, no uno por petición.
+ * Un aviso por minuto y por motivo.
  *
  * El endpoint es público y no tiene límite de tasa: con la configuración rota y un
  * bot insistiendo, un `console.error` por petición es amplificación de logs gratis
- * para quien la provoque.
+ * para quien la provoque. Pero «una vez y nunca más» borra justo lo que hace falta
+ * para diagnosticar un fallo transitorio, así que la ventana es de un minuto.
  *
- * Pero «una vez y nunca más» borra justo lo que hace falta para diagnosticar un
- * fallo TRANSITORIO: un corte de una hora dejaría una sola línea, sin duración ni
- * frecuencia. Una ventana de un minuto acota el ruido y conserva la forma del
- * problema. (El estado es por isolate, y Cloudflare crea y recicla muchos: esto
- * acota, no garantiza.)
+ * Vive en `server/utils/aviso.ts` —con su mapa acotado y sus pruebas— desde que se
+ * midió que podía crecer sin límite: su clave dejó de ser un código de un conjunto
+ * cerrado y pasó a ser el detalle de una respuesta externa.
  */
-const ultimoAviso = new Map<string, number>()
-function avisarUnaVez(mensaje: string) {
-  const ahora = Date.now()
-  const previo = ultimoAviso.get(mensaje) ?? 0
-  if (ahora - previo < 60_000) return
-  ultimoAviso.set(mensaje, ahora)
-  console.error(mensaje)
-}
+const avisarUnaVez = crearAvisador()
 
 export default defineEventHandler(async (evento) => {
   const cuerpo = await readBody<Cuerpo>(evento)
@@ -189,40 +181,50 @@ export default defineEventHandler(async (evento) => {
   // enteraba. Medido el 2026-08-27, con la clave recién puesta y el dominio todavía
   // sin verificar en Resend, la API responde 403 `validation_error` — o sea que el
   // caso no era hipotético, era el estado real del despliegue.
-  //
-  // Un fallo silencioso en la pieza que te avisa es el peor sitio posible para uno:
-  // por definición no hay quien lo note.
-  if (config.resendKey && config.public.correoAviso) {
-    const resultado = await enviarAviso({
-      clave: config.resendKey,
-      remitente: `enerby.dev <${config.public.correoAviso}>`,
-      destino: config.public.correoAviso,
-      responderA: correo,
-      asunto: `[enerby.dev] ${tipo} · ${nombre}`,
-      // Los campos pasados por `unaLinea`, que SÍ borra los saltos internos: con los
-      // crudos se falsifican líneas del aviso, y con `limpiar` a secas también,
-      // porque `trim` solo toca los extremos. `mensaje` va al final y sin aplanar,
-      // que para eso es el mensaje.
-      texto: [
-        `De: ${nombre} <${correo}>`,
-        empresa ? `Empresa: ${empresa}` : null,
-        `Tipo: ${tipo}`,
-        plazo ? `Plazo: ${plazo}` : null,
-        presupuesto ? `Presupuesto: ${presupuesto}` : null,
-        '',
-        mensaje,
-      ]
-        .filter(Boolean)
-        .join('\n'),
-    })
-    if (!resultado.ok) {
-      avisarUnaVez(`[contacto] el aviso por correo NO salió: ${resultado.detalle}`)
-    }
-  } else {
-    // Que no haya clave también se dice: es la diferencia entre «configurado y
-    // funcionando» y «guardando en silencio», y desde fuera se ven igual.
-    avisarUnaVez('[contacto] sin NUXT_RESEND_KEY: los mensajes se guardan pero no se avisan')
-  }
+  const hayADondeAvisar = Boolean(config.resendKey && config.public.correoAviso)
+  const tarea = hayADondeAvisar
+    ? enviarAviso(
+        {
+          clave: config.resendKey,
+          // La URL sale de la configuración para poder apuntarla a un doble y probar
+          // el CABLEADO en workerd, no solo la función suelta.
+          remitente: `enerby.dev <${config.public.correoAviso}>`,
+          destino: config.public.correoAviso,
+          responderA: correo,
+          asunto: `[enerby.dev] ${tipo} · ${nombre}`,
+          // Los campos pasados por `unaLinea`, que SÍ borra los saltos internos: con
+          // los crudos se falsifican líneas del aviso, y con `limpiar` a secas
+          // también, porque `trim` solo toca los extremos. `mensaje` va al final y sin
+          // aplanar, que para eso es el mensaje.
+          texto: [
+            `De: ${nombre} <${correo}>`,
+            empresa ? `Empresa: ${empresa}` : null,
+            `Tipo: ${tipo}`,
+            plazo ? `Plazo: ${plazo}` : null,
+            presupuesto ? `Presupuesto: ${presupuesto}` : null,
+            '',
+            mensaje,
+          ]
+            .filter(Boolean)
+            .join('\n'),
+        },
+        config.resendUrl || undefined,
+      )
+    : Promise.resolve(null)
+
+  const registrar = tarea.then((resultado) => {
+    const linea = mensajeDeFalloDeAviso(resultado)
+    if (linea) avisarUnaVez(linea)
+  })
+
+  // El visitante no espera al correo. Medido: con `await`, la respuesta tardaba
+  // exactamente lo que tardara Resend —9 s de Resend eran 9 s de espera— por un
+  // mensaje que ya estaba guardado. `waitUntil` deja la tarea viva tras responder.
+  // Si no existiera (desarrollo local, otro runtime), se espera: es preferible una
+  // respuesta lenta a perder el aviso.
+  const contexto = evento.context.cloudflare?.context
+  if (contexto?.waitUntil) contexto.waitUntil(registrar)
+  else await registrar
 
   return { ok: true }
 })

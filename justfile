@@ -138,8 +138,28 @@ cv:
     node verificacion/cv.mjs
     ls -la public/cv/
 
+# El CABLEADO del endpoint de contacto, en workerd real.
+#
+# Existe porque las pruebas cubren las FUNCIONES y el defecto vive en el CABLE: una
+# revisión adversarial borró el `avisarUnaVez` del handler —reintroduciendo el
+# silencio que todo ese trabajo existe para matar— y las 44 pruebas siguieron verdes.
+# Ya había pasado con la costura de Turnstile. A la tercera vez que un gate se
+# declara y no existe, la respuesta es arrancar el runtime de verdad.
+#
+# No toca nada remoto: base D1 local, doble de Resend, y el secreto de PRUEBA de
+# Turnstile, que Cloudflare resuelve sin red.
+cableado: build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    fuser -k 8788/tcp 8123/tcp 2>/dev/null || true
+    # La base local se crea con el esquema VERSIONADO, no a mano: si el esquema del
+    # repo se desincroniza del de producción, esto falla y se nota aquí.
+    pnpm exec wrangler d1 execute enerby-contacto --local --file esquema/001-mensajes.sql >/dev/null
+    trap 'fuser -k 8788/tcp 8123/tcp 2>/dev/null || true' EXIT
+    node verificacion/cableado.mjs
+
 # Construye, sirve y recorre en un solo comando. Lo que se ejecuta antes de subir.
-antes-de-subir: build
+antes-de-subir: build cableado
     #!/usr/bin/env bash
     set -euo pipefail
     fuser -k 8099/tcp 2>/dev/null || true

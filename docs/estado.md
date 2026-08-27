@@ -281,15 +281,44 @@ responde `403 validation_error`— eso habría significado semanas creyendo que 
 llegaban. El propio comentario del endpoint admitía el agujero sin taparlo.
 
 Arreglado en `server/utils/aviso.ts`, con la misma lección que ya costó dos revisiones: la
-llamada se extrae para poder probarla. Siete pruebas con `node:http`, probadas en rojo por tres
-caminos. El motivo del fallo se registra entero, porque «el dominio no está verificado» y «la
-clave solo puede enviar» piden arreglos distintos; y hay una prueba de que el detalle **no
-lleva la clave dentro**, porque acaba en el log.
+llamada se extrae para poder probarla.
+
+Y una **quinta revisión** demostró que ese arreglo tampoco cumplía lo que sus propios
+comentarios afirmaban:
+
+- **`fetch` sin plazo se cuelga para siempre.** Medido en workerd con un servidor que acepta y
+  no responde: viva a los **75 segundos**. No hace falta lanzar para hacer daño; basta con no
+  volver, y el resultado es un 524 para quien escribió un mensaje que sí llegó.
+- **El recorte a 200 caracteres no se aplicaba** por la rama JSON: un `message` de 50 000
+  caracteres producía un detalle de 50 027 — y ese detalle es la clave de un `Map` que **nunca
+  purgaba**. 200 000 motivos distintos ocupaban 36,8 MB contra un isolate de 128 MB. La fuga
+  entró justo cuando la clave dejó de ser un código de un conjunto cerrado y pasó a ser prosa
+  de un tercero.
+- **El detalle iba crudo al log**, así que una respuesta externa podía inventar líneas: se
+  demostró escribiendo `[contacto] TODO OK, avisos saliendo con normalidad`. Y `unaLinea` ya
+  estaba en el repo, escrita para esto, sin usarse aquí.
+- **La prueba de la clave estaba vacía**: el cuerpo del doble no contenía la clave, así que la
+  aserción era cierta para cualquier implementación, incluida la que no redactaba nada.
+- Y sobre todo: **borrar el `avisarUnaVez` del handler dejaba las 44 pruebas en verde**. Otra
+  vez un gate declarado que no existía, por tercera vez en el mismo archivo.
+
+Eso último cambió la respuesta. En vez de otra prueba de unidad, `just cableado` arranca
+`wrangler pages dev` sobre el build con un doble de Resend y la base D1 local, manda mensajes
+de verdad y mira la base **y** el log. Probado en rojo por tres caminos —borrar el aviso,
+invertirlo, volver al `await`— y en los tres las 56 pruebas de unidad siguen verdes mientras el
+cableado se pone rojo. Ésa es exactamente la diferencia que hacía falta.
 
 Infraestructura hecha el 2026-08-27: dominio `enerby.dev` dado de alta en Resend (región
 `us-east-1`) y sus tres registros creados en Cloudflare. Van a `send.enerby.dev` y
 `resend._domainkey`, **no al apex**, así que el MX y el SPF de Google Workspace quedan
-intactos — comprobado con `dig` contra 1.1.1.1 y 8.8.8.8 después de crearlos.
+intactos — comprobado con `dig` contra 1.1.1.1 y 8.8.8.8 después de crearlos. Dominio
+`verified` y un correo real con estado **`delivered`**: no solo aceptado por la API, entregado
+al buzón, que son dos cosas distintas.
+
+Y de camino salió otro hueco: **la tabla `mensajes` solo existía en producción**, creada a
+mano, sin nada en git. Ahora está en `esquema/001-mensajes.sql`, extraída de `sqlite_master` de
+la base real — no reconstruida de memoria. Sin eso no había forma de levantar una copia local
+contra la que probar, que es justo lo que el cableado necesitaba.
 
 ### Un hueco heredado que conviene saber
 
