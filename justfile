@@ -1,109 +1,73 @@
-# enerby.dev — LA COSTURA (methodOS)
+# enerby.dev — LA COSTURA
 #
-# ESTE ARCHIVO ES EL PIPELINE. `just ci` es exactamente lo que ejecuta
-# .github/workflows/ci.yml: el CI lo INVOCA, no lo copia, así que local y remoto no
-# pueden divergir por descuido (LOOP-4). Para cambiar el gate se edita este archivo.
+# ESTE ARCHIVO ES EL PIPELINE. `just ci` es exactamente lo que ejecuta el CI: el
+# workflow delega en la acción `gate` de methodOS, que corre `nix develop -c just ci`.
+# No hay una segunda lista de comandos que pueda desincronizarse (LOOP-4).
 #
-# Derivado de methodos/templates/proyectos/dioxus/justfile, con dos añadidos propios
-# de este repo: el paso de CSS (Tailwind v4) y el empaquetado para Cloudflare Pages.
+# El toolchain sale del flake de ESTE repo, no del runner: biome, gitleaks, node y
+# pnpm son los mismos bytes en local y en GitHub.
 
 # Lista los verbos disponibles
 default:
     @just --list --unsorted
 
 # ── El gate ──────────────────────────────────────────────────────────────────────
-ci: fmt-check lint test secretos audit
+ci: instalar lint typecheck secretos build audit
 
 # ── Los verbos del gate ──────────────────────────────────────────────────────────
 
-# Formatea el código
-fmt:
-    cargo fmt
+# Dependencias exactas del lockfile. --frozen-lockfile convierte un package.json
+# desincronizado en un fallo, no en una instalación silenciosamente distinta.
+instalar:
+    pnpm install --frozen-lockfile
 
-# Falla si el formato no es el canónico (CODE-4)
-fmt-check:
-    cargo fmt --check
-
-# Análisis estático; toda advertencia es un error (CODE-4).
-# `dead_code` está exento a nivel de crate mientras dura la demolición de la v1;
-# la exención lleva fecha y tarea de retirada en src/main.rs. Ver PLAN.md F06-T8.
+# Formato y reglas, con biome (viene del flake). No mira CSS: la sintaxis de
+# Tailwind v4 (@theme, @layer) no la parsea, y un parser que no entiende el
+# archivo solo produce falsos rojos.
 lint:
-    cargo clippy --all-features --locked -- -D warnings
+    biome check .
 
-# Suite de pruebas (BUILD-1)
-test:
-    cargo test --all-features --locked
-
-# Auditoría de vulnerabilidades (BUILD-4). Advisory a propósito: el '-' ignora el
-# exit code, así que una CVE nueva AVISA en el log en vez de tumbarte el gate a las
-# 3 AM (methodOS ADR-0009: los secretos bloquean, las vulnerabilidades avisan).
-audit:
-    -cargo audit
+# Tipos. `nuxt prepare` es lo que genera .nuxt/tsconfig.json y los tipos de los
+# auto-imports; sin él vue-tsc no encuentra ni `useSeoMeta`.
+typecheck:
+    pnpm exec nuxt prepare
+    pnpm exec vue-tsc --noEmit
 
 # Escaneo de secretos. BLOQUEANTE, a diferencia de `audit` (methodOS ADR-0009: un
-# secreto filtrado no se arregla revocando después; una CVE nueva sí puede esperar).
+# secreto filtrado no se arregla revocándolo después; una CVE nueva sí puede esperar).
 secretos:
     gitleaks git --no-banner --redact
 
-# Comprobación rápida de tipos
-check:
-    cargo check --all-features --locked
+# Que el sitio compile de verdad, no solo que tipe. Un portafolio que no construye
+# no es un portafolio.
+build:
+    pnpm run build
 
-# ── CSS ──────────────────────────────────────────────────────────────────────────
-# Tailwind v4 es CSS-first: toda la configuración vive en @theme dentro de input.css.
-# No hay tailwind.config.js — se borró el 2026-08-22 porque la v4 ni lo lee.
+# Vulnerabilidades de dependencias. Advisory a propósito: el '-' ignora el exit
+# code, así que una CVE nueva AVISA en el log en vez de tumbar el gate a las 3 AM.
+audit:
+    -pnpm audit --audit-level moderate
 
-# Genera assets/tailwind.css desde input.css
-css:
-    npm run tailwind:build
+# ── Desarrollo ───────────────────────────────────────────────────────────────────
 
-# Regenera el CSS en cada cambio
-css-watch:
-    npm run tailwind:watch
+# Servidor de desarrollo con recarga
+dev:
+    pnpm run dev
 
-# ── Dioxus ───────────────────────────────────────────────────────────────────────
+# Arregla lo que biome puede arreglar solo
+formato:
+    biome check --write .
 
-# Servidor de desarrollo con recarga en caliente
-serve: css
-    dx serve
+# Sirve el build de producción en :8099 para verificarlo con un navegador real.
+# Se mata por PUERTO, nunca con pkill -f: ese patrón puede matchear el propio shell.
+servir: build
+    -fuser -k 8099/tcp 2>/dev/null
+    cd dist && python3 -m http.server 8099 --bind 127.0.0.1
 
-# Portada de obra (feature construction), para ver el modo mantenimiento
-serve-obra: css
-    dx serve --features construction
+# Libera el puerto del servidor local
+parar:
+    -fuser -k 8099/tcp 2>/dev/null
 
-# Artefactos de producción en target/dx/enerby_dev/release/web/public
-build: css
-    dx build --release
-
-# ── SSG ──────────────────────────────────────────────────────────────────────────
-# Plan B del spike F02-T3: `dx build --ssg` exige un build de servidor fullstack Y
-# aun así descartaría las rutas dinámicas, porque la implementación por defecto de
-# Routable::static_routes() filtra todo segmento no estático. Aquí se renderiza cada
-# ruta con dioxus-ssr y una MemoryHistory, y la lista la controlamos entera.
-
-# Prerenderiza todas las rutas a dist-ssg/ (requiere `just build` antes)
-prerender:
-    cargo run --features prerender
-
-# Build completo con SSG: cliente + prerenderizado
-build-ssg: build prerender
-    @echo "salida SSG en dist-ssg/"
-
-# Borra los artefactos de compilación
-clean:
-    cargo clean
-
-# ── Verificación de que el gate es un gate ───────────────────────────────────────
-# Un gate que nunca ha fallado no está probado. Este verbo corrompe el frontmatter
-# de un post, comprueba que `just test` se pone ROJO, y lo restaura. Si sale verde
-# con el post roto, el gate es decorativo y hay que arreglarlo.
-probar-gate:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    trap 'git checkout -- content/blog/post_2.es.md' EXIT
-    sed -i 's/^tags:$/tags: "sin cerrar/' content/blog/post_2.es.md
-    if cargo test --all-features --locked >/dev/null 2>&1; then
-        echo "FALLO: los tests pasan con un post corrupto. El gate no detecta nada."
-        exit 1
-    fi
-    echo "ok: el gate detecta un post corrupto"
+# Borra artefactos de build
+limpiar:
+    rm -rf .nuxt .output dist node_modules/.cache

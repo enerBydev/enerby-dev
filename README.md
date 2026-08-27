@@ -1,108 +1,86 @@
-# enerby.dev 🚀
+# enerby.dev
 
-> **A "Living" Portfolio built with Rust, Dioxus, and WebAssembly.**
+Portafolio personal de **Rene Mendoza** (`enerby`). Nuxt 4 sobre Cloudflare Pages.
 
-![Rust](https://img.shields.io/badge/Rust-2024-000000?style=for-the-badge&logo=rust&logoColor=white)
-![WebAssembly](https://img.shields.io/badge/WebAssembly-Strict-654FF0?style=for-the-badge&logo=webassembly&logoColor=white)
-![Dioxus](https://img.shields.io/badge/Dioxus-0.7-blue?style=for-the-badge)
-![Status](https://img.shields.io/badge/Status-Production_Ready-success?style=for-the-badge)
-
-## 🎯 Overview
-
-**enerby.dev** is not just a static site; it's a strongly-typed, compiled application running in your browser. It leverages the power of **WebAssembly** to deliver a native-like experience with zero JavaScript bloat.
-
-The site features a **Cyberpunk/Neon aesthetic** with glassmorphism, organic glitch effects, and "living" elements that react to data.
-
-### 🌟 Key Features
-
-#### 🧠 **GitHub Intelligence (Static-First)**
-
-Unlike typical static sites, this portfolio understands its own codebase:
-
-- **Auto-Enrichment**: Project cards automatically pull descriptions, topics, and "Live Demo" links from GitHub repository metadata.
-- **Dynamic Stats**: A unified tracking system (`github_stats.rs`) calculates total Lines of Code (LOC) across all maintained projects (currently **35k+ lines**).
-- **Architecture**: Implements a **"Static-First" strategy** to bypass WASM `SystemTime` limitations and CORS issues, embedding API data at build time for instant, panic-free loading.
-
-#### 📝 **Advanced Blog System**
-
-- **Markdown Engine**: Custom implementation using `pulldown-cmark` and `gray_matter`.
-- **Prose Styling**: Typography optimized for readability with syntax highlighting.
-- **Metadata**: Automatic read-time calculation and tag management.
-
-#### 🎨 **Reactive UI/UX**
-
-- **Living Counters**: Numbers tick up dynamically (e.g., LOC stats).
-- **Glitch Effects**: Subtle, non-intrusive CSS animations that trigger organically on hover.
-- **Navigation**: Client-side routing with Dioxus Router for instant page transitions.
+Su único trabajo: que quien contrata sepa en treinta segundos quién soy y si puedo hacer
+lo que necesita. Todo lo que no sirva a eso sobra.
 
 ---
 
-## 🛠️ Technical Architecture
+## Arrancar
 
-This project solves unique challenges of running Rust in the browser:
-
-### The "Static-First" Pattern
-
-Running `std::time::SystemTime` or `reqwest` inside `wasm32-unknown-unknown` often leads to panics or huge binary sizes. We solved this by creating a data abstraction layer:
-
-1. **Source of Truth**: `src/utils/github_api.rs` acts as an in-memory database.
-2. **Safety**: The `github_cache` module implements a platform-agnostic TTL system that degrades gracefully in WASM.
-3. **Result**: 100% reliability with zero runtime API failures.
-
-### Project Structure
-
-```
-enerby.dev/
-├── src/
-│   ├── components/       # Atomic Design Components
-│   │   ├── atoms/        # Badges, Buttons (Pure)
-│   │   ├── molecules/    # Cards, SectionTitles
-│   │   └── ...           # Organisms (Hero, ProjectsSection)
-│   ├── utils/            # Core Logic Modules
-│   │   ├── github_api.rs # GitHub Data & Mocking
-│   │   ├── github_stats.rs # LOC & Repo Analytics
-│   │   └── markdown_loader.rs # Blog Engine
-│   ├── routes.rs         # Type-safe Router
-│   └── main.rs           # WASM Entry Point
-├── content/              # Blog Posts (Markdown)
-└── input.css             # Tailwind v4 Configuration
-```
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- **Rust** (Latest Stable)
-- **Dioxus CLI**: `cargo install dioxus-cli`
-
-### Development
+El toolchain lo da el proyecto, no la máquina. Con `direnv` instalado basta entrar:
 
 ```bash
-# Clone the repository
-git clone https://github.com/enerBydev/enerby.dev.git
-cd enerby.dev
-
-# Run dev server (Hot Reload enabled)
-dx serve
+cd enerby-dev            # direnv activa el devshell (Node 22, pnpm 11, biome, gitleaks)
+pnpm install
+just dev                 # http://localhost:3000
 ```
 
-### Production Build
+Sin `direnv`, antepón `nix develop --command` a cada orden.
+
+## El gate
 
 ```bash
-# Compile to optimized WASM
-dx build --release
+just ci
 ```
 
----
+Es **exactamente** lo que corre el CI: el workflow delega en la acción `gate` de methodOS,
+que ejecuta `nix develop -c just ci`. No hay una segunda lista de comandos, así que local y
+remoto no pueden divergir. Para cambiar el gate se edita el `justfile`, nunca el workflow.
 
-## 📧 Contact
+| Paso | Qué comprueba | ¿Bloquea? |
+|---|---|---|
+| `instalar` | El lockfile está sincronizado con `package.json` | sí |
+| `lint` | Formato y reglas (biome) | sí |
+| `typecheck` | Tipos de Vue y TypeScript (`vue-tsc`) | sí |
+| `secretos` | Ningún secreto en **todo** el historial (gitleaks) | sí |
+| `build` | El sitio construye y las 6 rutas se prerrenderizan | sí |
+| `audit` | Vulnerabilidades de dependencias | no — avisa |
 
-- **Author**: EnerByDev
-- **GitHub**: [@enerBydev](https://github.com/enerBydev)
-- **Email**: <rjmemdoza.s@gmail.com>
+Que `audit` no bloquee es deliberado (methodOS ADR-0009): un secreto filtrado no se
+arregla revocándolo después; una CVE publicada de madrugada sí puede esperar a la mañana.
 
----
+## Verificar de verdad
 
-_Built with ❤️, 🦀 Rust, and a lot of caffeine._
+Un `curl` prueba que los bytes llegan. Una captura headless de una SPA **no prueba casi
+nada**. Lo que prueba que la página funciona es un motor real esperando a un selector que
+solo existe si montó:
+
+```bash
+just servir &                                   # sirve dist/ en :8099
+cd /workspace/proyectos/enerbydev/e2e
+just capturar 'http://127.0.0.1:8099/' '#trabajo' /tmp/portada.png
+just parar                                      # libera el puerto (fuser, nunca pkill -f)
+```
+
+## Desplegar
+
+No se despliega a mano. El proyecto de Pages está **git-conectado** a `main`: cada push
+dispara el build. El comando y el directorio de salida viven en la configuración del
+proyecto, no en un script del repo:
+
+| | |
+|---|---|
+| Comando | `pnpm install --frozen-lockfile && pnpm run build` |
+| Salida | `dist` |
+| Node / pnpm | fijados por `NODE_VERSION=22` y `PNPM_VERSION=11.20.0` |
+
+## Estructura
+
+```
+app/
+  data/         perfil, proyectos y stack — la única fuente de verdad del contenido
+  components/   glifo, retícula, bloque de sección, tarjeta de proyecto
+  pages/        index.vue y proyectos/[slug].vue
+  assets/css/   main.css: los tokens del brand kit y las utilidades de marca
+server/routes/  sitemap.xml.ts — se genera de los mismos datos que la página
+public/         marca, fuentes subseteadas, iconos, _headers
+docs/           el estado del proyecto y los dos tableros HTML
+```
+
+## Documentos
+
+- `ARCHITECTURE.md` — lo que no se deduce leyendo el código.
+- `docs/estado.md` — dónde está el proyecto y qué falta (methodOS LOOP-3).
+- `docs/direccion.html` · `docs/tablero.html` — la dirección visual y el tablero, en HTML.

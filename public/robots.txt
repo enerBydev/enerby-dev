@@ -1,0 +1,5 @@
+# Todo el sitio es público: es un portafolio, existe para ser encontrado.
+User-agent: *
+Allow: /
+
+Sitemap: https://enerby.dev/sitemap.xml

@@ -1,33 +1,28 @@
 {
-  "name": "enerby.dev",
-  "version": "1.0.0",
-  "description": "Personal portfolio and blog built with **Dioxus** and **100% Rust**.",
-  "main": "index.js",
-  "directories": {
-    "doc": "docs"
-  },
+  "name": "enerby-dev",
+  "type": "module",
+  "private": true,
+  "packageManager": "pnpm@11.20.0",
+  "description": "Portafolio de enerby — Nuxt sobre Cloudflare Pages",
   "scripts": {
-    "tailwind:build": "npx @tailwindcss/cli -i ./input.css -o ./assets/tailwind.css --minify",
-    "tailwind:watch": "npx @tailwindcss/cli -i ./input.css -o ./assets/tailwind.css --watch",
-    "dev": "npm run tailwind:build && dx serve",
-    "dev:watch": "npm run tailwind:watch & dx serve",
-    "build": "npm run tailwind:build && dx build --release",
-    "test": "cargo test"
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "typecheck": "nuxt typecheck",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "postinstall": "nuxt prepare"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/enerBydev/enerby-dev.git"
+  "dependencies": {
+    "nuxt": "^4.5.2",
+    "vue": "^3.5.41",
+    "vue-router": "^5.2.0"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "bugs": {
-    "url": "https://github.com/enerBydev/enerby-dev/issues"
-  },
-  "homepage": "https://github.com/enerBydev/enerby-dev#readme",
   "devDependencies": {
-    "@tailwindcss/cli": "^4.3.3",
-    "tailwindcss": "^4.3.3"
+    "@tailwindcss/vite": "^4.3.3",
+    "tailwindcss": "^4.3.3",
+    "vue-tsc": "^3.1.4",
+    "typescript": "^5.9.3"
   }
 }

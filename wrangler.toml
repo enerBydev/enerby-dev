@@ -1,0 +1,19 @@
+# Configuración del proyecto de Cloudflare Pages, VERSIONADA.
+#
+# Con este archivo presente, Pages deja de leer del panel los campos que aquí
+# aparecen: pasa a ser la fuente de verdad (methodOS LOOP-2 — la superficie de
+# ejecución se declara en git, no en una consola que nadie revisa en un diff).
+# El comando de build y el instalador siguen en la configuración del proyecto:
+# no son campos de este archivo.
+#
+# `nodejs_compat` no es decorativo: sin él, Nitro avisa en cada build
+# («Node.js compatibility is not enabled») y cualquier dependencia que toque un
+# builtin de Node revienta en runtime, no en el build — es decir, en producción y
+# sin que el despliegue salga rojo.
+name = "enerby"
+pages_build_output_dir = "./dist"
+
+# Se mantiene la fecha que ya tenía el proyecto en producción: subirla cambia el
+# comportamiento del runtime y eso es una decisión aparte, no un efecto colateral.
+compatibility_date = "2026-02-04"
+compatibility_flags = [ "nodejs_compat" ]

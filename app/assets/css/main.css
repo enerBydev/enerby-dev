@@ -1,0 +1,186 @@
+/* =============================================================================
+   enerby.dev — sistema de diseño
+   =============================================================================
+   Cuatro colores. Los del brand kit, sin aproximaciones. Cualquier otro valor de
+   este archivo es uno de esos cuatro con alfa — nunca un hex nuevo.
+
+     aqua        #00FFFF   la señal. Único acento.
+     system ink  #050809   el fondo. Casi negro con sesgo verde-azul, NO #000.
+     light       #E9FFFF   texto principal. Blanco teñido de aqua.
+     muted       #789293   texto secundario, etiquetas, metadatos.
+
+   Reglas del kit que este archivo respeta:
+     · no sustituir aqua por un cian aproximado
+     · nada de glitch RGB, arcoíris ni efectos cyberpunk genéricos
+     · el énfasis se hace con COLOR, no con grosor — como el propio wordmark,
+       que separa `ener` de `by` por color
+   ============================================================================= */
+
+@import 'tailwindcss';
+
+/* =============================================================================
+   Fuentes — autoalojadas
+   =============================================================================
+   Subseteadas a Latin + Latin-1 (que trae el `·` y los acentos del español) más
+   comillas, guiones y puntos suspensivos. 34 KB las tres.
+
+   Van en public/, así que la URL absoluta resuelve tal cual: Vite sirve public/
+   desde la raíz y no reescribe estas rutas.
+   ============================================================================= */
+
+@font-face {
+    font-family: 'Jost';
+    src: url('/fonts/jost-400.woff2') format('woff2');
+    font-weight: 100 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Jost';
+    src: url('/fonts/jost-500.woff2') format('woff2');
+    font-weight: 500 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'JetBrains Mono';
+    src: url('/fonts/jbmono-400.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+/* =============================================================================
+   Tokens
+   =============================================================================
+   `static` no es opcional: sin él, Tailwind v4 PODA toda variable de tema que
+   ninguna utilidad use, y aquí las consume CSS escrito a mano. Medido el
+   2026-08-26 en el proyecto anterior: las variables salían vacías, el body sin
+   fondo y los botones en negro, mientras el sitio parecía correcto porque las
+   utilidades generan sus propios valores.
+   ============================================================================= */
+
+@theme static {
+    --color-aqua: #00ffff;
+    --color-ink: #050809;
+    --color-light: #e9ffff;
+    --color-muted: #789293;
+
+    /* Filetes: el kit separa por línea, no por relleno. 0.14 y 0.07 salen de la
+       opacidad de la retícula de sus banners. */
+    --color-hair: rgba(0, 255, 255, 0.14);
+    --color-hair-soft: rgba(0, 255, 255, 0.07);
+    /* `raise` es OPACO a propósito. Con alfa, los raíles de la retícula se veían
+       atravesar las tarjetas de lado a lado: una tarjeta debe leerse como un panel
+       apoyado sobre el fondo, no como una película. Este hex es exactamente ink
+       compuesto con 3 % de aqua — el mismo color, pero que ocluye. */
+    --color-raise: #050f10;
+
+    /* El kit compone el wordmark en URW Gothic (una Avant Garde) y lo técnico en
+       DejaVu Sans Mono. Jost es la geométrica libre más cercana; JetBrains Mono
+       ocupa el papel de la mono.
+
+       EL LOGOTIPO NUNCA ES TEXTO: sale de /brand/*.svg, ya convertido a trazados.
+       Por eso da igual que Jost no sea idéntica — nunca compone la marca. */
+    --font-display: 'Jost', 'Century Gothic', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --font-sans: var(--font-display);
+
+    /* La retícula de 38 px de los banners `protocol`, a su medida exacta. */
+    --spacing-grid: 38px;
+}
+
+/* =============================================================================
+   Base
+   ============================================================================= */
+
+@layer base {
+    html {
+        -webkit-text-size-adjust: 100%;
+        scroll-behavior: smooth;
+    }
+
+    body {
+        background-color: var(--color-ink);
+        color: var(--color-light);
+        font-family: var(--font-display);
+        font-size: 17px;
+        line-height: 1.65;
+        letter-spacing: -0.005em;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* La geométrica pide tracking negativo en tamaños grandes, igual que el
+       wordmark del kit (−5,5 %). Sin esto se ve suelta y deja de parecerse. */
+    h1,
+    h2,
+    h3 {
+        font-family: var(--font-display);
+        font-weight: 400;
+        letter-spacing: -0.04em;
+        line-height: 1.08;
+        text-wrap: balance;
+    }
+
+    code,
+    kbd,
+    samp,
+    pre {
+        font-family: var(--font-mono);
+    }
+
+    ::selection {
+        background: var(--color-aqua);
+        color: var(--color-ink);
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-aqua);
+        outline-offset: 3px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        html {
+            scroll-behavior: auto;
+        }
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+/* =============================================================================
+   Utilidades de marca
+   ============================================================================= */
+
+@layer utilities {
+    /* La retícula ambiental, a la opacidad exacta del kit. */
+    .reticula {
+        background-image:
+            linear-gradient(to right, var(--color-aqua) 1px, transparent 1px),
+            linear-gradient(to bottom, var(--color-aqua) 1px, transparent 1px);
+        background-size: var(--spacing-grid) var(--spacing-grid);
+        opacity: 0.05;
+    }
+
+    /* Etiqueta técnica: el registro de `identity://enerby` y `[x] / dev`. */
+    .etiqueta {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        letter-spacing: 0.14em;
+        text-transform: lowercase;
+        color: var(--color-aqua);
+    }
+
+    /* Medida de lectura cómoda: ~66 caracteres. */
+    .medida {
+        max-width: 66ch;
+    }
+}

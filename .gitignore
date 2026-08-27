@@ -1,30 +1,27 @@
 # =============================================================================
-# enerby.dev - Gitignore for Rust/Dioxus WASM Project
+# enerby.dev — Nuxt 4 sobre Cloudflare Pages
 # =============================================================================
+# El stack de Rust/Dioxus vivió aquí hasta el tag `v1-dioxus`. Su .gitignore
+# ignoraba /target/, Cargo.lock y /dist-ssg/; nada de eso existe ya.
 
-# Rust Build Artifacts
-/target/
-Cargo.lock
+# Salida de Nuxt / Nitro
+.nuxt/
+.output/
+dist/
+.data/
 
-# Dioxus CLI
-/dist/
-/.dioxus/
+# Estado local de wrangler
+.wrangler/
 
-# IDE / Editor
-.idea/
-.vscode/
-*.swp
-*.swo
-*~
-.project
-.settings/
+# Dependencias
+node_modules/
 
-# OS Files
-.DS_Store
-Thumbs.db
-desktop.ini
+# Nix / direnv
+.direnv/
+result
+result-*
 
-# Environment & Secrets
+# Entorno y secretos
 .env
 .env.local
 .env.*.local
@@ -35,38 +32,25 @@ desktop.ini
 # Logs
 *.log
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
 
-# Node.js (npm tooling for Tailwind)
-node_modules/
-
-# Test & Coverage
+# Cobertura
 coverage/
 *.lcov
 
-# Temporary & Cache
+# Editor / SO
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Temporales
 *.tmp
-*.temp
 .cache/
 
-# WASM Dev Artifacts
-*.wasm.map
-
-# AI / Editor Assistants (methodOS: ningún CLAUDE.md; ver ARCHITECTURE.md)
+# Asistentes de IA (methodOS LOOP-5: ningún CLAUDE.md; ver ARCHITECTURE.md)
 CLAUDE.md
 AGENTS.md
 .claude/
 
-# docs/ SÍ se versiona: ahí vive la cola de trabajo (methodOS LOOP-3, el estado fuera
-# del contexto). La regla anterior ignoraba /docs/ entero mientras su propio comentario
-# decía que los docs del proyecto se trackean — y por eso docs/v2-estado.md llevaba tres
-# commits sin existir en git pese a que un mensaje afirmaba lo contrario (2026-08-22).
-
-# Nix / direnv
-.direnv/
-result
-result-*
-
-# Salida del prerenderizado (F02-T3)
-/dist-ssg/
+# docs/ SÍ se versiona: ahí vive el estado fuera del contexto (methodOS LOOP-3).

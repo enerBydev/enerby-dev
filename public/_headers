@@ -1,0 +1,39 @@
+# Cabeceras de Cloudflare Pages
+#
+# FORMATO: texto plano — una ruta en su propia línea y cada cabecera indentada
+# debajo. No es TOML: si se escribe con [[headers]] (sintaxis de Netlify), Pages
+# no lo lee y no se aplica NADA, sin avisar.
+#
+# Vive en public/, que Nuxt copia tal cual a dist/. Nitro le añade después su
+# propia regla de reserva para las rutas que no casan.
+
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+
+# Los assets de Nuxt llevan hash de contenido en el nombre: un cambio produce un
+# nombre nuevo, así que el viejo nunca necesita revalidarse.
+/_nuxt/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Fuentes e iconos: nombre estable, así que NO son immutable. Un mes es suficiente
+# para que no se pidan en cada visita y poco para que un cambio se propague.
+/fonts/*
+  Cache-Control: public, max-age=2592000
+  Access-Control-Allow-Origin: *
+
+/icons/*
+  Cache-Control: public, max-age=2592000
+
+/brand/*
+  Cache-Control: public, max-age=2592000
+
+# El HTML revalida: es el que apunta a los assets nuevos tras cada despliegue.
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/*.html
+  Cache-Control: public, max-age=0, must-revalidate
