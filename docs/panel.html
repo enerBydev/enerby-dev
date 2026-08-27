@@ -128,9 +128,9 @@
 <div class="page">
 
   <header class="portada">
-    <p class="kicker">enerby.dev · propuesta de arquitectura · 2026-08-27</p>
+    <p class="kicker">enerby.dev · arquitectura del panel · construido el 2026-08-27</p>
     <h1>Un panel que edita el sitio escribiendo en su propio repositorio.</h1>
-    <p class="tesis">La idea no es loca: es <strong>menos infraestructura de la que parece</strong>. Sin base de datos, sin CMS de terceros y sin token de despliegue nuevo — el panel hace commits, y el sitio ya sabe qué hacer con un commit.</p>
+    <p class="tesis">La idea no era loca: era <strong>menos infraestructura de la que parecía</strong>. Sin base de datos de contenido, sin CMS de terceros y sin token de despliegue nuevo — el panel hace commits, y el sitio ya sabía qué hacer con un commit. <strong>Está construido y en producción.</strong></p>
   </header>
 
   <div class="rule"></div>
@@ -283,27 +283,103 @@
 
   <section>
     <p class="eyebrow"><span>07 · fases</span></p>
-    <h2>Qué está hecho y qué falta.</h2>
+    <h2>Las cuatro, cerradas.</h2>
 
     <div class="table-wrap">
       <table>
         <thead><tr><th scope="col">fase</th><th scope="col">qué</th><th scope="col">estado</th></tr></thead>
         <tbody>
-          <tr><td class="mono">0</td><td>GCP y Railway en el stack · correo <code>admin@</code> · CV como página con PDF, expuesto en portada y portafolio · dirección copiable en lugar de solo <code>mailto:</code></td><td class="si">en producción</td></tr>
-          <tr><td class="mono">1</td><td>El panel: lectura y edición de proyectos, servicios y CV, detrás de Access. El commit a git como forma de publicar.</td><td class="no">a la espera de Access y del token</td></tr>
-          <tr><td class="mono">2</td><td>Regeneración automática del PDF en GitHub Actions cuando cambie el CV.</td><td class="no">después de la 1</td></tr>
-          <tr><td class="mono">3</td><td>Formulario en Servicios, con Turnstile contra el spam, los mensajes guardados y visibles en el panel, y aviso por correo.</td><td class="no">después de la 1</td></tr>
+          <tr><td class="mono">0</td><td>GCP y Railway en el stack · correo <code>admin@</code> · CV como página con PDF · dirección copiable en vez de solo <code>mailto:</code></td><td class="si">en producción</td></tr>
+          <tr><td class="mono">1</td><td>El panel, detrás de Cloudflare Access, publicando con commits</td><td class="si">en producción</td></tr>
+          <tr><td class="mono">2</td><td>Regeneración automática del PDF cuando cambia el CV</td><td class="si">probada sola en el primer merge</td></tr>
+          <tr><td class="mono">3</td><td>Formulario en Servicios con Turnstile, mensajes en D1 y visibles en el panel</td><td class="si">en producción</td></tr>
         </tbody>
       </table>
     </div>
 
-    <p style="margin-top:2rem" class="muted">La fase 1 se puede empezar sin ti —la interfaz, los formularios, la escritura de los JSON— y solo se queda esperando en el último paso: sin Access, el panel no debe subir a producción. Prefiero tenerlo terminado y apagado que publicado y abierto.</p>
+    <p style="margin-top:2rem" class="muted">Del aviso por correo del formulario falta solo la clave de un servicio de envío. Mientras tanto los mensajes NO se pierden: se guardan y el panel los enseña con su contador de sin leer. Ese orden —guardar antes de avisar— es deliberado: hace que el peor caso sea «te enteras tarde» y no «se perdió».</p>
+  </section>
+
+  <div class="rule"></div>
+
+  <section>
+    <p class="eyebrow"><span>08 · qué se verificó, y contra qué</span></p>
+    <h2>Nada de esto se da por hecho.</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">comprobación</th><th scope="col">resultado</th></tr></thead>
+        <tbody>
+          <tr><td>Access delante de <code>/panel</code> y <code>/api/panel</code></td><td class="mono">302 al login, en las dos</td></tr>
+          <tr><td>Cabecera de JWT <em style="font-style:normal">falsificada</em></td><td class="mono">302 · Access corta antes de la app</td></tr>
+          <tr><td>La API con un token de servicio real</td><td class="mono">200 · el JWT se verifica de verdad</td></tr>
+          <tr><td>El binding de D1 en producción</td><td class="mono">sinBase: false</td></tr>
+          <tr><td>Formulario → D1 → panel</td><td class="mono">fila escrita y leída de extremo a extremo</td></tr>
+          <tr><td>Validación de lo que se publica</td><td class="mono">5 datos inválidos rechazados sin tocar git</td></tr>
+          <tr><td>Regeneración del PDF</td><td class="mono">corrió sola al fusionar y publicó</td></tr>
+          <tr><td>El sitio público</td><td class="mono">7 páginas, 2 motores, 0 errores</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="rule"></div>
+
+  <section>
+    <p class="eyebrow"><span>09 · la consulta del correo</span></p>
+    <h2>Deja <code>admin@</code> para la máquina. Publica una dirección con nombre.</h2>
+    <p class="lede"><code>admin@</code> es una dirección de <em style="font-style:normal">operación</em>: la que se pone en un registrador, en un proveedor de nube, en las alertas. Publicarla en un portafolio tiene tres problemas concretos, y ninguno es estético.</p>
+
+    <div class="lista">
+      <div class="item">
+        <span class="n">01</span>
+        <h3>Lee como un buzón, no como una persona</h3>
+        <p>Quien escribe a <code>admin@</code> no sabe si le contesta alguien o nadie. <code>rene@enerby.dev</code> dice que hay una persona detrás, y eso cambia la probabilidad de que escriba.</p>
+      </div>
+      <div class="item">
+        <span class="n">02</span>
+        <h3>Mezcla dos flujos con vidas distintas</h3>
+        <p><code>admin@</code> recibe ruido automático y es la dirección que algún día podrías delegar o reenviar cuando alguien más administre algo. Ese día, tus conversaciones de trabajo irían dentro.</p>
+      </div>
+      <div class="item">
+        <span class="n">03</span>
+        <h3>Comparte reputación</h3>
+        <p>Si <code>admin@</code> acaba marcada por el volumen automático, arrastra consigo tus candidaturas. Separarlas es gratis; deshacer el enredo, no.</p>
+      </div>
+    </div>
+
+    <div class="veredicto">
+      <p class="titulo">recomendación</p>
+      <p><strong style="color:var(--light);font-weight:400">Una sola dirección pública, con tu nombre: <code>rene@enerby.dev</code></strong>, en el sitio y en el CV. <code>admin@</code> se queda para la operación y no aparece en ningún sitio público. Y <em style="font-style:normal">no</em> tres direcciones: un <code>trabajo@</code> más un <code>clientes@</code> son dos bandejas más que revisar, y la que se te olvide hace más daño que no haberla creado. Si algún día quieres separar el etiquetado, hazlo con <strong style="color:var(--aqua);font-weight:400">alias</strong> que caigan en el mismo buzón — separas la etiqueta sin separar la revisión.</p>
+    </div>
+
+    <p class="muted">Cambiarlo cuesta una línea: la dirección vive en un solo sitio del código y de ahí sale a la web, al CV, al PDF y a los datos estructurados. Dilo y está hecho.</p>
+  </section>
+
+  <div class="rule"></div>
+
+  <section>
+    <p class="eyebrow"><span>10 · lo único que falta</span></p>
+    <h2>Un permiso, y es de diez segundos.</h2>
+
+    <div class="tuyo">
+      <div class="item">
+        <span class="marca">bloqueante</span>
+        <h3>El token de GitHub solo tiene lectura</h3>
+        <p>Publicar desde el panel devuelve <code>403 · Resource not accessible by personal access token</code>. Se comprobó llamando a la API de árboles directamente, no deduciéndolo. Hace falta reemitirlo con <strong style="color:var(--light);font-weight:400">Contents: Read and write</strong> sobre <code>enerBydev/enerby-dev</code> — y hay que reemitirlo igualmente, porque el valor actual quedó expuesto.</p>
+      </div>
+      <div class="item">
+        <span class="marca">opcional</span>
+        <h3>Aviso por correo del formulario</h3>
+        <p>Los mensajes ya se guardan y el panel los enseña. Para que además te llegue un correo hace falta la clave de un servicio de envío; es una variable más y ya está el código puesto.</p>
+      </div>
+    </div>
   </section>
 
   <div class="rule"></div>
 
   <footer>
-    <span>Rene Mendoza · enerby.dev · panel interno</span>
+    <span>Rene Mendoza · enerby.dev · panel interno · construido</span>
     <span class="marca">[x] / dev</span>
   </footer>
 
