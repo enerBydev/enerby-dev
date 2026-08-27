@@ -15,7 +15,14 @@ import { urlCanonica } from '../../app/data/rutas'
 import { navegacion } from '../../app/data/sitio'
 
 export default defineEventHandler((evento) => {
-  const rutas = [...navegacion.map((n) => n.a), ...proyectos.map((p) => `/proyectos/${p.slug}`)]
+  // El CV no está en `navegacion` —no es una pestaña del menú— pero sí debe
+  // indexarse: es una de las páginas que más se busca de una persona.
+  const rutas = [
+    ...navegacion.map((n) => n.a),
+    '/cv',
+    '/cv/en',
+    ...proyectos.map((p) => `/proyectos/${p.slug}`),
+  ]
 
   const urls = rutas
     .map(

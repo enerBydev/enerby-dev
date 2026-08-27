@@ -33,6 +33,18 @@ export const stack: GrupoStack[] = [
   {
     titulo: 'Infraestructura',
     clave: 'ops',
-    items: ['Cloudflare Pages', 'Workers', 'GitHub Actions', 'Nix', 'Docker'],
+    // Tres destinos y cada uno por una razón: Cloudflare para lo que vive en el
+    // edge, Railway para binarios nativos de Rust/Dioxus que el edge no admite, y
+    // Google Cloud para lo que necesita una máquina de verdad — ahí corre el
+    // entorno de desarrollo del que sale todo esto.
+    items: [
+      'Cloudflare Pages',
+      'Workers',
+      'Google Cloud',
+      'Railway',
+      'GitHub Actions',
+      'Nix',
+      'Docker',
+    ],
   },
 ]

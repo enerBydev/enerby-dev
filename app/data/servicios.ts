@@ -106,6 +106,7 @@ export const servicios: Servicio[] = [
       'Entornos separados de pruebas y producción',
       'Escaneo de secretos y de dependencias en cada cambio',
       'Vuelta a la versión anterior en un comando',
+      'El destino que pida la pieza: Cloudflare, Railway o Google Cloud',
     ],
     para: 'Equipos que despliegan a mano y cruzan los dedos.',
   },

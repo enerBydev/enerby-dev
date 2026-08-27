@@ -105,10 +105,10 @@ useHead({ link: [{ rel: 'canonical', href: urlCanonica('/servicios') }] })
         ahí sabiendo si soy la persona adecuada; si no lo soy, te lo digo y te ahorro el
         presupuesto.
       </p>
-      <div class="flex flex-wrap gap-3">
-        <Boton :a="`mailto:${perfil.email}?subject=Proyecto`" tipo="señal">
-          Escribir sobre un proyecto
-        </Boton>
+      <Revelar>
+        <Correo asunto="Proyecto" />
+      </Revelar>
+      <div class="mt-10 border-t border-filete-suave pt-8">
         <Boton a="/portafolio">Ver trabajo antes</Boton>
       </div>
     </Seccion>

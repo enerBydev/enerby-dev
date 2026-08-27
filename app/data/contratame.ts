@@ -25,7 +25,7 @@ export const evidencias: Evidencia[] = [
     clave: 'full-stack',
     titulo: 'Los dos extremos, de verdad',
     texto:
-      'Interfaz, servidor, base de datos y despliegue. No «también toco backend»: los proyectos de este sitio incluyen una CLI en Rust, una plataforma en Nuxt y la infraestructura que las publica.',
+      'Interfaz, servidor, base de datos y despliegue. No «también toco backend»: los proyectos de este sitio incluyen un proxy en Rust con concurrencia y circuit breaker, una CLI, una plataforma en Nuxt y la infraestructura que las publica — en Cloudflare, en Railway y en Google Cloud.',
   },
   {
     icono: 'brujula',
@@ -53,7 +53,7 @@ export const evidencias: Evidencia[] = [
 /** Lo que busco. Decirlo ahorra una entrevista a las dos partes. */
 export const busco = {
   modalidad: 'Remoto, jornada completa o contrato largo',
-  zona: 'México · cómodo en franjas horarias de América y Europa',
+  zona: 'Nuevo Laredo, México · cómodo en franjas horarias de América y Europa',
   idiomas: 'Español nativo · inglés técnico de lectura y escritura',
   arranque: 'Disponibilidad inmediata',
   equipo:

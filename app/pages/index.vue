@@ -96,8 +96,12 @@ useHead({
       </Revelar>
 
       <Revelar :i="5">
-        <p class="mt-10 font-mono text-xs text-muted">
-          {{ perfil.disponibilidad }} · {{ perfil.email }}
+        <p class="mt-10 flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-xs text-muted">
+          <span>{{ perfil.disponibilidad }}</span>
+          <span class="text-filete">·</span>
+          <NuxtLink to="/cv" class="border-b border-filete pb-0.5 text-azul transition-colors duration-200 hover:border-aqua hover:text-aqua">
+            currículum completo
+          </NuxtLink>
         </p>
       </Revelar>
     </header>
@@ -187,16 +191,17 @@ useHead({
               <div class="flex items-baseline justify-between gap-4 py-3 last:pb-0">
                 <dt class="font-mono text-[0.72rem] tracking-wider text-muted">correo</dt>
                 <dd class="text-right">
-                  <a
-                    :href="`mailto:${perfil.email}`"
-                    class="break-all font-mono text-[0.8rem] text-aqua underline decoration-filete underline-offset-4 hover:decoration-aqua"
-                  >{{ perfil.email }}</a>
+                  <Correo tamano="linea" />
                 </dd>
               </div>
             </dl>
           </div>
         </Revelar>
       </div>
+
+      <Revelar :i="3" class="mt-5">
+        <BandaCV />
+      </Revelar>
     </Seccion>
 
     <!-- ═══════════════════ qué has hecho ═══════════════════ -->
@@ -235,13 +240,10 @@ useHead({
         yo. El correo funciona desde hace cincuenta años.
       </p>
       <Revelar>
-        <a
-          :href="`mailto:${perfil.email}`"
-          class="inline-block break-all border-b border-filete font-mono text-xl text-aqua transition-colors duration-200 hover:border-aqua sm:text-3xl"
-        >{{ perfil.email }}</a>
+        <Correo />
       </Revelar>
-      <div class="mt-8 flex flex-wrap gap-3">
-        <Boton a="/contratame" tipo="señal">Si contratas, empieza aquí</Boton>
+      <div class="mt-10 flex flex-wrap gap-3 border-t border-filete-suave pt-8">
+        <Boton a="/contratame">Si contratas, empieza aquí</Boton>
         <Boton a="/servicios">Si tienes un proyecto</Boton>
       </div>
     </Seccion>

@@ -1,0 +1,60 @@
+/**
+ * Genera los PDF del CV a partir de las páginas /cv y /cv/en.
+ *
+ * ═══ POR QUÉ ASÍ Y NO CON UNA LIBRERÍA DE PDF ═══
+ *
+ * Una librería de PDF obliga a mantener DOS maquetaciones —la web y la del
+ * documento— y a que coincidan a mano. Aquí no hay dos: el PDF es lo que un
+ * navegador imprime de la propia página, con su CSS `@media print`. Lo que se ve
+ * en /cv es exactamente lo que sale en el papel, porque es la misma cosa.
+ *
+ * Y por eso también hay un botón «Guardar como PDF» en la página: quien lo pulse
+ * obtiene el mismo documento sin que exista este script. Este script solo produce
+ * un archivo en una URL estable, para los portales de empleo que exigen subir un
+ * .pdf en vez de aceptar un enlace.
+ *
+ *   just cv                 contra el build local (arranca el servidor solo)
+ *   BASE=https://enerby.dev just cv
+ */
+import { chromium } from 'playwright'
+
+const BASE = (process.env.BASE || 'http://127.0.0.1:8099').replace(/\/$/, '')
+const DIR = process.env.DIR || './public/cv'
+
+// Chromium y no Firefox: `page.pdf()` solo existe en Chromium. Es la única parte
+// del proyecto que depende de un motor concreto, y es una limitación de Playwright.
+const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })
+
+for (const [ruta, salida] of [
+  ['/cv/', 'enerby-cv-es.pdf'],
+  ['/cv/en/', 'enerby-cv-en.pdf'],
+]) {
+  const page = await browser.newPage()
+  const errores = []
+  page.on('pageerror', (e) => errores.push(String(e)))
+  await page.goto(BASE + ruta, { waitUntil: 'load' })
+  // `#hoja` solo existe si la página montó. Sin esta espera se imprimiría el
+  // esqueleto vacío y el PDF saldría en blanco sin que nada fallara.
+  await page.waitForSelector('#hoja', { timeout: 20000 })
+  // Las fuentes autoalojadas cargan con `font-display: swap`: si se imprime antes
+  // de que estén listas, el PDF sale compuesto con la fuente de reserva.
+  await page.evaluate(() => document.fonts.ready)
+  await page.emulateMedia({ media: 'print' })
+  await page.waitForTimeout(300)
+
+  await page.pdf({
+    path: `${DIR}/${salida}`,
+    format: 'A4',
+    printBackground: true,
+    // Los márgenes los pone `@page` en el CSS de la hoja. Declararlos también
+    // aquí los sumaría a los del CSS y dejaría el texto flotando en el folio.
+    preferCSSPageSize: true,
+  })
+
+  const paginas = await page.evaluate(() => document.querySelectorAll('#hoja').length)
+  console.log(`${salida}  ${errores.length === 0 ? 'ok' : 'CON ERRORES'}  hojas=${paginas}`)
+  errores.slice(0, 3).forEach((e) => console.log('   ', e.slice(0, 160)))
+  await page.close()
+}
+
+await browser.close()

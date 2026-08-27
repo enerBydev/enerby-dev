@@ -96,6 +96,27 @@ recorrido *ARGS:
     export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1
     node verificacion/recorrido.mjs {{ARGS}}
 
+# Regenera los dos PDF del CV a partir de las páginas /cv y /cv/en.
+#
+# El PDF no se maqueta aparte: es lo que un navegador imprime de la propia página.
+# Por eso no puede divergir de lo que se ve en /cv — es la misma cosa. Se ejecuta
+# cuando cambian los datos del CV, y los archivos resultantes SÍ se versionan:
+# son un artefacto reproducible, y tenerlos en git evita que una URL que alguien
+# puso en una candidatura deje de existir.
+cv:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just build
+    mkdir -p public/cv
+    fuser -k 8099/tcp 2>/dev/null || true
+    (cd dist && python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1) &
+    trap 'fuser -k 8099/tcp 2>/dev/null || true' EXIT
+    sleep 1
+    export PLAYWRIGHT_BROWSERS_PATH="$(nix build --no-link --print-out-paths nixpkgs#playwright-driver.browsers)"
+    export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1
+    node verificacion/cv.mjs
+    ls -la public/cv/
+
 # Construye, sirve y recorre en un solo comando. Lo que se ejecuta antes de subir.
 antes-de-subir: build
     #!/usr/bin/env bash

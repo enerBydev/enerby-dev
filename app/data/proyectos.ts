@@ -1,8 +1,12 @@
 /**
  * Trabajo seleccionado.
  *
- * Cuatro piezas, no catorce. Un portafolio con veinte proyectos no dice que
- * sabes veinte cosas, dice que no sabes cuáles importan.
+ * Seis piezas, no veinte. Un portafolio con veinte proyectos no dice que sabes
+ * veinte cosas, dice que no sabes cuáles importan.
+ *
+ * Las dos primeras son las de más peso técnico y estaban solo en el CV: se
+ * trajeron aquí el 2026-08-27 para que el portafolio y el CV cuenten lo mismo.
+ * Un CV que destaca proyectos que la web no enseña se lee como inconsistencia.
  *
  * Cada ficha responde lo mismo, en el orden en que se pregunta:
  *   qué es · qué problema resolvía · qué hice yo · con qué · dónde verlo
@@ -32,6 +36,42 @@ export interface Proyecto {
 }
 
 export const proyectos: Proyecto[] = [
+  {
+    slug: 'nexus-ai-gateway',
+    nombre: 'NEXUS AI Gateway',
+    resumen:
+      'Proxy en Rust que traduce la API de mensajes de Anthropic a formato compatible con OpenAI y enruta el tráfico hacia NVIDIA NIM, Ollama u OpenRouter.',
+    problema:
+      'Una herramienta escrita contra la API de un proveedor queda casada con ese proveedor: cambiar de modelo obliga a tocar el código que llama. Y el que manda el tráfico paga cada corte del proveedor de turno, porque no tiene dónde caer.',
+    aporte: [
+      'Traducción de peticiones y respuestas entre dos formatos de API que no coinciden, incluido el streaming por SSE — que es donde se rompen casi todas las implementaciones.',
+      'Reintentos y circuit breaker: cuando un backend empieza a fallar deja de recibir tráfico solo, en vez de agotar el tiempo de espera de cada petición.',
+      'Concurrencia acotada con semáforos, para que una ráfaga no tumbe ni al proxy ni al backend que hay detrás.',
+    ],
+    stack: ['Rust', 'Tokio', 'Axum', 'SSE', 'Docker', 'Linux'],
+    estado: 'activo',
+    anio: '2025',
+    repo: 'https://github.com/enerBydev/nexus-ai-gateway',
+    clave: 'proxy/llm',
+  },
+  {
+    slug: 'nexus-beacon-receiver',
+    nombre: 'Nexus Beacon Receiver',
+    resumen:
+      'Microservicio serverless que recibe las señales diarias de las instancias del gateway, las guarda en Cloudflare D1 y expone estadísticas agregadas de uso.',
+    problema:
+      'Una herramienta que se instala en máquinas ajenas no te dice nada de cómo se usa. Sin ese dato, cada decisión de producto es una corazonada; con telemetría mal hecha, es una fuga de privacidad.',
+    aporte: [
+      'Worker en Rust compilado a WebAssembly: el mismo lenguaje que el gateway, corriendo en el edge y sin servidor que mantener.',
+      'Ingesta diaria en Cloudflare D1 y agregación consultable, en vez de guardar cada evento crudo y decidir después.',
+      'Escala automática y disponibilidad sin nada que aprovisionar: el coste en reposo es cero.',
+    ],
+    stack: ['Rust', 'WebAssembly', 'Cloudflare Workers', 'D1'],
+    estado: 'activo',
+    anio: '2026',
+    repo: 'https://github.com/enerBydev/nexus-beacon-receiver',
+    clave: 'edge/telemetria',
+  },
   {
     slug: 'oc-diagdoc',
     nombre: 'oc_diagdoc',

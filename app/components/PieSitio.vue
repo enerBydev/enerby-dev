@@ -29,9 +29,9 @@ const anio = 2026
           <p class="medida mt-5 max-w-sm text-[0.95rem] leading-relaxed text-muted">
             {{ perfil.titular }}. {{ perfil.ubicacion }}.
           </p>
-          <Boton :a="`mailto:${perfil.email}`" tipo="llano" class="mt-6">
-            {{ perfil.email }}
-          </Boton>
+          <div class="mt-6">
+            <Correo tamano="linea" />
+          </div>
         </div>
 
         <nav aria-label="Pie de página">

@@ -15,6 +15,8 @@ export interface Enlace {
 
 export const perfil = {
   nombre: 'Rene Mendoza',
+  /** El nombre legal completo. Solo lo usa el CV; en la web manda el corto. */
+  nombreCompleto: 'Rene de Jesus Mendoza Saucedo',
   alias: 'enerby',
   /** Una línea. Lo primero que se lee y a veces lo único. */
   titular: 'Desarrollador full-stack',
@@ -23,9 +25,9 @@ export const perfil = {
    * Un reclutador filtra por estas palabras.
    */
   resumen:
-    'Construyo aplicaciones web y herramientas de sistemas. Nuxt y TypeScript en el frontend, Rust para lo que tiene que ser rápido y no fallar, Cloudflare para servirlo.',
+    'Construyo aplicaciones web y herramientas de sistemas. Nuxt y TypeScript en el frontend, Rust para lo que tiene que ser rápido y no fallar, y Cloudflare, Google Cloud o Railway para servirlo según lo que pida cada pieza.',
 
-  ubicacion: 'México · remoto',
+  ubicacion: 'Nuevo Laredo, México · remoto',
   disponibilidad: 'abierto a propuestas',
 
   /**
@@ -37,7 +39,17 @@ export const perfil = {
     'Prefiero medir antes que opinar. Un pipeline que no se puede ejecutar en local no es un pipeline, un gate que nunca ha fallado no está probado, y una captura de pantalla no prueba que una aplicación funcione. Eso condiciona cómo construyo más que cualquier preferencia de framework.',
   ],
 
-  email: 'rjmemdoza.s@gmail.com',
+  /**
+   * OJO: este buzón tiene que EXISTIR. La zona enerby.dev tiene los MX de Google
+   * Workspace (smtp.google.com), así que `admin@` funciona en cuanto sea una
+   * cuenta o un alias en el Workspace — y hasta entonces, cada correo de un
+   * reclutador rebota sin que nadie se entere. Es el único punto del sitio donde
+   * un fallo silencioso cuesta una oportunidad.
+   */
+  email: 'admin@enerby.dev',
+  /** Solo el CV. En la web no aparece: un teléfono en una página indexada se
+   *  raspa en días. En el PDF, que alguien descarga a propósito, sí tiene sentido. */
+  telefono: '+52 867 272 8017',
 
   enlaces: [
     { etiqueta: 'GitHub', href: 'https://github.com/enerBydev', handle: 'github/enerBydev' },

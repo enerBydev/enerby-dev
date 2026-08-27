@@ -63,6 +63,10 @@ const entregados = proyectos.filter((p) => p.estado === 'entregado').length
           </div>
         </dl>
       </Revelar>
+
+      <Revelar :i="1" class="mt-5 block">
+        <BandaCV />
+      </Revelar>
     </section>
 
     <Seccion clave="piezas" titulo="">
@@ -79,8 +83,10 @@ const entregados = proyectos.filter((p) => p.estado === 'entregado').length
         confidencialidad que no aparece; si lo que necesitas se parece a algo que no ves,
         pregúntalo y te cuento lo que pueda contar.
       </p>
-      <div class="flex flex-wrap gap-3">
-        <Boton :a="`mailto:${perfil.email}`" tipo="señal">Preguntar por correo</Boton>
+      <Revelar>
+        <Correo />
+      </Revelar>
+      <div class="mt-10 border-t border-filete-suave pt-8">
         <Boton a="/servicios">Ver qué construyo por encargo</Boton>
       </div>
     </Seccion>

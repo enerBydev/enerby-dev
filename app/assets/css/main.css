@@ -296,6 +296,22 @@
     }
 }
 
+/* =============================================================================
+   Impresión
+   =============================================================================
+   El fondo del sitio es oscuro y `printBackground` lo pinta: sin esto, el CV
+   salía con un marco negro alrededor de la hoja y gastando tóner ajeno. El papel
+   manda sobre la identidad en cuanto hay una impresora de por medio.
+   ============================================================================= */
+
+@media print {
+    html,
+    body {
+        background: #ffffff !important;
+        color: #14181a;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     html {
         scroll-behavior: auto;

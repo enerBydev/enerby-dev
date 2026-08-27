@@ -1,0 +1,416 @@
+<!--
+  La hoja del CV.
+
+  ═══ CLARA, Y DE UNA SOLA COLUMNA ═══
+
+  Un CV lo lee primero un ATS y después una persona con prisa. Dos columnas
+  confunden al ATS, que recorre el documento por orden de flujo y acaba mezclando
+  las dos; el fondo oscuro arruina la impresión y gasta tóner ajeno. La identidad
+  de enerby entra por la tipografía, el filete y un solo acento — no por invertir
+  el papel.
+
+  ═══ LO QUE SE VE ES LO QUE SE IMPRIME ═══
+
+  En pantalla, la hoja flota sobre el fondo oscuro del sitio como un documento
+  sobre una mesa. Al imprimir desaparece la mesa y queda la hoja, idéntica. No hay
+  una versión web y otra de impresión que puedan divergir: hay una sola, y el
+  medio decide qué la rodea.
+-->
+<script setup lang="ts">
+import type { CV } from '~/data/cv'
+import { contactoCV } from '~/data/cv'
+import { proyectoPorSlug } from '~/data/proyectos'
+
+const props = defineProps<{ cv: CV; pdf: string }>()
+
+/** Nombre, repo, año y stack salen de proyectos.ts; la prosa, del CV. */
+const destacados = computed(() =>
+  props.cv.destacados
+    .map((d) => ({ ...d, p: proyectoPorSlug(d.slug) }))
+    .filter((d) => d.p !== undefined),
+)
+
+const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '')
+</script>
+
+<template>
+  <div class="envoltorio-hoja mx-auto w-full max-w-[880px] px-4 py-10 sm:px-8 sm:py-16">
+    <!-- Barra de herramientas. Nunca se imprime. -->
+    <div class="sin-impresion mb-8 flex flex-wrap items-center justify-between gap-4">
+      <NuxtLink to="/portafolio" class="etiqueta group inline-flex items-center gap-2.5">
+        <Icono
+          nombre="flecha"
+          :contenedor="false"
+          class="w-4 rotate-180 transition-transform duration-200 group-hover:-translate-x-1"
+        />
+        {{ cv.etiquetas.volver }}
+      </NuxtLink>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <NuxtLink :to="cv.etiquetas.otroIdiomaRuta" class="etiqueta hover:text-aqua">
+          {{ cv.etiquetas.otroIdioma }}
+        </NuxtLink>
+        <Boton :a="pdf" tipo="linea" :flecha="false">{{ cv.etiquetas.descargar }}</Boton>
+        <button type="button" class="boton-imprimir" @click="() => window.print()">
+          {{ cv.etiquetas.imprimir }}
+        </button>
+      </div>
+    </div>
+
+    <article id="hoja" class="hoja" :lang="cv.codigo">
+      <!-- ═══ cabecera ═══ -->
+      <header class="hoja-cabecera">
+        <div class="hoja-glifo" aria-hidden="true">
+          <svg viewBox="0 0 132 132" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M31 15H18V101H31 M101 15H114V101H101" stroke-width="5" />
+            <path d="M46 36L86 80 M86 36L46 80" stroke-width="13" />
+          </svg>
+        </div>
+        <h1>{{ contactoCV.nombre }}</h1>
+        <p class="hoja-titular">{{ cv.titular }}</p>
+        <p class="hoja-contacto">
+          <span>{{ contactoCV.ubicacion }}</span>
+          <span class="sep">|</span>
+          <a :href="`mailto:${contactoCV.email}`">{{ contactoCV.email }}</a>
+          <span class="sep">|</span>
+          <span>{{ contactoCV.telefono }}</span>
+        </p>
+        <p class="hoja-contacto">
+          <template v-for="(e, i) in contactoCV.enlaces" :key="e">
+            <span v-if="i > 0" class="sep">|</span>
+            <span>{{ e }}</span>
+          </template>
+        </p>
+      </header>
+
+      <!-- ═══ perfil ═══ -->
+      <section>
+        <h2>{{ cv.etiquetas.perfil }}</h2>
+        <p class="parrafo">{{ cv.resumen }}</p>
+      </section>
+
+      <!-- ═══ proyectos destacados ═══ -->
+      <section>
+        <h2>{{ cv.etiquetas.destacados }}</h2>
+        <div v-for="d in destacados" :key="d.slug" class="entrada">
+          <div class="entrada-fila">
+            <h3>{{ d.p!.nombre }}</h3>
+            <span class="entrada-meta">{{ d.p!.anio }}</span>
+          </div>
+          <p v-if="d.p!.repo" class="entrada-sub">{{ limpiarRepo(d.p!.repo) }}</p>
+          <ul>
+            <li v-for="(l, i) in d.lineas" :key="i">{{ l }}</li>
+          </ul>
+          <p class="entrada-tec">{{ cv.etiquetas.stack }}: {{ d.p!.stack.join(' · ') }}</p>
+        </div>
+      </section>
+
+      <!-- ═══ experiencia ═══ -->
+      <section>
+        <h2>{{ cv.etiquetas.experiencia }}</h2>
+        <div v-for="(e, i) in cv.experiencia" :key="i" class="entrada">
+          <div class="entrada-fila">
+            <h3>{{ e.rol }}</h3>
+            <span class="entrada-meta">{{ e.periodo }}</span>
+          </div>
+          <div class="entrada-fila">
+            <p class="entrada-sub">{{ e.org }}</p>
+            <span class="entrada-meta">{{ e.lugar }}</span>
+          </div>
+          <ul>
+            <li v-for="(pt, j) in e.puntos" :key="j">{{ pt }}</li>
+          </ul>
+          <p v-if="e.tecnologias" class="entrada-tec">{{ e.tecnologias }}</p>
+        </div>
+      </section>
+
+      <!-- ═══ habilidades ═══ -->
+      <section>
+        <h2>{{ cv.etiquetas.habilidades }}</h2>
+        <div v-for="g in cv.habilidades" :key="g.titulo" class="entrada entrada-compacta">
+          <h3>{{ g.titulo }}</h3>
+          <p v-for="(l, i) in g.lineas" :key="i" class="entrada-linea">{{ l }}</p>
+        </div>
+      </section>
+
+      <!-- ═══ blandas ═══ -->
+      <section>
+        <h2>{{ cv.etiquetas.blandas }}</h2>
+        <ul class="dos-columnas">
+          <li v-for="b in cv.blandas" :key="b">{{ b }}</li>
+        </ul>
+      </section>
+
+      <!-- ═══ formación ═══ -->
+      <section>
+        <h2>{{ cv.etiquetas.formacion }}</h2>
+        <div v-for="f in cv.formacion" :key="f.titulo" class="entrada">
+          <div class="entrada-fila">
+            <h3>{{ f.titulo }}</h3>
+            <span class="entrada-meta">{{ f.periodo }}</span>
+          </div>
+          <p class="entrada-sub">{{ f.centro }}</p>
+          <p class="entrada-linea">{{ f.nota }}</p>
+        </div>
+      </section>
+
+      <!-- ═══ idiomas e información adicional ═══ -->
+      <section class="sin-corte">
+        <h2>{{ cv.etiquetas.idiomas }}</h2>
+        <p v-for="i in cv.idiomas" :key="i" class="entrada-linea">{{ i }}</p>
+      </section>
+
+      <section class="sin-corte">
+        <h2>{{ cv.etiquetas.adicional }}</h2>
+        <dl class="adicional">
+          <template v-for="a in cv.adicional" :key="a.k">
+            <dt>{{ a.k }}</dt>
+            <dd>{{ a.v }}</dd>
+          </template>
+        </dl>
+      </section>
+    </article>
+  </div>
+</template>
+
+<style scoped>
+/* =============================================================================
+   La hoja
+   =============================================================================
+   Medidas en milímetros y puntos, no en rem: esto es un documento de papel y el
+   tamaño de fuente del navegador no debe moverlo. En pantalla se ve exactamente
+   con las proporciones con las que se va a imprimir.
+   ============================================================================= */
+.hoja {
+  background: #ffffff;
+  color: #14181a;
+  font-family: 'Jost', 'Century Gothic', system-ui, sans-serif;
+  font-size: 10.2pt;
+  line-height: 1.5;
+  letter-spacing: 0;
+  padding: 14mm 15mm;
+  border: 1px solid rgba(46, 127, 184, 0.25);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+}
+
+.hoja-cabecera {
+  text-align: center;
+  padding-bottom: 4mm;
+  border-bottom: 1.5pt solid #14181a;
+  margin-bottom: 5mm;
+  position: relative;
+}
+.hoja-glifo {
+  width: 9mm;
+  margin: 0 auto 3mm;
+  color: #0f7fb5;
+}
+.hoja-glifo svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.hoja h1 {
+  font-size: 20pt;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  margin: 0 0 1.5mm;
+  color: #0b0e10;
+}
+.hoja-titular {
+  font-size: 10.5pt;
+  color: #3d4a4d;
+  margin: 0 0 3mm;
+}
+.hoja-contacto {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 7.8pt;
+  color: #3d4a4d;
+  margin: 0 0 1mm;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 2mm;
+}
+.hoja-contacto a {
+  color: #0f7fb5;
+  text-decoration: none;
+}
+.hoja-contacto .sep {
+  color: rgba(46, 127, 184, 0.5);
+}
+
+.hoja section {
+  margin-bottom: 5mm;
+}
+.hoja h2 {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 8pt;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #0f7fb5;
+  margin: 0 0 2.5mm;
+  padding-bottom: 1.2mm;
+  border-bottom: 0.6pt solid rgba(46, 127, 184, 0.35);
+}
+.hoja h3 {
+  font-size: 10.4pt;
+  font-weight: 500;
+  color: #0b0e10;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+.parrafo {
+  margin: 0;
+  text-align: justify;
+  hyphens: auto;
+}
+
+/* Una entrada de trabajo NO se parte entre dos páginas: media entrada arriba y
+   media abajo es el defecto de maquetación más común de un CV. */
+.entrada {
+  margin-bottom: 3.5mm;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.entrada-compacta {
+  margin-bottom: 2.5mm;
+}
+.entrada-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 3mm;
+}
+.entrada-meta {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 7.6pt;
+  color: #5a686b;
+  white-space: nowrap;
+}
+.entrada-sub {
+  font-size: 9.4pt;
+  font-style: italic;
+  color: #3d4a4d;
+  margin: 0.4mm 0 1mm;
+}
+.entrada-linea {
+  font-size: 9.4pt;
+  color: #3d4a4d;
+  margin: 0 0 0.8mm;
+}
+.entrada-tec {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 7.6pt;
+  color: #5a686b;
+  margin: 1.2mm 0 0;
+}
+.hoja ul {
+  list-style: none;
+  margin: 1mm 0 0;
+  padding: 0;
+}
+.hoja ul li {
+  position: relative;
+  padding-left: 4mm;
+  margin-bottom: 0.9mm;
+}
+.hoja ul li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.52em;
+  width: 2.2mm;
+  height: 0.6pt;
+  background: #0f7fb5;
+}
+.dos-columnas {
+  columns: 2;
+  column-gap: 8mm;
+}
+.dos-columnas li {
+  break-inside: avoid;
+}
+.adicional {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.8mm 4mm;
+  margin: 0;
+}
+.adicional dt {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 7.6pt;
+  color: #5a686b;
+  text-transform: lowercase;
+  letter-spacing: 0.08em;
+}
+.adicional dd {
+  margin: 0;
+  font-size: 9.4pt;
+  color: #3d4a4d;
+}
+.sin-corte {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.boton-imprimir {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 0.85rem 1.35rem;
+  border: 1px solid var(--color-aqua);
+  background: var(--color-aqua);
+  color: var(--color-negro);
+  cursor: pointer;
+  transition: background-color 200ms ease;
+}
+.boton-imprimir:hover,
+.boton-imprimir:focus-visible {
+  background: var(--color-light);
+  border-color: var(--color-light);
+}
+
+/* =============================================================================
+   Impresión
+   =============================================================================
+   Sin sombra, sin borde y sin relleno propio: los márgenes los pone @page, y
+   duplicarlos deja el texto flotando en mitad del folio.
+   ============================================================================= */
+@page {
+  size: A4;
+  margin: 13mm 14mm;
+}
+
+@media print {
+  .sin-impresion {
+    display: none !important;
+  }
+  /* El envoltorio de pantalla desaparece: su ancho máximo en píxeles y su relleno
+     se SUMABAN a los márgenes de @page y empujaban el texto fuera del área
+     imprimible. Se veía como texto cortado por el borde derecho. */
+  .envoltorio-hoja {
+    max-width: none !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .hoja {
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    font-size: 9.8pt;
+  }
+  /* El filete azul y el glifo son parte del documento, no decoración de pantalla:
+     sin esto, el navegador los descarta al imprimir en «ahorro de tinta» y el CV
+     pierde lo único que lo distingue de una plantilla. */
+  .hoja,
+  .hoja * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+</style>

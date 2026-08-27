@@ -57,12 +57,16 @@ const BASE = (process.env.BASE || 'http://127.0.0.1:8099').replace(/\/$/, '')
 const DIR = process.env.DIR || './verificacion/capturas'
 const MOTORES = (process.env.MOTORES || 'firefox,chromium').split(',')
 
+// El selector es la prueba de que la página montó, y no es el mismo en todas: el
+// CV usa un armazón propio sin la cabecera del sitio, así que no tiene #contenido.
 const paginas = [
-  ['portada', '/'],
-  ['portafolio', '/portafolio/'],
-  ['contratame', '/contratame/'],
-  ['servicios', '/servicios/'],
-  ['ficha', '/proyectos/oc-diagdoc/'],
+  ['portada', '/', '#contenido'],
+  ['portafolio', '/portafolio/', '#contenido'],
+  ['contratame', '/contratame/', '#contenido'],
+  ['servicios', '/servicios/', '#contenido'],
+  ['ficha', '/proyectos/nexus-ai-gateway/', '#contenido'],
+  ['cv-es', '/cv/', '#hoja'],
+  ['cv-en', '/cv/en/', '#hoja'],
 ]
 
 let fallos = 0
@@ -73,7 +77,7 @@ for (const nombreMotor of MOTORES) {
     args: nombreMotor === 'chromium' ? ['--no-sandbox', '--disable-dev-shm-usage'] : [],
   })
 
-  for (const [nombre, ruta] of paginas) {
+  for (const [nombre, ruta, selector] of paginas) {
     const errores = []
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
     page.on('console', (m) => m.type() === 'error' && errores.push(m.text()))
@@ -81,7 +85,7 @@ for (const nombreMotor of MOTORES) {
 
     await page.goto(BASE + ruta, { waitUntil: 'load' })
     // El selector es la prueba de que montó. Un `load` llega antes de la hidratación.
-    await page.waitForSelector('#contenido', { timeout: 20000 })
+    await page.waitForSelector(selector, { timeout: 20000 })
     // Las entradas duran 520 ms con escalonado: sin esperar, la captura fotografía
     // el fotograma cero y la página parece vacía aunque esté perfecta.
     await page.waitForTimeout(1400)
@@ -111,7 +115,11 @@ for (const nombreMotor of MOTORES) {
           return !e.classList.contains('revelar-dentro') && b.top < innerHeight * 0.86 && b.bottom > 0
         }).length,
         // Un borde que cae a currentColor es blanco. Es el defecto nº 1.
+        // La hoja del CV queda fuera: es clara A PROPÓSITO —un CV se imprime— y
+        // sus bordes claros no son un token podado. Excluirla es lo correcto;
+        // contarla haría que este control diera rojo siempre y dejara de leerse.
         bordesBlancos: [...document.querySelectorAll('*')].filter((e) => {
+          if (e.closest('#hoja')) return false
           const c = getComputedStyle(e)
           return (
             c.borderTopWidth !== '0px' &&

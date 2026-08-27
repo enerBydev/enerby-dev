@@ -145,10 +145,7 @@ const ficha = [
       </p>
 
       <Revelar>
-        <a
-          :href="`mailto:${perfil.email}?subject=Oportunidad`"
-          class="inline-block break-all border-b border-filete font-mono text-xl text-aqua transition-colors duration-200 hover:border-aqua sm:text-3xl"
-        >{{ perfil.email }}</a>
+        <Correo asunto="Oportunidad" />
       </Revelar>
 
       <ul class="mt-8 flex flex-wrap gap-x-8 gap-y-3 font-mono text-sm">
