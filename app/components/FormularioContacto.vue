@@ -182,7 +182,39 @@ const enviado = ref(false)
 const error = ref('')
 const tokenTurnstile = ref('')
 const contenedorTurnstile = ref<HTMLElement | null>(null)
-const turnstileCargando = ref(false)
+
+/**
+ * En qué punto está la verificación. Un booleano de «cargando» no bastaba.
+ *
+ * ═══ EL DEFECTO QUE ESTO ARREGLA (medido en producción el 2026-08-27) ═══
+ *
+ * El widget está en modo *managed*: para muchos visitantes no se resuelve solo,
+ * pinta una casilla que HAY QUE MARCAR. Quien no la marcaba y pulsaba Enviar veía
+ * el botón en «Enviando…» durante DIEZ SEGUNDOS —mintiendo, porque no estaba
+ * enviando nada, estaba esperando un token que ya no iba a llegar— y después
+ * recibía «No se pudo verificar que no eres un bot. Recarga la página». Recargar
+ * no arregla nada: lo que faltaba era marcar la casilla, y eso no se decía en
+ * ninguna parte.
+ *
+ * Con un solo booleano no se puede distinguir «aún cargando» —donde esperar SÍ
+ * sirve— de «cargado y esperando a que marques» —donde esperar no sirve de nada— ni
+ * de «el widget se rompió», que no es culpa de quien escribe y merece decirse así.
+ */
+type EstadoTurnstile = 'inactivo' | 'cargando' | 'pendiente' | 'listo' | 'roto'
+const estadoTurnstile = ref<EstadoTurnstile>('inactivo')
+
+/**
+ * Esperando a que el widget resuelva. NO es lo mismo que `enviando`.
+ *
+ * Se separan porque el botón tiene que estar bloqueado en los dos casos —si no, un
+ * segundo clic manda un segundo POST con el mismo token— pero NO puede decir
+ * «Enviando…» mientras solo está esperando: eso es justo el fingimiento de diez
+ * segundos que este arreglo existe para quitar. Bloqueado sí; mintiendo no.
+ */
+const esperandoVerificacion = ref(false)
+const ocupado = computed(() => enviando.value || esperandoVerificacion.value)
+/** El párrafo del aviso, para llevarle el foco: `scrollIntoView` mueve la vista, no el foco. */
+const avisoError = ref<HTMLElement | null>(null)
 let widgetId: string | undefined
 let pedido = false
 
@@ -200,6 +232,25 @@ declare global {
 }
 
 function montarWidget() {
+  cancelarPlazoDeCarga()
+  if (!contenedorTurnstile.value || !window.turnstile) {
+    // Llegó el `onload` pero no hay API ni contenedor: no hay widget y no lo va a
+    // haber. Decirlo es mejor que quedarse en «cargando…» para siempre.
+    estadoTurnstile.value = 'roto'
+    return
+  }
+  try {
+    montarWidgetOFallar()
+  } catch {
+    // `render` lanza con una sitekey retirada o un contenedor imposible. Sin este
+    // catch, el paso a `pendiente` de abajo no se ejecutaba y el estado se quedaba
+    // en `cargando` PARA SIEMPRE — y ahí el aviso mandaba a marcar una casilla que
+    // no existe en la página. Medido: 9,4 s y el mismo defecto con otra lengua.
+    estadoTurnstile.value = 'roto'
+  }
+}
+
+function montarWidgetOFallar() {
   if (!contenedorTurnstile.value || !window.turnstile) return
   widgetId = window.turnstile.render(contenedorTurnstile.value, {
     sitekey: config.public.turnstileSiteKey,
@@ -213,12 +264,67 @@ function montarWidget() {
     // «no se pudo verificar» que no entiende y que no es culpa suya.
     'expired-callback': () => {
       tokenTurnstile.value = ''
+      estadoTurnstile.value = 'pendiente'
+      window.turnstile?.reset(widgetId)
+    },
+    // Sin esto, un widget que falla —dominio fuera de la lista, red que bloquea
+    // challenges.cloudflare.com, clave retirada— es SILENCIO ABSOLUTO: no hay
+    // aviso, el botón sigue habilitado, y quien escribe acaba recibiendo una
+    // acusación de bot por un fallo que es enteramente mío.
+    //
+    // El CÓDIGO importa: Turnstile llama a esto tanto por fallos de configuración
+    // (110***, sin arreglo posible desde aquí) como por fallos TRANSITORIOS de red
+    // (300***, 600***), que él mismo reintenta. Tratar los dos igual convertía un
+    // parpadeo de red en un formulario roto para el resto de la sesión.
+    'error-callback': (codigo?: string) => {
+      tokenTurnstile.value = ''
+      const transitorio = /^(3|6)\d{2}/.test(String(codigo ?? ''))
+      estadoTurnstile.value = transitorio ? 'pendiente' : 'roto'
+      if (transitorio) window.turnstile?.reset(widgetId)
+      // `true` le dice a Turnstile que ya lo hemos gestionado nosotros.
+      return true
+    },
+    // El desafío tiene su propio tiempo límite. Cuando expira, el widget se queda
+    // inerte: hay que reiniciarlo o no vuelve a pedir nada nunca.
+    'timeout-callback': () => {
+      tokenTurnstile.value = ''
+      estadoTurnstile.value = 'pendiente'
       window.turnstile?.reset(widgetId)
     },
     callback: (t: string) => {
       tokenTurnstile.value = t
+      estadoTurnstile.value = 'listo'
     },
   })
+  // Ya pintado y esperando a la persona. Que `render` devuelva un id no significa
+  // que haya token: en modo *managed* casi nunca lo hay todavía.
+  if (estadoTurnstile.value === 'cargando') {
+    estadoTurnstile.value = 'pendiente'
+    montadoEn = Date.now()
+  }
+}
+
+/**
+ * Plazo máximo para que el widget aparezca.
+ *
+ * ═══ POR QUÉ NO BASTA CON `s.onerror` ═══
+ *
+ * Porque el `onerror` de un `<script>` solo dispara con un fallo de RED. No dispara
+ * si un proxy corporativo responde **200 con una página de bloqueo** —el script se
+ * parsea, revienta con `SyntaxError`, y eso va a `window.onerror`, no al elemento—,
+ * ni si una caché rancia devuelve algo que nunca llama a `alCargarTurnstile`.
+ *
+ * En esos casos el estado se quedaba en `cargando` PARA SIEMPRE: el texto decía
+ * «cargando la verificación…» indefinidamente y, al pulsar Enviar, se mandaba a
+ * marcar una casilla que no estaba en la página. Medido: 9,4 segundos y la misma
+ * forma que el defecto original, solo que con otra lengua.
+ */
+const PLAZO_DE_CARGA = 8000
+let temporizadorDeCarga: ReturnType<typeof setTimeout> | undefined
+
+function cancelarPlazoDeCarga() {
+  if (temporizadorDeCarga) clearTimeout(temporizadorDeCarga)
+  temporizadorDeCarga = undefined
 }
 
 /**
@@ -234,47 +340,183 @@ function montarWidget() {
 function pedirTurnstile() {
   if (pedido) return
   pedido = true
-  turnstileCargando.value = true
+  estadoTurnstile.value = 'cargando'
 
   if (window.turnstile) {
     montarWidget()
-    turnstileCargando.value = false
     return
   }
   window.alCargarTurnstile = () => {
     montarWidget()
-    turnstileCargando.value = false
   }
   const s = document.createElement('script')
   s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=alCargarTurnstile'
   s.async = true
   s.defer = true
+  // El script de un tercero puede no llegar: un bloqueador, un corte. Antes esto
+  // solo apagaba el «cargando…» y dejaba el formulario con aspecto de estar listo.
+  //
+  // `pedido = false` para que se pueda REINTENTAR: un parpadeo de red en el primer
+  // foco dejaba el formulario roto el resto de la sesión, y solo se salía recargando
+  // la página, cosa que el mensaje no decía en ninguna parte.
   s.onerror = () => {
-    turnstileCargando.value = false
+    cancelarPlazoDeCarga()
+    pedido = false
+    estadoTurnstile.value = 'roto'
   }
   document.head.appendChild(s)
+
+  // Y el plazo, para los fallos que `onerror` no ve (ver PLAZO_DE_CARGA).
+  temporizadorDeCarga = setTimeout(() => {
+    if (estadoTurnstile.value === 'cargando') {
+      pedido = false
+      estadoTurnstile.value = 'roto'
+    }
+  }, PLAZO_DE_CARGA)
+}
+
+/** Reintentar a mano tras un fallo de carga. Sin esto solo se sale recargando. */
+function reintentarTurnstile() {
+  if (estadoTurnstile.value !== 'roto') return
+  error.value = ''
+  estadoTurnstile.value = 'inactivo'
+  pedirTurnstile()
 }
 
 onBeforeUnmount(() => {
-  if (widgetId) window.turnstile?.remove(widgetId)
+  cancelarPlazoDeCarga()
+  quitarWidget()
 })
 
-/** Espera al token si aún no ha llegado. Sin esto, quien rellena rápido y envía
- *  antes de que el widget resuelva recibe un «no se pudo verificar» que no es
- *  culpa suya y que no entiende. */
-async function esperarToken(msMax = 9000): Promise<void> {
+/** Retira el widget del DOM. Idempotente: `remove` con un id ya retirado lanza. */
+function quitarWidget() {
+  if (!widgetId) return
+  try {
+    window.turnstile?.remove(widgetId)
+  } catch {
+    // Ya no estaba. No es un problema y no debe tumbar nada.
+  }
+  widgetId = undefined
+}
+
+/**
+ * El aviso desaparece en cuanto deja de ser cierto.
+ *
+ * Sin esto, quien pulsaba Enviar sin marcar y luego marcaba la casilla se quedaba
+ * mirando un error que decía que marcara la casilla — con la casilla ya marcada. El
+ * único texto del formulario contradecía lo que la persona acababa de hacer.
+ */
+watch(tokenTurnstile, (t) => {
+  if (t) error.value = ''
+})
+
+/**
+ * Espera mientras el widget AÚN PUEDE resolver solo.
+ *
+ * ═══ POR QUÉ SE MIRA EL ESTADO Y NO SOLO EL RELOJ ═══
+ *
+ * La versión anterior esperaba nueve segundos fijos a que apareciera un token. Eso
+ * está bien cuando el widget se está resolviendo —quien rellena rápido no tiene por
+ * qué recibir un error— y está mal cuando el widget ya está pintado esperando a que
+ * marquen la casilla: ahí el token NO va a llegar por esperar, y esos nueve
+ * segundos son puro engaño con el botón puesto en «Enviando…».
+ *
+ * Así que solo se espera mientras el estado sea `cargando`. En cuanto se sabe que
+ * la pelota está en el tejado de la persona, se le dice.
+ */
+const ESPERA_MAXIMA = 9000
+
+/**
+ * Margen que se le da a un widget RECIÉN pintado para resolverse solo.
+ *
+ * ═══ POR QUÉ HACE FALTA, ADEMÁS DE ESPERAR EN `cargando` ═══
+ *
+ * Porque a mucha gente Turnstile la deja pasar sin casilla, y ese token llega unos
+ * cientos de milisegundos DESPUÉS de que el widget se pinte. Sin este margen, quien
+ * pulsaba Enviar durante la carga recibía «te falta marcar la casilla» y trescientos
+ * milisegundos más tarde tenía el token y ninguna casilla que marcar. Lo destapó el
+ * propio gate de este PR, midiendo clics durante la carga.
+ *
+ * Es corto a propósito: pasado ese margen, la pelota es de la persona y esperar más
+ * sería fingir otra vez.
+ */
+const GRACIA_TRAS_MONTAR = 1500
+let montadoEn = 0
+
+async function esperarSiPuedeResolverSolo(msMax = ESPERA_MAXIMA): Promise<void> {
   const hasta = Date.now() + msMax
   while (!tokenTurnstile.value && Date.now() < hasta) {
+    const estado = estadoTurnstile.value
+    const cargando = estado === 'cargando'
+    const reciénPintado =
+      estado === 'pendiente' && montadoEn > 0 && Date.now() - montadoEn < GRACIA_TRAS_MONTAR
+    if (!cargando && !reciénPintado) return
     await new Promise((r) => setTimeout(r, 150))
   }
 }
 
+/**
+ * Qué decirle a quien pulsa Enviar sin token, según de quién sea la pelota.
+ *
+ * ═══ POR QUÉ EL DEFECTO ES «CASILLA» Y NO AL REVÉS ═══
+ *
+ * Porque mandar a marcar una casilla que no está en la página es exactamente el
+ * defecto que este código existe para matar, con otra lengua. La primera versión
+ * preguntaba por `roto`/`inactivo` y todo lo demás caía en el mensaje de la casilla
+ * — así que un widget atascado en `cargando` (proxy corporativo que responde 200 con
+ * una página de bloqueo, caché rancia, `render` que lanza) mandaba a marcar algo que
+ * no existía, y tardaba 9,4 s en decirlo. Ahora **solo** `pendiente` —el único
+ * estado en el que la casilla está pintada de verdad— se gana ese mensaje.
+ *
+ * ═══ ESTO ES UN CINTURÓN, Y NO TIENE GATE: SE DICE ═══
+ *
+ * Los tirantes son `PLAZO_DE_CARGA` (8 s), que dispara ANTES que `ESPERA_MAXIMA`
+ * (9 s), así que en la práctica no se puede llegar aquí con el estado en `cargando`.
+ * Se intentó escribir una comprobación de comportamiento que cazara la inversión de
+ * este `if` y no se pudo, precisamente por eso: el estado es inalcanzable. Queda
+ * como defensa en profundidad y **sin gate**, dicho en voz alta en vez de fingir una
+ * cobertura que no existe — que es el defecto que este archivo lleva tres revisiones
+ * persiguiendo.
+ */
+function faltaVerificacion(): string {
+  if (estadoTurnstile.value === 'pendiente') {
+    return 'Te falta marcar la casilla «Verifique que es un ser humano», justo encima del botón. Márcala y vuelve a enviar.'
+  }
+  return `La verificación de Cloudflare no se ha podido cargar, y eso es cosa mía, no tuya. Escríbeme a ${perfil.email} y lo vemos por correo.`
+}
+
 async function enviar() {
+  // ═══ EL GUARDIA DE DOBLE ENVÍO ═══
+  //
+  // La primera versión de este arreglo lo QUITÓ sin querer: al mover
+  // `enviando = true` detrás de la espera, el botón se quedaba habilitado y
+  // diciendo «Enviar» durante toda la ventana de carga del widget. Medido: tres
+  // clics separados 300 ms producían TRES POST con el mismo token. El primero
+  // insertaba en la base y avisaba; los otros dos quemaban el token y devolvían
+  // «la verificación caducó, vuelve a enviarlo» — es decir, lo último que veía la
+  // persona era un error pidiéndole reenviar un mensaje que YA HABÍA LLEGADO.
+  if (ocupado.value) return
   error.value = ''
-  enviando.value = true
+  esperandoVerificacion.value = true
   try {
     pedirTurnstile()
-    await esperarToken()
+    await esperarSiPuedeResolverSolo()
+  } finally {
+    esperandoVerificacion.value = false
+  }
+
+  // NO se envía sin token. Antes sí se enviaba, el servidor lo rechazaba con razón,
+  // y la persona recibía una acusación de bot por no haber marcado una casilla que
+  // nadie le había dicho que marcara.
+  if (!tokenTurnstile.value) {
+    error.value = faltaVerificacion()
+    contenedorTurnstile.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    avisoError.value?.focus()
+    return
+  }
+
+  enviando.value = true
+  try {
     // SIN `retry`: el servidor devuelve 503 en los fallos que son suyos, y 503 está
     // en la lista de códigos que ofetch reintenta. Hoy no pasa nada —un POST no se
     // reintenta— pero añadir `retry:` aquí haría que se reenviara con un token ya
@@ -288,12 +530,23 @@ async function enviar() {
       },
     })
     enviado.value = true
+    // El `v-if` saca el formulario del DOM sin desmontar el componente, así que
+    // `onBeforeUnmount` no dispara y el widget quedaba huérfano con sus temporizadores.
+    quitarWidget()
   } catch (e) {
     const err = e as { data?: { message?: string }; message?: string }
     error.value = err.data?.message ?? err.message ?? 'No se pudo enviar. Escríbeme por correo.'
     // El token es de un solo uso: sin reiniciar, un segundo intento falla siempre
-    // aunque el problema original ya esté arreglado.
+    // aunque el problema original ya esté arreglado. Y el estado vuelve atrás con
+    // él: si se queda en `listo` sin token, el siguiente Enviar dice «marca la
+    // casilla» cuando en realidad hay que esperar a que el widget se rehaga.
     tokenTurnstile.value = ''
+    // Tras el `reset` el widget vuelve a estar pintado y esperando, así que el
+    // estado tiene que decirlo. Antes, un 503 transitorio dejaba `roto` para
+    // siempre: se le decía «vuelve a intentarlo en un minuto» y, al intentarlo,
+    // «no se ha podido cargar, escríbeme por correo». Dos mensajes seguidos que se
+    // contradicen.
+    if (estadoTurnstile.value !== 'inactivo') estadoTurnstile.value = 'pendiente'
     window.turnstile?.reset(widgetId)
   } finally {
     enviando.value = false
@@ -308,10 +561,18 @@ async function enviar() {
       <Icono nombre="correo" class="w-16 text-aqua" />
       <div>
         <h3 class="text-2xl font-light tracking-tight text-light">Recibido.</h3>
+        <!-- El texto cerraba en «que te ignoro»: lo último que leía alguien que
+             acababa de contar su problema era una idea negativa, y en ningún momento
+             se le daba las gracias. El «gracias» delante y el cierre en línea aparte
+             arreglan las dos cosas sin volverlo una fórmula de mostrador. -->
         <p class="medida mt-3 text-[0.98rem] leading-relaxed text-muted">
-          Te respondo desde <span class="font-mono text-azul">{{ perfil.email }}</span>, normalmente
-          en menos de un día laborable. Si no ves nada, mira en el correo no deseado antes de
-          pensar que te ignoro.
+          Gracias por escribir. Te respondo desde
+          <span class="font-mono text-azul">{{ perfil.email }}</span>, normalmente en menos de un
+          día laborable — y si no ves nada, mira en el correo no deseado antes de pensar que te
+          ignoro.
+        </p>
+        <p class="medida mt-3 text-[0.95rem] leading-relaxed text-muted/70">
+          Que tengas un buen día.
         </p>
       </div>
       <Boton a="/portafolio" tipo="linea">Mientras tanto, el trabajo</Boton>
@@ -399,21 +660,72 @@ async function enviar() {
         </label>
       </div>
 
-      <div>
+      <!-- `data-estado` es un ancla para el recorrido: permite exigir que el mensaje
+           CORRESPONDA al estado, y no solo que sea uno de los dos posibles. Sin eso,
+           decirle a todo el mundo «es cosa mía» dejaba el gate en verde. -->
+      <div :data-estado="estadoTurnstile">
         <div ref="contenedorTurnstile" />
-        <p v-if="turnstileCargando" class="font-mono text-[0.72rem] text-muted">
-          cargando la verificación…
-        </p>
+        <!-- El estado del widget se DICE. Antes solo se anunciaba «cargando», y el
+             caso más frecuente —pintado y esperando a que marques— no tenía texto
+             ninguno: la casilla estaba ahí y nada indicaba que hubiera que tocarla. -->
+        <!-- Región viva: sin esto, quien navega con lector de pantalla no se entera
+             de ninguno de estos cambios de estado. -->
+        <div aria-live="polite">
+          <p
+            v-if="estadoTurnstile === 'cargando'"
+            class="mt-2 font-mono text-[0.72rem] text-muted"
+          >
+            cargando la verificación…
+          </p>
+          <p
+            v-else-if="estadoTurnstile === 'pendiente'"
+            class="mt-2 font-mono text-[0.72rem] text-muted"
+          >
+            marca la casilla para poder enviar
+          </p>
+          <p
+            v-else-if="estadoTurnstile === 'listo'"
+            class="mt-2 font-mono text-[0.72rem] text-aqua"
+          >
+            verificación lista
+          </p>
+          <p
+            v-else-if="estadoTurnstile === 'roto'"
+            class="mt-2 text-[0.8rem] leading-relaxed text-[#E8A33D]"
+          >
+            La verificación no se ha podido cargar, y eso es cosa mía.
+            <button
+              type="button"
+              class="border-b border-filete text-azul transition-colors duration-200 hover:border-aqua hover:text-aqua"
+              @click="reintentarTurnstile"
+            >Reintentar</button>, o escríbeme al correo de abajo.
+          </p>
+        </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-4">
-        <button type="submit" class="btn-señal" :disabled="enviando">
-          {{ enviando ? 'Enviando…' : 'Enviar' }}
+        <!-- Bloqueado mientras se espera Y mientras se envía —si no, un segundo clic
+             manda un segundo POST con el mismo token— pero con textos distintos: decir
+             «Enviando…» sin estar enviando es el fingimiento que aquí se quita. -->
+        <button type="submit" class="btn-señal" :disabled="ocupado">
+          {{ enviando ? 'Enviando…' : esperandoVerificacion ? 'Comprobando…' : 'Enviar' }}
         </button>
         <p class="font-mono text-[0.72rem] text-muted">* obligatorio</p>
       </div>
 
-      <p v-if="error" class="text-[0.9rem] leading-relaxed text-[#E8A33D]">{{ error }}</p>
+      <!-- `data-aviso` es un ancla para el recorrido: buscarlo por clase de estilo
+           haría que un retoque visual apagara un gate en silencio. -->
+      <!-- `role="alert"` para que un lector de pantalla lo anuncie, y `tabindex="-1"`
+           para poder llevarle el foco: `scrollIntoView` mueve la vista y deja el foco
+           en el botón, así que quien no ve la pantalla no se enteraba de nada. -->
+      <p
+        v-if="error"
+        ref="avisoError"
+        data-aviso="error"
+        role="alert"
+        tabindex="-1"
+        class="text-[0.9rem] leading-relaxed text-[#E8A33D] outline-none"
+      >{{ error }}</p>
 
       <div class="border-t border-filete-suave pt-6">
         <p class="text-[0.88rem] leading-relaxed text-muted">

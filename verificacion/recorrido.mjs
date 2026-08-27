@@ -324,5 +324,264 @@ if (!BASE.includes('127.0.0.1') && !BASE.includes('localhost')) {
   await nav.close()
 }
 
+// ── el formulario y la verificación ─────────────────────────────────────────
+//
+// ═══ EL DEFECTO QUE ESTO CAZA (medido en producción el 2026-08-27) ═══
+//
+// El widget de Turnstile está en modo *managed*: pinta una casilla que hay que
+// marcar. Quien no la marcaba y pulsaba Enviar veía el botón en «Enviando…»
+// durante DIEZ SEGUNDOS —sin estar enviando nada— y luego recibía «No se pudo
+// verificar que no eres un bot. Recarga la página». Recargar no arregla nada.
+//
+// ═══ POR QUÉ HAY UN DOBLE DE TURNSTILE Y NO SOLO «PULSAR Y MIRAR» ═══
+//
+// Porque la primera versión de este bloque solo comprobaba AUSENCIAS —que no
+// saliera petición, que el aviso contuviera una de dos frases, que tardara poco— y
+// una revisión adversarial la dejó en verde con cuatro regresiones distintas. La
+// peor: cambiar el guardia por `if (true)`, con lo que el formulario NO ENVÍA
+// NUNCA, ni con un token válido, y el gate felicitaba.
+//
+// Un gate hecho solo de ausencias no distingue «funciona» de «está muerto». Hacen
+// falta casos POSITIVOS, y para eso hace falta poder resolver la verificación —cosa
+// que Turnstile no permite a un navegador automatizado, a propósito—.
+//
+// El doble entra por la puerta que el propio código deja abierta: `pedirTurnstile()`
+// mira `if (window.turnstile)` ANTES de insertar el `<script>`, así que un doble
+// instalado con `addInitScript` gana sin tocar la red. Y `route()` intercepta el
+// POST, así que nada sale a internet ni escribe en ninguna base.
+{
+  const DOBLE = `
+    window.__tsFalso = { renders: 0, resets: 0, removes: 0, opciones: null, lanzar: false }
+    window.turnstile = {
+      render(el, opciones) {
+        window.__tsFalso.renders++
+        window.__tsFalso.opciones = opciones
+        if (window.__tsFalso.lanzar) throw new Error('render falla, como con una sitekey retirada')
+        el.innerHTML = '<span data-falso="casilla">casilla de mentira</span>'
+        return 'widget-de-mentira'
+      },
+      reset() { window.__tsFalso.resets++ },
+      remove() { window.__tsFalso.removes++ },
+    }
+  `
+
+  /** Abre /servicios/ con el formulario relleno y el POST interceptado. */
+  const preparar = async (nav, guion) => {
+    const p = await nav.newPage({ viewport: { width: 1440, height: 1000 } })
+    const enviados = []
+    await p.route('**/api/contacto', async (ruta) => {
+      enviados.push(JSON.parse(ruta.request().postData() ?? '{}'))
+      await ruta.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' })
+    })
+    if (guion) await p.addInitScript(guion)
+    await p.goto(`${BASE}/servicios/`, { waitUntil: 'domcontentloaded' })
+    await p.waitForTimeout(2500)
+    await p.locator('form input[type="text"]').first().fill('Recorrido automatico')
+    await p.locator('form input[type="email"]').first().fill('recorrido@example.com')
+    await p
+      .locator('form textarea')
+      .first()
+      .fill('Comprobacion automatica del formulario de contacto y su verificacion.')
+    return { p, enviados }
+  }
+
+  const leerAviso = (p) =>
+    p.evaluate(() => document.querySelector('[data-aviso="error"]')?.textContent?.trim() ?? '')
+  const leerEstado = (p) =>
+    p.evaluate(() => document.querySelector('[data-estado]')?.getAttribute('data-estado') ?? '')
+
+  const anota = (etiqueta, bien, detalle) => {
+    if (!bien) fallos++
+    console.log(`${'form'.padEnd(8)} ${etiqueta.padEnd(24)} ${bien ? 'OK ' : 'MAL'} ${detalle}`)
+  }
+
+  const nav = await chromium.launch()
+
+  // ── A · casilla sin marcar: no envía, dice qué falta, y lo dice deprisa ──────
+  {
+    const { p, enviados } = await preparar(nav, DOBLE)
+    await p.locator('form input[type="email"]').first().click()
+    await p.waitForTimeout(600)
+
+    // La guía tiene que estar ANTES de pulsar: si solo aparece al fallar, la persona
+    // ya ha tropezado. Sin esta comprobación, borrar el texto dejaba el gate verde.
+    const guia = await p.evaluate(() => document.querySelector('form')?.innerText ?? '')
+    anota(
+      'guia antes de pulsar',
+      /marca la casilla/i.test(guia),
+      JSON.stringify(
+        (guia.match(/[^\n]*marca la casilla[^\n]*/i) ?? ['(no está)'])[0].slice(0, 46),
+      ),
+    )
+
+    const t0 = Date.now()
+    await p.locator('form button[type="submit"]').click()
+    const salio = await p
+      .waitForSelector('[data-aviso="error"]', { timeout: 20000 })
+      .then(() => true)
+      .catch(() => false)
+    const ms = Date.now() - t0
+    const aviso = await leerAviso(p)
+    const estado = await leerEstado(p)
+    // Margen: con el defecto original la petición salía a los ~10 s, después de
+    // fingir que enviaba. Juzgar a los 0,7 s daba un verde falso.
+    const margen = 13000 - (Date.now() - t0)
+    if (margen > 0) await p.waitForTimeout(margen)
+
+    anota('no envia sin token', enviados.length === 0, `${enviados.length} envio(s)`)
+    // El mensaje tiene que CORRESPONDER al estado, no ser «uno de los dos». Sin
+    // esto, decirle a TODO EL MUNDO «es cosa mía, escríbeme» dejaba el gate verde.
+    anota(
+      'el aviso cuadra con pendiente',
+      estado === 'pendiente' &&
+        /marcar la casilla/i.test(aviso) &&
+        !/no eres un bot|Recarga la p/i.test(aviso),
+      `estado=${estado} ${JSON.stringify(aviso.slice(0, 40))}`,
+    )
+    anota('responde sin fingir', salio && ms < 4000, `${(ms / 1000).toFixed(1)}s`)
+    await p.close()
+  }
+
+  // ── B · el widget resuelve solo: SÍ envía, una vez, y lo confirma ────────────
+  //
+  // El caso positivo que faltaba. A mucha gente Turnstile le pasa sin casilla, y
+  // sin esta comprobación se podía romper el envío ENTERO sin que nada avisara.
+  {
+    const { p, enviados } = await preparar(nav, DOBLE)
+    await p.locator('form input[type="email"]').first().click()
+    await p.waitForTimeout(600)
+    await p.evaluate(() => window.__tsFalso.opciones.callback('TOKEN-DE-PRUEBA'))
+    await p.waitForTimeout(200)
+
+    // Doble clic deliberado: el guardia de doble envío se quitó una vez sin querer,
+    // y tres clics producían tres POST con el mismo token — el primero llegaba y los
+    // otros dos devolvían «caducó», así que la persona reenviaba algo ya recibido.
+    const boton = p.locator('form button[type="submit"]')
+    await boton.click()
+    await boton.click({ timeout: 2000 }).catch(() => {})
+    await p.waitForTimeout(2500)
+
+    const recibido = await p.evaluate(() => /Recibido/.test(document.body.innerText))
+    anota('envia cuando hay token', enviados.length === 1, `${enviados.length} envio(s)`)
+    anota(
+      'manda el token bueno',
+      enviados[0]?.turnstile === 'TOKEN-DE-PRUEBA',
+      JSON.stringify(enviados[0]?.turnstile ?? null),
+    )
+    anota('confirma a la persona', recibido, recibido ? 'pantalla «Recibido.»' : 'sin confirmación')
+    await p.close()
+  }
+
+  // ── C · el widget se rompe: NO se manda a marcar una casilla que no existe ───
+  //
+  // `render` lanza con una sitekey retirada. El estado se quedaba en `cargando` y el
+  // aviso mandaba a marcar una casilla ausente: el mismo defecto con otra lengua.
+  {
+    const { p, enviados } = await preparar(nav, `${DOBLE}; window.__tsFalso.lanzar = true`)
+    await p.locator('form input[type="email"]').first().click()
+    await p.waitForTimeout(600)
+    await p.locator('form button[type="submit"]').click()
+    await p.waitForSelector('[data-aviso="error"]', { timeout: 20000 }).catch(() => {})
+    const aviso = await leerAviso(p)
+    const estado = await leerEstado(p)
+    const hayCasilla = await p.evaluate(() => !!document.querySelector('[data-falso="casilla"]'))
+    anota(
+      'widget roto: no culpa a nadie',
+      estado === 'roto' &&
+        /no se ha podido cargar/i.test(aviso) &&
+        !/marcar la casilla/i.test(aviso) &&
+        !hayCasilla,
+      `estado=${estado} ${JSON.stringify(aviso.slice(0, 40))}`,
+    )
+    anota('widget roto: no envia', enviados.length === 0, `${enviados.length} envio(s)`)
+    await p.close()
+  }
+
+  // ── D · el script nunca llega a cargar: el plazo lo destapa ──────────────────
+  //
+  // Sin doble y con el script de Cloudflare bloqueado. `onerror` NO cubre todos los
+  // casos reales —un proxy que responde 200 con una página de bloqueo se parsea y
+  // falla por otra vía— así que hay un plazo. Aquí se comprueba que existe.
+  {
+    const p = await nav.newPage({ viewport: { width: 1440, height: 1000 } })
+    await p.route('**/challenges.cloudflare.com/**', (ruta) => ruta.abort())
+    await p.goto(`${BASE}/servicios/`, { waitUntil: 'domcontentloaded' })
+    await p.waitForTimeout(2500)
+    await p.locator('form input[type="email"]').first().click()
+    // El plazo del componente es de 8 s; se espera algo más.
+    await p.waitForTimeout(10000)
+    const estado = await leerEstado(p)
+    anota('script bloqueado: se dice', estado === 'roto', `estado=${estado}`)
+
+    // Y al pulsar, el aviso NO manda a marcar una casilla que no está en la página.
+    await p.locator('form input[type="text"]').first().fill('Recorrido automatico')
+    await p.locator('form input[type="email"]').first().fill('recorrido@example.com')
+    await p
+      .locator('form textarea')
+      .first()
+      .fill('Comprobacion del aviso cuando el script de Turnstile no llega a cargar.')
+    await p.locator('form button[type="submit"]').click()
+    await p.waitForSelector('[data-aviso="error"]', { timeout: 20000 }).catch(() => {})
+    const aviso = await leerAviso(p)
+    anota(
+      'script bloqueado: aviso honesto',
+      /no se ha podido cargar/i.test(aviso) && !/marcar la casilla/i.test(aviso),
+      JSON.stringify(aviso.slice(0, 44)),
+    )
+    await p.close()
+  }
+
+  // ── E · clics repetidos MIENTRAS el widget carga: un solo envío ─────────────
+  //
+  // El escenario real del doble envío, y no vale reproducirlo con el token ya
+  // puesto: ahí el POST sale al instante y no hay ventana en la que competir. La
+  // ventana es la ESPERA. Una versión de este arreglo movió `enviando = true`
+  // detrás de la espera y dejó el botón habilitado durante ella: tres clics
+  // separados 300 ms producían TRES POST con el mismo token. El primero llegaba a
+  // la base y avisaba; los otros dos lo quemaban y devolvían «caducó, vuelve a
+  // enviarlo», así que lo último que veía la persona era un error pidiéndole
+  // reenviar un mensaje que ya había llegado — y al reenviarlo, duplicado.
+  //
+  // Se usa `requestSubmit()` y no un clic: así se prueba el guardia del CÓDIGO y no
+  // solo el `disabled` del botón, que es cosmética y se puede perder en un retoque.
+  {
+    const p = await nav.newPage({ viewport: { width: 1440, height: 1000 } })
+    const enviados = []
+    await p.route('**/api/contacto', async (ruta) => {
+      enviados.push(JSON.parse(ruta.request().postData() ?? '{}'))
+      await ruta.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' })
+    })
+    // La petición se queda COLGADA, no falla: un fallo pasaría a `roto` y cerraría
+    // la ventana que queremos medir.
+    await p.route('**/challenges.cloudflare.com/**', () => {})
+    await p.goto(`${BASE}/servicios/`, { waitUntil: 'domcontentloaded' })
+    await p.waitForTimeout(2500)
+    await p.locator('form input[type="text"]').first().fill('Recorrido automatico')
+    await p.locator('form input[type="email"]').first().fill('recorrido@example.com')
+    await p
+      .locator('form textarea')
+      .first()
+      .fill('Comprobacion de que clics repetidos no producen envios repetidos.')
+    await p.locator('form input[type="email"]').first().click()
+    await p.waitForTimeout(400)
+
+    for (let i = 0; i < 3; i++) {
+      await p.evaluate(() => document.querySelector('form')?.requestSubmit())
+      await p.waitForTimeout(300)
+    }
+    // Ahora aparece Turnstile y entrega el token, con las tres llamadas ya en vuelo.
+    await p.evaluate(DOBLE)
+    await p.evaluate(() => window.alCargarTurnstile?.())
+    await p.waitForTimeout(200)
+    await p.evaluate(() => window.__tsFalso?.opciones?.callback('TOKEN-TARDIO'))
+    await p.waitForTimeout(3000)
+
+    anota('clics repetidos: un envio', enviados.length === 1, `${enviados.length} envio(s)`)
+    await p.close()
+  }
+
+  await nav.close()
+}
+
 console.log(fallos === 0 ? '\nRECORRIDO: TODO OK' : `\nRECORRIDO: ${fallos} PROBLEMAS`)
 process.exit(fallos === 0 ? 0 : 1)
