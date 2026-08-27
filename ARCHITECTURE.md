@@ -363,6 +363,33 @@ roja —buscaba la palabra «casilla» en todo el formulario, y ese texto ya est
 pulsar— así que ancla en `[data-aviso="error"]` y espera 13 s antes de dar por buena la
 ausencia de peticiones, porque el defecto tardaba diez en producirla.
 
+**El aviso por correo que falla, SE DICE.** La versión anterior terminaba en
+`.catch(() => undefined)`: si el envío fallaba, silencio absoluto. El mensaje quedaba
+guardado —eso está bien, es lo importante— pero nadie se enteraba de que el aviso no había
+salido, y el propio comentario del endpoint admitía el agujero por escrito sin taparlo.
+
+No era hipotético. El 2026-08-27, con la clave recién puesta y el dominio todavía sin
+verificar en Resend, la API respondía **403 `validation_error`**: ese era el estado real del
+despliegue, y con el `catch` mudo habría durado semanas creyendo que los avisos llegaban.
+
+La llamada vive en `server/utils/aviso.ts` —por la misma razón que la de Turnstile: para poder
+probarla— y devuelve el motivo en vez de tragárselo. El motivo importa: `403 validation_error`
+(«el dominio no está verificado») y `401 restricted_api_key` («esta clave solo puede enviar»)
+piden arreglos completamente distintos, y un log que solo diga «falló» no los distingue. Que
+**no haya clave** también se registra: «configurado y funcionando» y «guardando en silencio»
+se ven igual desde fuera.
+
+Nunca lanza, eso sí: el mensaje ya está en la base, y un error después de guardar haría que la
+persona escribiera dos veces. Y el detalle nunca lleva la clave dentro — hay una prueba para
+eso, porque ese detalle acaba en el log.
+
+**El correo sale de `send.enerby.dev`, no del apex.** Resend pide un MX para los rebotes; si
+fuera al apex chocaría con el de Google Workspace y rompería el correo del dominio. Con el
+subdominio de envío conviven: `MX send` → `feedback-smtp.us-east-1.amazonses.com`,
+`TXT send` → SPF de Amazon SES, `TXT resend._domainkey` → DKIM. El `MX enerby.dev` → Google y
+el SPF del apex se quedan intactos, y se comprobó con `dig` contra 1.1.1.1 y 8.8.8.8 que
+siguen respondiendo.
+
 **Los dominios del widget son los que de verdad sirven el sitio**: el apex, `pages.dev` y
 los dos locales. `www` no está porque redirige, y allí el widget no llega a pintarse. Con
 `pages.dev` fuera de la lista, el formulario fallaba ahí con «no es posible conectarse al

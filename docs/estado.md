@@ -268,6 +268,29 @@ Queda un hueco declarado y sin gate, dicho en el propio código: el default de
 comportamiento, porque el estado que protegería ya es inalcanzable gracias al plazo de carga.
 Un ⊘ honesto vale más que un ✅ falso.
 
+### El aviso por correo: configurado, y el fallo dejó de ser mudo
+
+Al ir a configurar Resend apareció que el aviso por correo **nunca había estado activo**: no
+existía `NUXT_RESEND_KEY` en producción, así que los mensajes se guardaban en D1 y no salía
+ningún correo. El mensaje de prueba de Rene del 2026-08-27 lo confirmó: fila en la base, cero
+avisos.
+
+Y peor: el envío terminaba en `.catch(() => undefined)`. Si Resend fallaba, **silencio
+absoluto**. Con el dominio todavía sin verificar —el estado real ese día, medido: la API
+responde `403 validation_error`— eso habría significado semanas creyendo que los avisos
+llegaban. El propio comentario del endpoint admitía el agujero sin taparlo.
+
+Arreglado en `server/utils/aviso.ts`, con la misma lección que ya costó dos revisiones: la
+llamada se extrae para poder probarla. Siete pruebas con `node:http`, probadas en rojo por tres
+caminos. El motivo del fallo se registra entero, porque «el dominio no está verificado» y «la
+clave solo puede enviar» piden arreglos distintos; y hay una prueba de que el detalle **no
+lleva la clave dentro**, porque acaba en el log.
+
+Infraestructura hecha el 2026-08-27: dominio `enerby.dev` dado de alta en Resend (región
+`us-east-1`) y sus tres registros creados en Cloudflare. Van a `send.enerby.dev` y
+`resend._domainkey`, **no al apex**, así que el MX y el SPF de Google Workspace quedan
+intactos — comprobado con `dig` contra 1.1.1.1 y 8.8.8.8 después de crearlos.
+
 ### Un hueco heredado que conviene saber
 
 `just typecheck` **no comprueba tipos**. `tsconfig.json` tiene `"files": []` y solo

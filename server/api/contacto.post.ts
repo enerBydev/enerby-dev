@@ -179,37 +179,49 @@ export default defineEventHandler(async (evento) => {
     .run()
 
   // ── 3. Avisar, si se puede ─────────────────────────────────────────────────
+  //
   // Un fallo aquí NO tumba la petición: el mensaje ya está guardado y el panel lo
   // enseña. Devolver un error después de guardar haría que la persona escribiera
   // dos veces.
+  //
+  // Pero SÍ SE DICE. La versión anterior terminaba en `.catch(() => undefined)` y el
+  // fallo era invisible: los mensajes se guardaban, el aviso no salía, y nadie se
+  // enteraba. Medido el 2026-08-27, con la clave recién puesta y el dominio todavía
+  // sin verificar en Resend, la API responde 403 `validation_error` — o sea que el
+  // caso no era hipotético, era el estado real del despliegue.
+  //
+  // Un fallo silencioso en la pieza que te avisa es el peor sitio posible para uno:
+  // por definición no hay quien lo note.
   if (config.resendKey && config.public.correoAviso) {
-    await $fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${config.resendKey}` },
-      body: {
-        from: `enerby.dev <${config.public.correoAviso}>`,
-        to: [config.public.correoAviso],
-        reply_to: correo,
-        subject: `[enerby.dev] ${tipo} · ${nombre}`,
-        // Los campos pasados por `unaLinea`, que SÍ borra los saltos internos: con
-        // los crudos se falsifican líneas del aviso, y con `limpiar` a secas
-        // también, porque `trim` solo toca los extremos. Además el recorte evita
-        // que un campo enorme haga fallar el envío — cuyo error se traga el
-        // `.catch` de abajo, así que el mensaje entraría en la base sin que nadie
-        // se enterara.
-        text: [
-          `De: ${nombre} <${correo}>`,
-          empresa ? `Empresa: ${empresa}` : null,
-          `Tipo: ${tipo}`,
-          plazo ? `Plazo: ${plazo}` : null,
-          presupuesto ? `Presupuesto: ${presupuesto}` : null,
-          '',
-          mensaje,
-        ]
-          .filter(Boolean)
-          .join('\n'),
-      },
-    }).catch(() => undefined)
+    const resultado = await enviarAviso({
+      clave: config.resendKey,
+      remitente: `enerby.dev <${config.public.correoAviso}>`,
+      destino: config.public.correoAviso,
+      responderA: correo,
+      asunto: `[enerby.dev] ${tipo} · ${nombre}`,
+      // Los campos pasados por `unaLinea`, que SÍ borra los saltos internos: con los
+      // crudos se falsifican líneas del aviso, y con `limpiar` a secas también,
+      // porque `trim` solo toca los extremos. `mensaje` va al final y sin aplanar,
+      // que para eso es el mensaje.
+      texto: [
+        `De: ${nombre} <${correo}>`,
+        empresa ? `Empresa: ${empresa}` : null,
+        `Tipo: ${tipo}`,
+        plazo ? `Plazo: ${plazo}` : null,
+        presupuesto ? `Presupuesto: ${presupuesto}` : null,
+        '',
+        mensaje,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    })
+    if (!resultado.ok) {
+      avisarUnaVez(`[contacto] el aviso por correo NO salió: ${resultado.detalle}`)
+    }
+  } else {
+    // Que no haya clave también se dice: es la diferencia entre «configurado y
+    // funcionando» y «guardando en silencio», y desde fuera se ven igual.
+    avisarUnaVez('[contacto] sin NUXT_RESEND_KEY: los mensajes se guardan pero no se avisan')
   }
 
   return { ok: true }
