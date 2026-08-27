@@ -11,7 +11,7 @@ import { proyectos } from '~/data/proyectos'
 import { urlCanonica } from '~/data/rutas'
 
 const descripcion =
-  'Proyectos de Rene Mendoza: herramientas de línea de comandos en Rust, aplicaciones web en Nuxt e infraestructura en Cloudflare. Cada uno con el problema que resolvía.'
+  'Proyectos de Rene Mendoza: servicios y herramientas de sistemas en Rust, aplicaciones web en Nuxt e infraestructura en Cloudflare, Google Cloud y Railway. Cada uno con el problema que resolvía.'
 
 useSeoMeta({
   title: 'Portafolio',

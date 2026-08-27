@@ -21,14 +21,22 @@ export const stack: GrupoStack[] = [
     items: ['Nuxt 4', 'Vue 3', 'TypeScript', 'Tailwind 4', 'Vite'],
   },
   {
+    // Rust, Tokio y Axum van AQUÍ, que es donde se usan.
+    //
+    // Antes «Servidor y datos» era `Nitro · UnJS · Node · Supabase · PostgreSQL` —
+    // cero Rust— y Rust vivía en «Sistemas» junto a `CLI · Shell · Linux`. Con el
+    // sitio anunciando «el peso en backend», el dato legible por máquina decía lo
+    // contrario: el `knowsAbout` del JSON-LD listaba diez elementos de frontend
+    // antes de llegar a Rust, y ni Tokio ni Axum aparecían. Un rótulo no cambia el
+    // posicionamiento si los datos de debajo siguen ordenados como estaban.
     titulo: 'Servidor y datos',
     clave: 'api',
-    items: ['Nitro', 'UnJS', 'Node', 'Supabase', 'PostgreSQL'],
+    items: ['Rust', 'Tokio', 'Axum', 'Nitro', 'Node', 'Supabase', 'PostgreSQL'],
   },
   {
     titulo: 'Sistemas',
     clave: 'sys',
-    items: ['Rust', 'CLI', 'WebAssembly', 'Shell', 'Linux'],
+    items: ['CLI', 'WebAssembly', 'Shell', 'Linux', 'UnJS'],
   },
   {
     titulo: 'Infraestructura',

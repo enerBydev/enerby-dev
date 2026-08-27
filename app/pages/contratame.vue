@@ -18,7 +18,7 @@ import { urlCanonica } from '~/data/rutas'
 import { stack } from '~/data/stack'
 
 const descripcion =
-  'Rene Mendoza, desarrollador full-stack. Disponible para remoto a jornada completa. Cómo trabajo dentro de un equipo, qué busco y qué no encaja.'
+  'Rene Mendoza, desarrollador de software fullstack con el peso en backend. Disponible para remoto a jornada completa. Cómo trabajo dentro de un equipo, qué busco y qué no encaja.'
 
 useSeoMeta({
   title: 'Contrátame',

@@ -18,14 +18,25 @@ export const perfil = {
   /** El nombre legal completo. Solo lo usa el CV; en la web manda el corto. */
   nombreCompleto: 'Rene de Jesus Mendoza Saucedo',
   alias: 'enerby',
-  /** Una línea. Lo primero que se lee y a veces lo único. */
-  titular: 'Desarrollador full-stack',
+  /**
+   * Una línea. Lo primero que se lee y a veces lo único.
+   *
+   * «de Software Fullstack» y no «full-stack» a secas: el segundo se lee como
+   * etiqueta de bootcamp y no dice de qué lado está el peso. El rótulo por sí solo
+   * tampoco puede decirlo —ningún titular de tres palabras puede—, así que quien
+   * hace ese trabajo es el resumen de aquí debajo, que empieza por el backend.
+   */
+  titular: 'Desarrollador de Software Fullstack',
   /**
    * El subtítulo hace el trabajo pesado: dice el QUÉ y el CON QUÉ sin adjetivos.
    * Un reclutador filtra por estas palabras.
+   *
+   * El orden es la afirmación: primero dónde está la especialización, después lo
+   * que también se hace. Decir «los dos extremos» sin ordenarlos deja al lector
+   * eligiendo, y normalmente elige mal.
    */
   resumen:
-    'Construyo aplicaciones web y herramientas de sistemas. Nuxt y TypeScript en el frontend, Rust para lo que tiene que ser rápido y no fallar, y Cloudflare, Google Cloud o Railway para servirlo según lo que pida cada pieza.',
+    'Me especializo en el backend: servicios y herramientas de sistemas en Rust, para lo que tiene que ser rápido y no fallar. El frontend también lo hago —Nuxt y TypeScript— y lo despliego en Cloudflare, Google Cloud o Railway según lo que pida cada pieza.',
 
   ubicacion: 'Nuevo Laredo, México · remoto',
   disponibilidad: 'abierto a propuestas',
@@ -35,7 +46,7 @@ export const perfil = {
    * importa. Ambos con algo concreto detrás, no declaraciones de intenciones.
    */
   sobre: [
-    'Trabajo en los dos extremos: interfaces que tienen que sentirse instantáneas y las herramientas de línea de comandos y automatización que las sostienen. Me interesa el punto donde se tocan — dónde una decisión de arquitectura se nota en la percepción del usuario.',
+    'Trabajo en los dos extremos, empezando por el de dentro: servicios, herramientas de sistemas y la automatización que los sostiene, y encima las interfaces que tienen que sentirse instantáneas. Me interesa el punto donde se tocan — dónde una decisión de arquitectura se nota en la percepción del usuario.',
     'Prefiero medir antes que opinar. Un pipeline que no se puede ejecutar en local no es un pipeline, un gate que nunca ha fallado no está probado, y una captura de pantalla no prueba que una aplicación funcione. Eso condiciona cómo construyo más que cualquier preferencia de framework.',
   ],
 

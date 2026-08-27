@@ -1,8 +1,8 @@
 {
   "es": {
     "codigo": "es",
-    "titular": "Desarrollador de Software Full-Stack · Rust y desarrollo asistido por IA",
-    "resumen": "Desarrollador Full-Stack que aprende construyendo. Diseño, desarrollo y despliego proyectos reales con Rust y TypeScript, apoyándome en flujos de trabajo asistidos por IA (Claude Code, Codex) para avanzar con rapidez y criterio. He llevado proyectos propios hasta producción —un proxy para tráfico de APIs de LLM y un microservicio serverless en Cloudflare— sobre una base de formación técnica en informática (CONALEP) y experiencia en campo técnico y trato con cliente. Me interesan la seguridad informática y la divulgación responsable de vulnerabilidades. Mi mayor fortaleza no es memorizar sintaxis: es integrar herramientas, resolver problemas y persistir hasta dejar la solución funcionando y desplegada.",
+    "titular": "Desarrollador de Software Fullstack · especializado en backend con Rust",
+    "resumen": "Desarrollador de software con el peso en el backend, que aprende construyendo. Diseño, desarrollo y despliego proyectos reales con Rust y TypeScript, apoyándome en flujos de trabajo asistidos por IA (Claude Code, Codex) para avanzar con rapidez y criterio. He llevado proyectos propios hasta producción —un proxy para tráfico de APIs de LLM y un microservicio serverless en Cloudflare— sobre una base de formación técnica en informática (CONALEP) y experiencia en campo técnico y trato con cliente. Me interesan la seguridad informática y la divulgación responsable de vulnerabilidades. Mi mayor fortaleza no es memorizar sintaxis: es integrar herramientas, resolver problemas y persistir hasta dejar la solución funcionando y desplegada.",
     "destacados": [
       {
         "slug": "nexus-ai-gateway",
@@ -21,19 +21,19 @@
       {
         "slug": "enerby-dev",
         "lineas": [
-          "Portafolio propio en Nuxt 4 sobre Cloudflare Pages: cinco páginas prerrenderizadas, identidad y sistema de iconos propios.",
+          "Portafolio propio en Nuxt 4 sobre Cloudflare Pages: trece rutas prerrenderizadas, identidad y sistema de iconos propios.",
           "Un solo gate reproducible que el CI ejecuta en vez de repetir, con escaneo de secretos bloqueante."
         ]
       }
     ],
     "experiencia": [
       {
-        "rol": "Desarrollador de Software Full-Stack · Rust y desarrollo asistido por IA",
+        "rol": "Desarrollador de Software Fullstack · especializado en backend con Rust",
         "org": "enerBydev — Proyectos propios y trabajos por contrato",
         "periodo": "2025 – Actualidad",
         "lugar": "Nuevo Laredo, Tamaulipas (Remoto / Presencial)",
         "puntos": [
-          "Desarrollo de aplicaciones full-stack con Rust (Tokio, Axum, Dioxus) y con TypeScript (Nuxt, Vue).",
+          "Desarrollo de servicios en el backend con Rust (Tokio, Axum), y de interfaces con Dioxus y TypeScript (Nuxt, Vue).",
           "NEXUS-AI-Gateway: proxy en Rust que enruta tráfico de LLM hacia endpoints compatibles con OpenAI, con manejo de concurrencia por semáforos, streaming SSE y circuit breaker.",
           "Despliegue y operación en Cloudflare (Pages, Workers, D1), Railway y Google Cloud, con pipelines reproducibles en local y en CI.",
           "Diseño UI/UX, desarrollo web, branding y producción audiovisual."
@@ -196,8 +196,8 @@
   },
   "en": {
     "codigo": "en",
-    "titular": "Full-Stack Software Developer · Rust & AI-assisted development",
-    "resumen": "Full-Stack developer who learns by building. I design, develop and deploy real projects with Rust and TypeScript, using AI-assisted workflows (Claude Code, Codex) to move fast and with judgment. I've taken personal projects to production —a proxy for LLM API traffic and a serverless microservice on Cloudflare— on a foundation of formal technical training in computer science (CONALEP) and hands-on experience in technical fieldwork and client-facing roles. I'm interested in information security and responsible vulnerability disclosure. My greatest strength isn't memorizing syntax: it's integrating tools, solving problems and persisting until the solution works and ships.",
+    "titular": "Full-Stack Software Developer · Backend-focused · Rust",
+    "resumen": "Backend-leaning software developer who learns by building. I design, develop and deploy real projects with Rust and TypeScript, using AI-assisted workflows (Claude Code, Codex) to move fast and with judgment. I've taken personal projects to production —a proxy for LLM API traffic and a serverless microservice on Cloudflare— on a foundation of formal technical training in computer science (CONALEP) and hands-on experience in technical fieldwork and client-facing roles. I'm interested in information security and responsible vulnerability disclosure. My greatest strength isn't memorizing syntax: it's integrating tools, solving problems and persisting until the solution works and ships.",
     "destacados": [
       {
         "slug": "nexus-ai-gateway",
@@ -216,19 +216,19 @@
       {
         "slug": "enerby-dev",
         "lineas": [
-          "Personal portfolio on Nuxt 4 over Cloudflare Pages: five prerendered pages, custom identity and icon system.",
+          "Personal portfolio on Nuxt 4 over Cloudflare Pages: thirteen prerendered routes, custom identity and icon system.",
           "A single reproducible gate that CI runs instead of duplicating, with blocking secret scanning."
         ]
       }
     ],
     "experiencia": [
       {
-        "rol": "Full-Stack Software Developer · Rust & AI-assisted development",
+        "rol": "Full-Stack Software Developer · Backend-focused · Rust",
         "org": "enerBydev — Personal projects & contract work",
         "periodo": "2025 – Present",
         "lugar": "Nuevo Laredo, Tamaulipas (Remote / On-site)",
         "puntos": [
-          "Full-stack application development with Rust (Tokio, Axum, Dioxus) and TypeScript (Nuxt, Vue).",
+          "Backend services with Rust (Tokio, Axum), and interfaces with Dioxus and TypeScript (Nuxt, Vue).",
           "NEXUS-AI-Gateway: Rust proxy routing LLM traffic to OpenAI-compatible endpoints, with semaphore-bounded concurrency, SSE streaming and circuit breakers.",
           "Deployment and operation on Cloudflare (Pages, Workers, D1), Railway and Google Cloud, with pipelines that run identically locally and in CI.",
           "UI/UX design, web development, branding and audiovisual production."

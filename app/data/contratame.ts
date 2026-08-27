@@ -22,10 +22,10 @@ export interface Evidencia {
 export const evidencias: Evidencia[] = [
   {
     icono: 'codigo',
-    clave: 'full-stack',
+    clave: 'fullstack',
     titulo: 'Los dos extremos, de verdad',
     texto:
-      'Interfaz, servidor, base de datos y despliegue. No «también toco backend»: los proyectos de este sitio incluyen un proxy en Rust con concurrencia y circuit breaker, una CLI, una plataforma en Nuxt y la infraestructura que las publica — en Cloudflare, en Railway y en Google Cloud.',
+      'Servidor, base de datos, interfaz y despliegue, en ese orden de peso. No «también toco frontend»: los proyectos de este sitio incluyen un proxy en Rust con concurrencia y circuit breaker, un servicio de movilidad en tiempo real con WebSocket, una CLI, una plataforma en Nuxt y la infraestructura que las publica — en Cloudflare, en Railway y en Google Cloud.',
   },
   {
     icono: 'brujula',

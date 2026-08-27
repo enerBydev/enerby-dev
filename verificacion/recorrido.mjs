@@ -51,6 +51,7 @@
  * el package.json lo fija sin rango (`1.61.1`, no `^1.61.1`): un `^` deja que un
  * `pnpm update` rompa el recorrido sin tocar una línea de código.
  */
+import { readFileSync } from 'node:fs'
 import { chromium, firefox, request } from 'playwright'
 
 const BASE = (process.env.BASE || 'http://127.0.0.1:8099').replace(/\/$/, '')
@@ -78,12 +79,42 @@ const esAjeno = (url, texto) =>
   /downloadable font:/i.test(texto) ||
   /cloudflareinsights\.com/i.test(texto)
 
+/**
+ * Las fichas se leen del CONTENIDO, no de una lista escrita a mano.
+ *
+ * Antes había una sola ficha clavada en esta lista. Añadir un proyecto —que es una
+ * operación normal, y encima la que el panel interno hace— dejaba la ficha nueva sin
+ * recorrer: si rompía un borde, un icono o el ancla, el gate seguía verde. El
+ * recorrido acabaría certificando un sitio del que ya no mira una parte.
+ *
+ * Leyéndolas del JSON, el gate crece solo con el contenido. Y si el JSON se rompe,
+ * esto revienta aquí y no en producción.
+ */
+const proyectos = JSON.parse(
+  readFileSync(new URL('../content/proyectos.json', import.meta.url), 'utf8'),
+)
+const listaProyectos = Array.isArray(proyectos) ? proyectos : proyectos.proyectos
+// Cero fichas es el falso-verde-por-vacío que `just probar` ya caza y que aquí se
+// coló: con `proyectos: []` el recorrido decía TODO OK sin haber mirado ninguna.
+// La lección estaba escrita en el `justfile` y no se aplicó al copiarla.
+if (!Array.isArray(listaProyectos) || listaProyectos.length === 0) {
+  console.error(
+    'recorrido: cero fichas en content/proyectos.json — el gate no puede estar verde por vacío',
+  )
+  process.exit(1)
+}
+const fichas = listaProyectos.map((p) => [
+  `ficha-${p.slug.slice(0, 16)}`,
+  `/proyectos/${p.slug}/`,
+  '#contenido',
+])
+
 const paginas = [
   ['portada', '/', '#contenido'],
   ['portafolio', '/portafolio/', '#contenido'],
   ['contratame', '/contratame/', '#contenido'],
   ['servicios', '/servicios/', '#contenido'],
-  ['ficha', '/proyectos/nexus-ai-gateway/', '#contenido'],
+  ...fichas,
   ['cv-es', '/cv/', '#hoja'],
   ['cv-en', '/cv/en/', '#hoja'],
 ]
@@ -115,9 +146,32 @@ for (const nombreMotor of MOTORES) {
     })
     page.on('pageerror', (e) => errores.push(String(e)))
 
-    await page.goto(BASE + ruta, { waitUntil: 'load' })
+    // ═══ UNA PÁGINA QUE FALTA NO PUEDE TUMBAR EL RECORRIDO ═══
+    //
+    // Antes, si una página no cargaba —un 404 porque el contenido local va por
+    // delante del desplegado, un despliegue a medias, una ruta que se borró— el
+    // `waitForSelector` lanzaba y la EXCEPCIÓN SE LLEVABA TODO EL RECORRIDO por
+    // delante: las páginas siguientes no llegaban a comprobarse y la salida era un
+    // volcado de pila en vez de un informe.
+    //
+    // Medido el 2026-08-27 contra producción: la ficha de un proyecto todavía sin
+    // desplegar reventó el recorrido en la sexta página de catorce, dejando ocho sin
+    // mirar. Un gate que se rinde a la primera cubre menos de lo que dice cubrir.
+    const respuesta = await page.goto(BASE + ruta, { waitUntil: 'load' }).catch(() => null)
     // El selector es la prueba de que montó. Un `load` llega antes de la hidratación.
-    await page.waitForSelector(selector, { timeout: 20000 })
+    const monto = await page
+      .waitForSelector(selector, { timeout: 20000 })
+      .then(() => true)
+      .catch(() => false)
+    if (!monto) {
+      fallos++
+      const estado = respuesta ? respuesta.status() : 'sin respuesta'
+      console.log(
+        `${nombreMotor.padEnd(8)} ${nombre.padEnd(22)} MAL no montó ${selector} · HTTP ${estado} · ${ruta}`,
+      )
+      await page.close()
+      continue
+    }
     // Las entradas duran 520 ms con escalonado: sin esperar, la captura fotografía
     // el fotograma cero y la página parece vacía aunque esté perfecta.
     await page.waitForTimeout(1400)
@@ -174,7 +228,7 @@ for (const nombreMotor of MOTORES) {
 
     const sufijo = ajenos.length ? ` (+${ajenos.length} de terceros)` : ''
     console.log(
-      `${nombreMotor.padEnd(8)} ${nombre.padEnd(11)} ${ok ? 'OK ' : 'MAL'}${sufijo} ${JSON.stringify(m)}`,
+      `${nombreMotor.padEnd(8)} ${nombre.padEnd(22)} ${ok ? 'OK ' : 'MAL'}${sufijo} ${JSON.stringify(m)}`,
     )
     errores.slice(0, 4).forEach((e) => {
       console.log(`         console.error: ${e.slice(0, 170)}`)
@@ -221,7 +275,7 @@ for (const nombreMotor of MOTORES) {
   const okMov = mm.desborde === 0 && errMov.length === 0 && panel.opaco
   if (!okMov) fallos++
   console.log(
-    `${nombreMotor.padEnd(8)} ${'móvil'.padEnd(11)} ${okMov ? 'OK ' : 'MAL'}${ajenosMov.length ? ` (+${ajenosMov.length} de terceros)` : ''} ${JSON.stringify({ ...mm, ...panel })} errores=${errMov.length}`,
+    `${nombreMotor.padEnd(8)} ${'móvil'.padEnd(22)} ${okMov ? 'OK ' : 'MAL'}${ajenosMov.length ? ` (+${ajenosMov.length} de terceros)` : ''} ${JSON.stringify({ ...mm, ...panel })} errores=${errMov.length}`,
   )
   errMov.slice(0, 3).forEach((e) => {
     console.log(`         console.error: ${e.slice(0, 170)}`)

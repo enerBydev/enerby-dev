@@ -16,6 +16,7 @@
  *   just cv                 contra el build local (arranca el servidor solo)
  *   BASE=https://enerby.dev just cv
  */
+import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 
 const BASE = (process.env.BASE || 'http://127.0.0.1:8099').replace(/\/$/, '')
@@ -51,8 +52,22 @@ for (const [ruta, salida] of [
     preferCSSPageSize: true,
   })
 
-  const paginas = await page.evaluate(() => document.querySelectorAll('#hoja').length)
-  console.log(`${salida}  ${errores.length === 0 ? 'ok' : 'CON ERRORES'}  hojas=${paginas}`)
+  // Las páginas se cuentan EN EL PDF, no en el DOM.
+  //
+  // Esto decía `document.querySelectorAll('#hoja').length`, que es un `id`: por
+  // definición vale 1 SIEMPRE, en cualquier documento y con cualquier contenido. Se
+  // imprimía como «hojas=1» y se leía como «cabe en una hoja», cuando los PDF llevan
+  // tres desde el principio. Un número que no puede cambiar no informa de nada, y
+  // encima afirmaba algo falso — el defecto que este repo persigue, en su propio
+  // verificador.
+  const bytes = readFileSync(`${DIR}/${salida}`)
+  const paginas = (bytes.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length
+  console.log(
+    `${salida}  ${errores.length === 0 ? 'ok' : 'CON ERRORES'}  paginas=${paginas}  ${Math.round(bytes.length / 1024)} kB`,
+  )
+  if (paginas < 1) {
+    console.log('    AVISO: no se pudo contar ninguna página en el PDF')
+  }
   errores.slice(0, 3).forEach((e) => {
     console.log('   ', e.slice(0, 160))
   })

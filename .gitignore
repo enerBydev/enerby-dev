@@ -46,6 +46,18 @@ Thumbs.db
 
 # Temporales
 *.tmp
+
+# Capturas y volcados sueltos EN LA RAÍZ. No es paranoia: dos capturas de
+# diagnóstico (`widget-chromium.png`, `widget-firefox.png`) se colaron en un commit
+# el 2026-08-27 porque un script de sondeo las escribió aquí en vez de en el
+# scratchpad. Las capturas que SÍ se versionan viven en `verificacion/capturas/` y
+# en `public/`, que no pasan por estas reglas.
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+/*.har
+/*.json.bak
 .cache/
 
 # Asistentes de IA (methodOS LOOP-5: ningún CLAUDE.md; ver ARCHITECTURE.md)
