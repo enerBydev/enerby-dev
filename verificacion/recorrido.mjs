@@ -79,8 +79,18 @@ for (const nombreMotor of MOTORES) {
 
   for (const [nombre, ruta, selector] of paginas) {
     const errores = []
+    const ajenos = []
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-    page.on('console', (m) => m.type() === 'error' && errores.push(m.text()))
+    // Un error que nace en el iframe de Turnstile no es un fallo de este sitio: no
+    // podemos arreglarlo y no informa de nada. Pero se cuenta y se imprime aparte,
+    // porque filtrar en silencio es como no medir.
+    const ajeno = (url, texto) =>
+      url.includes('challenges.cloudflare.com') || /downloadable font:/i.test(texto)
+    page.on('console', (m) => {
+      if (m.type() !== 'error') return
+      const texto = m.text()
+      ;(ajeno(m.location()?.url ?? '', texto) ? ajenos : errores).push(texto)
+    })
     page.on('pageerror', (e) => errores.push(String(e)))
 
     await page.goto(BASE + ruta, { waitUntil: 'load' })
@@ -140,8 +150,10 @@ for (const nombreMotor of MOTORES) {
       m.bordesBlancos === 0
     if (!ok) fallos++
 
-    console.log(`${nombreMotor.padEnd(8)} ${nombre.padEnd(11)} ${ok ? 'OK ' : 'MAL'} ${JSON.stringify(m)}`)
+    const sufijo = ajenos.length ? ` (+${ajenos.length} de terceros)` : ''
+    console.log(`${nombreMotor.padEnd(8)} ${nombre.padEnd(11)} ${ok ? 'OK ' : 'MAL'}${sufijo} ${JSON.stringify(m)}`)
     errores.slice(0, 4).forEach((e) => console.log(`         console.error: ${e.slice(0, 170)}`))
+    ajenos.slice(0, 2).forEach((e) => console.log(`         (de terceros) ${e.slice(0, 120)}`))
 
     await page.screenshot({ path: `${DIR}/${nombreMotor}-${nombre}.png` })
     await page.close()

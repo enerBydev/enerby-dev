@@ -16,8 +16,12 @@
 
   ═══ SIN JAVASCRIPT ═══
 
-  El formulario no funciona sin JS (Turnstile lo necesita), y por eso el correo va
-  dentro de un `<noscript>` además de debajo: nadie se queda sin vía.
+  El formulario no funciona sin JS —Turnstile lo necesita— y por eso la dirección
+  de correo está SIEMPRE visible debajo, no dentro de un `<noscript>`. Un
+  `<noscript>` en una plantilla de Vue rompe la hidratación: con JS activo el
+  navegador trata su contenido como texto plano y el DOM del cliente deja de
+  coincidir con el que renderizó el servidor. Se cazó en el recorrido, en los dos
+  motores, y además era redundante.
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -42,7 +46,9 @@ const enviado = ref(false)
 const error = ref('')
 const tokenTurnstile = ref('')
 const contenedorTurnstile = ref<HTMLElement | null>(null)
+const turnstileCargando = ref(false)
 let widgetId: string | undefined
+let pedido = false
 
 const restantes = computed(() => 4000 - forma.value.mensaje.length)
 
@@ -75,27 +81,60 @@ function montarWidget() {
   })
 }
 
-onMounted(() => {
+/**
+ * Turnstile se carga cuando alguien EMPIEZA a rellenar, no al abrir la página.
+ *
+ * Es un script de un tercero con su propio iframe: cargarlo siempre significa que
+ * todo el que pasa por Servicios lo descarga aunque nunca vaya a escribir. Cargarlo
+ * en el primer foco lo mueve al único momento en que hace falta, y de paso quita
+ * de la consola el ruido que ese iframe genera en el resto de las visitas.
+ *
+ * Se llama una sola vez: `pedido` lo garantiza sin depender de quitar el listener.
+ */
+function pedirTurnstile() {
+  if (pedido) return
+  pedido = true
+  turnstileCargando.value = true
+
   if (window.turnstile) {
     montarWidget()
+    turnstileCargando.value = false
     return
   }
-  window.alCargarTurnstile = montarWidget
+  window.alCargarTurnstile = () => {
+    montarWidget()
+    turnstileCargando.value = false
+  }
   const s = document.createElement('script')
   s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=alCargarTurnstile'
   s.async = true
   s.defer = true
+  s.onerror = () => {
+    turnstileCargando.value = false
+  }
   document.head.appendChild(s)
-})
+}
 
 onBeforeUnmount(() => {
   if (widgetId) window.turnstile?.remove(widgetId)
 })
 
+/** Espera al token si aún no ha llegado. Sin esto, quien rellena rápido y envía
+ *  antes de que el widget resuelva recibe un «no se pudo verificar» que no es
+ *  culpa suya y que no entiende. */
+async function esperarToken(msMax = 9000): Promise<void> {
+  const hasta = Date.now() + msMax
+  while (!tokenTurnstile.value && Date.now() < hasta) {
+    await new Promise((r) => setTimeout(r, 150))
+  }
+}
+
 async function enviar() {
   error.value = ''
   enviando.value = true
   try {
+    pedirTurnstile()
+    await esperarToken()
     await $fetch('/api/contacto', {
       method: 'POST',
       body: { ...forma.value, turnstile: tokenTurnstile.value },
@@ -131,7 +170,13 @@ async function enviar() {
     </div>
 
     <!-- ── formulario ── -->
-    <form v-else class="flex flex-col gap-6" novalidate @submit.prevent="enviar">
+    <form
+      v-else
+      class="flex flex-col gap-6"
+      novalidate
+      @focusin.once="pedirTurnstile"
+      @submit.prevent="enviar"
+    >
       <div class="grid gap-5 sm:grid-cols-2">
         <label class="campo">
           <span class="etiqueta">nombre *</span>
@@ -184,7 +229,12 @@ async function enviar() {
         </label>
       </div>
 
-      <div ref="contenedorTurnstile" class="min-h-[65px]" />
+      <div>
+        <div ref="contenedorTurnstile" />
+        <p v-if="turnstileCargando" class="font-mono text-[0.72rem] text-muted">
+          cargando la verificación…
+        </p>
+      </div>
 
       <div class="flex flex-wrap items-center gap-4">
         <button type="submit" class="btn-señal" :disabled="enviando">
@@ -203,11 +253,6 @@ async function enviar() {
             class="break-all border-b border-filete font-mono text-azul transition-colors duration-200 hover:border-aqua hover:text-aqua"
           >{{ perfil.email }}</a>
         </p>
-        <noscript>
-          <p class="mt-3 text-[0.88rem] text-[#E8A33D]">
-            Este formulario necesita JavaScript. Escríbeme a {{ perfil.email }}.
-          </p>
-        </noscript>
       </div>
     </form>
   </div>
