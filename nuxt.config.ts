@@ -88,6 +88,9 @@ export default defineNuxtConfig({
     githubToken: '',
     turnstileSecret: '',
     resendKey: '',
+    // Vacío = la URL real de Resend. Se puede apuntar a un doble para probar el
+    // CABLEADO del aviso en workerd, no solo la función suelta.
+    resendUrl: '',
     public: {
       githubRepo: 'enerBydev/enerby-dev',
       githubRama: 'main',
