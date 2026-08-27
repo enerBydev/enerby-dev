@@ -136,9 +136,32 @@ for (const nombreMotor of MOTORES) {
     })
     page.on('pageerror', (e) => errores.push(String(e)))
 
-    await page.goto(BASE + ruta, { waitUntil: 'load' })
+    // ═══ UNA PÁGINA QUE FALTA NO PUEDE TUMBAR EL RECORRIDO ═══
+    //
+    // Antes, si una página no cargaba —un 404 porque el contenido local va por
+    // delante del desplegado, un despliegue a medias, una ruta que se borró— el
+    // `waitForSelector` lanzaba y la EXCEPCIÓN SE LLEVABA TODO EL RECORRIDO por
+    // delante: las páginas siguientes no llegaban a comprobarse y la salida era un
+    // volcado de pila en vez de un informe.
+    //
+    // Medido el 2026-08-27 contra producción: la ficha de un proyecto todavía sin
+    // desplegar reventó el recorrido en la sexta página de catorce, dejando ocho sin
+    // mirar. Un gate que se rinde a la primera cubre menos de lo que dice cubrir.
+    const respuesta = await page.goto(BASE + ruta, { waitUntil: 'load' }).catch(() => null)
     // El selector es la prueba de que montó. Un `load` llega antes de la hidratación.
-    await page.waitForSelector(selector, { timeout: 20000 })
+    const monto = await page
+      .waitForSelector(selector, { timeout: 20000 })
+      .then(() => true)
+      .catch(() => false)
+    if (!monto) {
+      fallos++
+      const estado = respuesta ? respuesta.status() : 'sin respuesta'
+      console.log(
+        `${nombreMotor.padEnd(8)} ${nombre.padEnd(11)} MAL no montó ${selector} · HTTP ${estado} · ${ruta}`,
+      )
+      await page.close()
+      continue
+    }
     // Las entradas duran 520 ms con escalonado: sin esperar, la captura fotografía
     // el fotograma cero y la página parece vacía aunque esté perfecta.
     await page.waitForTimeout(1400)
