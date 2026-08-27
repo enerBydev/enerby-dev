@@ -23,6 +23,9 @@ import { proyectoPorSlug } from '~/data/proyectos'
 
 const props = defineProps<{ cv: CV; pdf: string }>()
 
+// «Volver» a donde estabas de verdad, no a un destino fijo.
+const volver = useVolver('/portafolio', props.cv.etiquetas.volver)
+
 /** Nombre, repo, año y stack salen de proyectos.ts; la prosa, del CV. */
 const destacados = computed(() =>
   props.cv.destacados
@@ -37,23 +40,24 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
   <div class="envoltorio-hoja mx-auto w-full max-w-[880px] px-4 py-10 sm:px-8 sm:py-16">
     <!-- Barra de herramientas. Nunca se imprime. -->
     <div class="sin-impresion mb-8 flex flex-wrap items-center justify-between gap-4">
-      <NuxtLink to="/portafolio" class="etiqueta group inline-flex items-center gap-2.5">
+      <NuxtLink
+        :to="volver.destino.value"
+        class="etiqueta group inline-flex items-center gap-2.5"
+        @click="volver.alPulsar"
+      >
         <Icono
           nombre="flecha"
           :contenedor="false"
           class="w-4 rotate-180 transition-transform duration-200 group-hover:-translate-x-1"
         />
-        {{ cv.etiquetas.volver }}
+        {{ volver.texto.value }}
       </NuxtLink>
 
       <div class="flex flex-wrap items-center gap-3">
         <NuxtLink :to="cv.etiquetas.otroIdiomaRuta" class="etiqueta hover:text-aqua">
           {{ cv.etiquetas.otroIdioma }}
         </NuxtLink>
-        <Boton :a="pdf" tipo="linea" :flecha="false">{{ cv.etiquetas.descargar }}</Boton>
-        <button type="button" class="boton-imprimir" @click="() => window.print()">
-          {{ cv.etiquetas.imprimir }}
-        </button>
+        <Boton :a="pdf" tipo="señal" :flecha="false">{{ cv.etiquetas.descargar }}</Boton>
       </div>
     </div>
 
@@ -356,23 +360,6 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
   page-break-inside: avoid;
 }
 
-.boton-imprimir {
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  padding: 0.85rem 1.35rem;
-  border: 1px solid var(--color-aqua);
-  background: var(--color-aqua);
-  color: var(--color-negro);
-  cursor: pointer;
-  transition: background-color 200ms ease;
-}
-.boton-imprimir:hover,
-.boton-imprimir:focus-visible {
-  background: var(--color-light);
-  border-color: var(--color-light);
-}
 
 /* =============================================================================
    Impresión

@@ -60,7 +60,6 @@ export interface Etiquetas {
   idiomas: string
   adicional: string
   stack: string
-  imprimir: string
   descargar: string
   volver: string
   otroIdioma: string
@@ -287,7 +286,6 @@ export const cvEs: CV = {
     idiomas: 'Idiomas',
     adicional: 'Información adicional',
     stack: 'Stack',
-    imprimir: 'Guardar como PDF',
     descargar: 'Descargar PDF',
     volver: 'volver al portafolio',
     otroIdioma: 'English',
@@ -455,7 +453,6 @@ export const cvEn: CV = {
     idiomas: 'Languages',
     adicional: 'Additional information',
     stack: 'Stack',
-    imprimir: 'Save as PDF',
     descargar: 'Download PDF',
     volver: 'back to portfolio',
     otroIdioma: 'Español',

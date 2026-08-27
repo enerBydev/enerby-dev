@@ -21,6 +21,8 @@ function noEncontrado(): never {
 
 const p = proyectoPorSlug(String(route.params.slug)) ?? noEncontrado()
 
+const volver = useVolver('/portafolio', 'volver al portafolio')
+
 useSeoMeta({
   title: p.nombre,
   description: p.resumen,
@@ -46,13 +48,17 @@ const etiquetaEstado = { activo: 'en curso', entregado: 'entregado', archivado: 
   <div class="mx-auto w-full max-w-4xl px-5 sm:px-8">
     <header class="pb-14 pt-10 sm:pt-16">
       <Revelar>
-        <NuxtLink to="/portafolio" class="etiqueta inline-flex items-center gap-2.5 group">
+        <NuxtLink
+          :to="volver.destino.value"
+          class="etiqueta group inline-flex items-center gap-2.5"
+          @click="volver.alPulsar"
+        >
           <Icono
             nombre="flecha"
             :contenedor="false"
             class="w-4 rotate-180 transition-transform duration-200 group-hover:-translate-x-1"
           />
-          volver al portafolio
+          {{ volver.texto.value }}
         </NuxtLink>
       </Revelar>
 

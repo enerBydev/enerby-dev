@@ -29,12 +29,32 @@ const props = withDefaults(
 )
 
 const externo = computed(() => /^(https?:|mailto:|tel:)/.test(props.a))
+
+/**
+ * Un destino que apunta a un ARCHIVO no puede ser un NuxtLink.
+ *
+ * NuxtLink intercepta el clic y hace navegación de cliente: el router busca una
+ * ruta para `/cv/enerby-cv-es.pdf`, no la encuentra, y pinta el 404 de Nuxt. Al
+ * recargar sí funciona, porque entonces es una petición HTTP de verdad — y esa
+ * asimetría es exactamente el síntoma que se reportó.
+ *
+ * Se detecta por extensión en vez de con un prop, para que el arreglo cubra la
+ * CLASE entera: cualquier enlace futuro a un .pdf, .zip o .txt queda protegido sin
+ * que nadie tenga que acordarse.
+ */
+const archivo = computed(() => !externo.value && /\.[a-z0-9]{2,5}(?:[?#]|$)/i.test(props.a))
+const nativo = computed(() => externo.value || archivo.value)
+
 const etiqueta = computed(() => {
   if (!props.a) return 'button'
-  return externo.value ? 'a' : resolveComponent('NuxtLink')
+  return nativo.value ? 'a' : resolveComponent('NuxtLink')
 })
 const atributos = computed(() => {
   if (!props.a) return {}
+  if (archivo.value) {
+    // `download` pide al navegador que lo guarde en vez de intentar abrirlo.
+    return { href: props.a, download: '' }
+  }
   if (externo.value) {
     const abre = props.a.startsWith('http')
     return {
