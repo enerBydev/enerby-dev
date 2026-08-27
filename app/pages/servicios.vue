@@ -106,7 +106,7 @@ useHead({ link: [{ rel: 'canonical', href: urlCanonica('/servicios') }] })
         presupuesto.
       </p>
       <Revelar>
-        <Correo asunto="Proyecto" />
+        <FormularioContacto />
       </Revelar>
       <div class="mt-10 border-t border-filete-suave pt-8">
         <Boton a="/portafolio">Ver trabajo antes</Boton>

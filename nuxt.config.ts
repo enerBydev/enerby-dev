@@ -31,7 +31,9 @@ export default defineNuxtConfig({
       // apagado, la página lanzaba su 404 legítimo y `failOnError` tumbaba el build
       // — un fallo correcto por una razón equivocada. Apagado, la ruta no se genera
       // y el worker responde 404 en vivo, que es lo que debe pasar.
-      ignore: sitio.recursos.activo ? [] : ['/recursos'],
+      // El panel es dinámico: necesita el Worker vivo para hablar con su API.
+      // Prerrenderizarlo publicaría una copia estática de la pantalla de acceso.
+      ignore: [...(sitio.recursos.activo ? [] : ['/recursos']), '/panel'],
       // Un prerender que falla debe TUMBAR el build. Con `false` la ruta rota se
       // publicaba igual —vacía— y el despliegue salía verde: un gate que no puede
       // ponerse rojo no informa de nada.
@@ -74,6 +76,32 @@ export default defineNuxtConfig({
       meta: [
         { name: 'theme-color', content: '#04070b' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      ],
+    },
+  },
+
+  // Los secretos NO llevan valor aquí: se rellenan desde el entorno del despliegue
+  // (NUXT_PANEL_TOKEN, NUXT_GITHUB_TOKEN). Lo que va en `public` sí viaja al
+  // navegador, así que ahí solo hay identificadores, nunca credenciales.
+  runtimeConfig: {
+    panelToken: '',
+    githubToken: '',
+    turnstileSecret: '',
+    resendKey: '',
+    public: {
+      githubRepo: 'enerBydev/enerby-dev',
+      githubRama: 'main',
+      // La clave de sitio de Turnstile es PÚBLICA por diseño: va incrustada en la
+      // página. La que no puede salir de aquí es el secreto, y ese vive arriba.
+      turnstileSiteKey: '0x4AAAAAAEde92sO3uHJDX4Z',
+      correoAviso: 'admin@enerby.dev',
+      // Ni el dominio del equipo ni los `aud` son secretos: el dominio aparece en
+      // la URL de login y los `aud` viajan dentro del propio JWT. Lo que importa
+      // es que el servidor los COMPRUEBE, no que estén escondidos.
+      accessDominio: 'green-scene-ee00.cloudflareaccess.com',
+      accessAud: [
+        'a65ed2d5548563cd1795649211addcd06e0cc677fd01749bf9531a87fc40c0c1', // /panel
+        'f1c2e2dc83e1a1a61f174ff32edd828671fc479a352e07226e8f36a3191e0a59', // /api/panel
       ],
     },
   },

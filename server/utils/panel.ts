@@ -1,0 +1,261 @@
+/**
+ * La cerradura del panel.
+ *
+ * ═══ QUIÉN AUTENTICA, Y POR QUÉ NO HAY CONTRASEÑA QUE RECORDAR ═══
+ *
+ * Cloudflare Access va DELANTE de /panel y de /api/panel: la petición se bloquea
+ * en el edge y no llega aquí sin identificar. Cuando pasa, Access le adjunta un
+ * JWT firmado en la cabecera `Cf-Access-Jwt-Assertion`, y ESO es lo que se
+ * comprueba abajo. Consecuencia práctica: no hay ninguna contraseña que teclear,
+ * que guardar ni que rotar. Entras con tu correo y ya estás dentro.
+ *
+ * ═══ POR QUÉ SE VERIFICA LA FIRMA, SI ACCESS YA BLOQUEÓ ═══
+ *
+ * Porque confiar en una cabecera es confiar en que nadie puede llegar a esta
+ * aplicación por otro camino. El worker también responde en *.pages.dev, donde la
+ * política de Access de `enerby.dev/panel` no aplica: sin verificar la firma,
+ * cualquiera podría inventarse la cabecera y entrar por la puerta de atrás. La
+ * firma se comprueba contra las claves públicas del equipo, y el `aud` contra la
+ * aplicación concreta — un JWT válido para OTRA aplicación de Access no sirve aquí.
+ *
+ * ═══ EL BEARER ═══
+ *
+ * Queda como vía alternativa y sirve para dos cosas: desarrollo local, donde no
+ * hay Access delante, y automatización que prefiera no pasar por un token de
+ * servicio. Si `panelToken` está vacío —que es el caso en producción— esa vía
+ * simplemente no existe.
+ */
+
+/** Claves públicas del equipo, cacheadas: son estables y rotan cada mucho. */
+let cacheClaves: { claves: Record<string, CryptoKey>; hasta: number } | null = null
+
+function base64UrlABytes(s: string): Uint8Array {
+  const b64 = s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')
+  const bin = atob(b64)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return bytes
+}
+
+interface ClavePublica {
+  kid: string
+  kty: string
+  alg: string
+  use: string
+  n: string
+  e: string
+}
+
+async function clavesDelEquipo(dominio: string): Promise<Record<string, CryptoKey>> {
+  const ahora = Date.now()
+  if (cacheClaves && cacheClaves.hasta > ahora) return cacheClaves.claves
+
+  const jwks = await $fetch<{ keys: ClavePublica[] }>(
+    `https://${dominio}/cdn-cgi/access/certs`,
+  )
+  const claves: Record<string, CryptoKey> = {}
+  for (const k of jwks.keys ?? []) {
+    claves[k.kid] = await crypto.subtle.importKey(
+      'jwk',
+      { kty: k.kty, n: k.n, e: k.e, alg: 'RS256', use: 'sig' },
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+      false,
+      ['verify'],
+    )
+  }
+  cacheClaves = { claves, hasta: ahora + 60 * 60 * 1000 }
+  return claves
+}
+
+/** Verifica el JWT de Access. Devuelve el correo, o null si no vale. */
+async function correoDeAccess(
+  jwt: string,
+  dominio: string,
+  audiencias: string[],
+): Promise<string | null> {
+  const partes = jwt.split('.')
+  if (partes.length !== 3) return null
+  const [cabB64, cargaB64, firmaB64] = partes as [string, string, string]
+
+  let cabecera: { kid?: string; alg?: string }
+  let carga: { aud?: string | string[]; email?: string; exp?: number; iss?: string }
+  try {
+    cabecera = JSON.parse(new TextDecoder().decode(base64UrlABytes(cabB64)))
+    carga = JSON.parse(new TextDecoder().decode(base64UrlABytes(cargaB64)))
+  } catch {
+    return null
+  }
+
+  // Solo RS256. Aceptar `alg` del propio token es la vulnerabilidad clásica de JWT:
+  // un atacante pone `alg: none` y se salta la firma entera.
+  if (cabecera.alg !== 'RS256' || !cabecera.kid) return null
+
+  const claves = await clavesDelEquipo(dominio)
+  const clave = claves[cabecera.kid]
+  if (!clave) return null
+
+  const valida = await crypto.subtle.verify(
+    'RSASSA-PKCS1-v1_5',
+    clave,
+    base64UrlABytes(firmaB64),
+    new TextEncoder().encode(`${cabB64}.${cargaB64}`),
+  )
+  if (!valida) return null
+
+  if (!carga.exp || carga.exp * 1000 < Date.now()) return null
+  if (carga.iss !== `https://${dominio}`) return null
+
+  // El `aud` ata el token a UNA aplicación de Access. Sin esta comprobación, un
+  // JWT emitido para otra aplicación del mismo equipo abriría también esta.
+  const aud = Array.isArray(carga.aud) ? carga.aud : [carga.aud ?? '']
+  if (!aud.some((a) => audiencias.includes(a))) return null
+
+  return carga.email ?? 'identidad-sin-correo'
+}
+
+
+/**
+ * Comparación en tiempo constante.
+ *
+ * `a === b` sale antes en cuanto encuentra un byte distinto, y esa diferencia de
+ * tiempo es medible desde fuera: permite adivinar el secreto carácter a carácter.
+ * Con secretos no se compara con `===`, aunque el ataque sea improbable — el coste
+ * de hacerlo bien son seis líneas.
+ */
+function igualConstante(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let dif = 0
+  for (let i = 0; i < a.length; i++) dif |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return dif === 0
+}
+
+/**
+ * Lanza 401 si la petición no está autenticada. Devuelve quién es, para el
+ * mensaje del commit: publicar sin dejar rastro de quién publicó es lo que
+ * convierte un historial en un misterio.
+ */
+export async function exigirPanel(evento: import('h3').H3Event): Promise<string> {
+  const config = useRuntimeConfig(evento)
+
+  // ── vía 1: el JWT de Cloudflare Access ──────────────────────────────────────
+  const jwt =
+    getHeader(evento, 'cf-access-jwt-assertion') ?? getCookie(evento, 'CF_Authorization') ?? ''
+  const dominio = config.public.accessDominio
+  const audiencias = config.public.accessAud.filter(Boolean)
+
+  if (jwt && dominio && audiencias.length > 0) {
+    const correo = await correoDeAccess(jwt, dominio, audiencias)
+    if (correo) return correo
+    // Un JWT presente pero inválido NO cae al bearer: significa que algo va mal
+    // (caducado, de otra aplicación, manipulado) y hay que decirlo.
+    throw createError({ statusCode: 401, message: 'La sesión de Access no es válida. Recarga la página.' })
+  }
+
+  // ── vía 2: el bearer, para desarrollo local y automatización ────────────────
+  const esperado = config.panelToken
+  if (!esperado) {
+    // Fallar CERRADO. Un token vacío no significa «puerta abierta»: significa que
+    // el despliegue está mal configurado, y detrás hay escritura en un repositorio.
+    throw createError({
+      statusCode: 401,
+      message: 'No autorizado: falta la sesión de Access.',
+    })
+  }
+
+  const cabecera = getHeader(evento, 'authorization') ?? ''
+  const recibido = cabecera.startsWith('Bearer ') ? cabecera.slice(7) : ''
+  if (!recibido || !igualConstante(recibido, esperado)) {
+    throw createError({ statusCode: 401, message: 'No autorizado' })
+  }
+  return 'bearer'
+}
+
+export interface ArchivoAEscribir {
+  /** Ruta desde la raíz del repositorio, p. ej. `content/proyectos.json`. */
+  ruta: string
+  /** El contenido ya serializado. */
+  texto: string
+}
+
+/**
+ * Escribe archivos en el repositorio con la API de GitHub.
+ *
+ * Un commit por publicación, con TODOS los archivos que cambiaron, usando la API
+ * de árboles en vez de `contents` archivo a archivo: con `contents` cada archivo
+ * es un commit distinto, el historial se llena de ruido y —peor— un fallo a mitad
+ * deja el repositorio en un estado que nadie pidió.
+ *
+ * Devuelve la URL del commit para que el panel pueda enseñarla: publicar sin poder
+ * mirar qué se publicó es pedir un acto de fe.
+ */
+export async function commitear(
+  evento: import('h3').H3Event,
+  archivos: ArchivoAEscribir[],
+  mensaje: string,
+  quien = 'panel',
+): Promise<{ sha: string; url: string }> {
+  const config = useRuntimeConfig(evento)
+  const token = config.githubToken
+  const repo = config.public.githubRepo
+  const rama = config.public.githubRama
+
+  if (!token) {
+    throw createError({ statusCode: 503, message: 'Falta el token de GitHub en este despliegue' })
+  }
+
+  const api = `https://api.github.com/repos/${repo}`
+  const cabeceras = {
+    authorization: `Bearer ${token}`,
+    accept: 'application/vnd.github+json',
+    'x-github-api-version': '2022-11-28',
+    // GitHub rechaza peticiones sin User-Agent. Es el fallo más tonto posible.
+    'user-agent': 'enerby-panel',
+  }
+
+  // 1. Dónde está ahora la rama.
+  const ref = await $fetch<{ object: { sha: string } }>(`${api}/git/ref/heads/${rama}`, {
+    headers: cabeceras,
+  })
+  const commitBase = ref.object.sha
+
+  const base = await $fetch<{ tree: { sha: string } }>(`${api}/git/commits/${commitBase}`, {
+    headers: cabeceras,
+  })
+
+  // 2. Un árbol nuevo con los archivos cambiados. `base_tree` conserva todo lo
+  //    demás: sin él, el commit borraría el resto del repositorio.
+  const arbol = await $fetch<{ sha: string }>(`${api}/git/trees`, {
+    method: 'POST',
+    headers: cabeceras,
+    body: {
+      base_tree: base.tree.sha,
+      tree: archivos.map((a) => ({
+        path: a.ruta,
+        mode: '100644',
+        type: 'blob',
+        content: a.texto,
+      })),
+    },
+  })
+
+  // 3. El commit.
+  const commit = await $fetch<{ sha: string; html_url: string }>(`${api}/git/commits`, {
+    method: 'POST',
+    headers: cabeceras,
+    body: {
+      message: `${mensaje}\n\nPublicado desde el panel por ${quien}.`,
+      tree: arbol.sha,
+      parents: [commitBase],
+    },
+  })
+
+  // 4. Mover la rama. Sin `force`: si alguien empujó mientras editabas, esto falla
+  //    en vez de pisar su trabajo, y el panel te lo dice.
+  await $fetch(`${api}/git/refs/heads/${rama}`, {
+    method: 'PATCH',
+    headers: cabeceras,
+    body: { sha: commit.sha, force: false },
+  })
+
+  return { sha: commit.sha, url: commit.html_url }
+}
