@@ -12,7 +12,7 @@ default:
     @just --list --unsorted
 
 # ── El gate ──────────────────────────────────────────────────────────────────────
-ci: instalar lint estilos typecheck secretos build audit
+ci: instalar lint estilos typecheck probar secretos build audit
 
 # ── Los verbos del gate ──────────────────────────────────────────────────────────
 
@@ -51,6 +51,15 @@ estilos:
 typecheck:
     pnpm exec nuxt prepare
     pnpm exec vue-tsc --noEmit
+
+# Las pruebas unitarias de lo que NO se puede ejercitar desde un navegador.
+#
+# El runner es el de Node 22: sin dependencia nueva, sin configuración. Aquí solo
+# entra lógica pura —la clasificación de fallos de Turnstile, por ejemplo— porque
+# lo que sí se puede pulsar se prueba con `just recorrido`, que usa motores reales.
+# Duplicar esa cobertura en simulacros sería probar el simulacro.
+probar:
+    node --test --experimental-strip-types "pruebas/*.test.ts"
 
 # Escaneo de secretos. BLOQUEANTE, a diferencia de `audit` (methodOS ADR-0009: un
 # secreto filtrado no se arregla revocándolo después; una CVE nueva sí puede esperar).

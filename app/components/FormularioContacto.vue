@@ -275,6 +275,10 @@ async function enviar() {
   try {
     pedirTurnstile()
     await esperarToken()
+    // SIN `retry`: el servidor devuelve 503 en los fallos que son suyos, y 503 está
+    // en la lista de códigos que ofetch reintenta. Hoy no pasa nada —un POST no se
+    // reintenta— pero añadir `retry:` aquí haría que se reenviara con un token ya
+    // quemado, y el segundo intento fallaría siempre por una razón distinta.
     await $fetch('/api/contacto', {
       method: 'POST',
       body: {

@@ -111,7 +111,7 @@ Las tres producen HTML y CSS válidos. Ninguna se ve leyendo el código.
 
 | Capa | Cuándo | Qué caza |
 |---|---|---|
-| `just ci` | antes de cada commit, y en CI | que compila, tipa, no filtra secretos y no usa sintaxis obsoleta |
+| `just ci` | antes de cada commit, y en CI | que compila, tipa, no filtra secretos, no usa sintaxis obsoleta, y que la lógica que un navegador no puede ejercitar hace lo que dice |
 | `just antes-de-subir` | antes de cada despliegue | el **síntoma visible**: bordes blancos, iconos desbocados, contenido invisible, desborde horizontal, errores de consola — en Firefox **y** Chromium |
 
 La división importa y está medida, no supuesta. Se probó rompiendo `bg-filete-suave` en un
@@ -191,13 +191,14 @@ obligaría a iniciar sesión dos veces, una por host, antes de aterrizar en el a
 
 ### La cerradura: por qué no hay contraseña que teclear
 
-Cloudflare Access va delante de **dos** aplicaciones: `enerby.dev/panel` y
-`enerby.dev/api/panel`. La segunda hace falta porque no cuelga del prefijo de la primera y
-se habría quedado fuera — el panel estaría protegido y su API, no.
+Cloudflare Access va delante de **una** aplicación, cuyos destinos son `enerby.dev/panel`
+y su equivalente en `pages.dev` y en los previews. Todo el panel —su API incluida— cuelga
+de `/panel` precisamente para que quepa en una sola: ver más abajo por qué eso no es
+organización sino la condición para que el acceso funcione.
 
 Cuando Access deja pasar, adjunta un JWT firmado en `Cf-Access-Jwt-Assertion`, y el
 servidor lo **verifica**: firma contra las claves públicas del equipo, emisor, caducidad y
-`aud` contra estas aplicaciones concretas.
+`aud` contra esta aplicación concreta.
 
 **Por qué se verifica, si Access ya bloqueó:** porque confiar en una cabecera es confiar en
 que nadie llega a la aplicación por otro camino, y el worker también responde en
@@ -261,12 +262,29 @@ su propio iframe, y cargarlo siempre significa que todo el que pasa por Servicio
 descarga aunque nunca vaya a escribir. Y `enviar` espera al token hasta nueve segundos, para
 que quien rellena rápido no reciba un «no se pudo verificar» que no es culpa suya.
 
+**Sin secreto de Turnstile, el formulario se CIERRA.** La primera versión envolvía la
+verificación en `if (config.turnstileSecret)`, así que un despliegue al que le faltara la
+variable —un preview, una configuración a medias— aceptaba cualquier envío sin antibot y lo
+escribía en la **misma** base de producción, porque el binding de D1 no está separado por
+entorno. Sin error, sin log y sin 503: salía 200. Fuera de desarrollo local eso es ahora un
+503. Fallar cerrado no es una preferencia: es lo único aceptable cuando detrás hay escritura.
+
 **Un fallo de configuración no se le echa al visitante.** Si la clave secreta de Turnstile
 no fuera la del widget, fallarían **todos** los envíos — y decirle a cada persona «no pudimos
 verificar que no eres un bot» convierte una configuración rota en una acusación, y en un
-fallo que nadie reporta porque parece culpa suya. El endpoint distingue: `invalid-input-secret`
-devuelve un 503 que dice que el problema es nuestro y ofrece el correo;
-`timeout-or-duplicate` dice que el token caducó y que reintentar sí sirve.
+fallo que nadie reporta porque parece culpa suya. El reparto vive en `server/utils/turnstile.ts` como función **pura**, y se decide por
+**culpable**, no por código: lo nuestro (`invalid-input-secret`, `missing-input-secret`,
+`bad-request`) es un 503 que dice que el problema es mío; lo transitorio
+(`internal-error`, o que `siteverify` no responda) es un 503 con `Retry-After`; y lo del
+token (`invalid-input-response`, `timeout-or-duplicate`, `missing-input-response`) es un
+400 que dice que caducó y que reintentar sirve.
+
+Es pura **porque esta rama no se puede ejercitar desde fuera**: Turnstile rechaza
+navegadores automatizados, así que no hay forma de provocar un `invalid-input-secret` real
+sin romper producción. La primera versión colgaba el mensaje de «caducó» de
+`timeout-or-duplicate` —que es *reutilización*— mientras el código de caducidad real,
+`invalid-input-response`, caía en el genérico de «no eres un bot». Nada lo delataba. Ahora
+lo cubre una tabla de diez casos en `pruebas/`, probada también en rojo.
 
 **Los dominios del widget son los que de verdad sirven el sitio**: el apex, `pages.dev` y
 los dos locales. `www` no está porque redirige, y allí el widget no llega a pintarse. Con

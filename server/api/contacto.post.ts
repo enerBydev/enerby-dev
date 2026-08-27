@@ -37,6 +37,20 @@ interface Cuerpo {
 const TIPOS = ['sitio', 'app', 'api', 'automatizacion', 'rendimiento', 'infra', 'otro']
 const LARGO_MAX = 4000
 
+/**
+ * Un aviso por isolate, no uno por petición.
+ *
+ * El endpoint es público y no tiene límite de tasa: con la configuración rota y un
+ * bot insistiendo, un `console.error` por petición es amplificación de logs gratis
+ * para quien la provoque. Lo que importa es enterarse, no contar cuántas veces.
+ */
+let yaAvisado = ''
+function avisarUnaVez(mensaje: string) {
+  if (yaAvisado === mensaje) return
+  yaAvisado = mensaje
+  console.error(mensaje)
+}
+
 function limpiar(v: unknown, max: number): string {
   return typeof v === 'string' ? v.trim().slice(0, max) : ''
 }
@@ -74,53 +88,54 @@ export default defineEventHandler(async (evento) => {
   }
 
   // ── 1. Turnstile ───────────────────────────────────────────────────────────
-  if (config.turnstileSecret) {
+  //
+  // SIN SECRETO SE CIERRA, no se pasa de largo. La versión anterior envolvía todo
+  // esto en `if (config.turnstileSecret)`, así que un despliegue al que le faltara
+  // la variable —un preview, una configuración a medias— aceptaba cualquier envío
+  // sin antibot y lo escribía en la MISMA base de producción, porque el binding de
+  // D1 no está separado por entorno. No daba error, ni log, ni 503: salía 200.
+  //
+  // Y el comentario de esa versión decía cubrir «un entorno sin la variable», que
+  // era justo el caso que dejaba abierto. Un comentario que da falsa confianza
+  // sobre una rama que no existe es peor que no tener comentario.
+  //
+  // En desarrollo local sí se salta: ahí no hay secreto y exigirlo haría imposible
+  // trabajar el formulario.
+  if (!config.turnstileSecret) {
+    if (!import.meta.dev) {
+      avisarUnaVez('[contacto] Sin NUXT_TURNSTILE_SECRET: el formulario se cierra')
+      throw createError({
+        statusCode: 503,
+        message:
+          'El formulario está mal configurado por mi parte, no por la tuya. Escríbeme al correo que hay debajo y lo arreglo.',
+      })
+    }
+  } else {
     const ip = getRequestHeader(evento, 'cf-connecting-ip') ?? ''
+    // No se falsifica la forma de la respuesta con un código inventado: un fallo de
+    // transporte es `null`, y así el tipo no miente sobre de dónde vino el dato.
     const r = await $fetch<{ success: boolean; 'error-codes'?: string[] }>(
       'https://challenges.cloudflare.com/turnstile/v0/siteverify',
       {
         method: 'POST',
         body: { secret: config.turnstileSecret, response: cuerpo.turnstile ?? '', remoteip: ip },
       },
-    ).catch(() => ({ success: false, 'error-codes': ['sin-respuesta'] }) as {
-      success: boolean
-      'error-codes'?: string[]
-    })
+    ).catch(() => null)
 
-    if (!r.success) {
-      const codigos = r['error-codes'] ?? []
+    if (!r?.success) {
+      const codigos = r ? (r['error-codes'] ?? []) : ['sin-respuesta']
+      const fallo = clasificarFalloTurnstile(codigos)
 
-      // ═══ NO CULPAR AL VISITANTE DE UN FALLO NUESTRO ═══
-      //
-      // `invalid-input-secret` significa que la clave secreta de ESTE despliegue no
-      // es la del widget — una rotación a medias, un entorno sin la variable. En ese
-      // caso fallan TODOS los envíos, y decirle a cada persona «no pudimos verificar
-      // que no eres un bot» convierte una configuración rota en una acusación, y en
-      // un fallo que nadie reporta porque parece culpa suya.
-      //
-      // Se distingue: 503 (esto está roto, no tú) con la salida por correo a mano.
-      if (codigos.includes('invalid-input-secret')) {
-        console.error('[contacto] La clave secreta de Turnstile no es la del widget')
-        throw createError({
-          statusCode: 503,
-          message:
-            'El formulario está mal configurado por mi parte, no por la tuya. Escríbeme al correo que hay debajo y lo arreglo.',
-        })
+      if (fallo.registrar) {
+        // Una vez por isolate: este endpoint es público y sin límite de tasa, así
+        // que con la configuración rota y un bot insistiendo serían logs infinitos.
+        avisarUnaVez(`[contacto] Turnstile rechazó: ${codigos.join(', ') || '(sin códigos)'}`)
       }
-
-      // `timeout-or-duplicate`: el token caducó (dura cinco minutos) o ya se usó.
-      // Reintentar SÍ sirve, y decirlo evita que alguien se rinda al primer intento.
-      if (codigos.includes('timeout-or-duplicate')) {
-        throw createError({
-          statusCode: 400,
-          message: 'La verificación caducó. Vuelve a enviarlo: se renueva sola.',
-        })
+      if (fallo.reintentarEn) {
+        // Sin esto, el reintento de un navegador o de un monitor es adivinanza.
+        setHeader(evento, 'retry-after', String(fallo.reintentarEn))
       }
-
-      throw createError({
-        statusCode: 400,
-        message: 'No se pudo verificar que no eres un bot. Recarga la página e inténtalo otra vez.',
-      })
+      throw createError({ statusCode: fallo.statusCode, message: fallo.message })
     }
   }
 
