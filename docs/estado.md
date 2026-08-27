@@ -97,7 +97,35 @@ Hecho:
   con botón de copiar — un `mailto:` falla en silencio para quien usa webmail.
 - Propuesta del panel interno escrita y publicada (ver los tableros).
 
+### v6 — 2026-08-27 · el panel, el formulario y el CV editable
+
+- **Panel interno en `/panel`**, detrás de Cloudflare Access. Edita proyectos y CV y publica
+  haciendo un commit en `content/*.json`; el push dispara el despliegue de siempre. Sin base
+  de datos de contenido, sin CMS y sin token de build.
+- **Access configurado por API**: dos aplicaciones (`/panel` y `/api/panel` — la segunda no
+  cuelga del prefijo de la primera y se habría quedado fuera), política de correo y token de
+  servicio para automatización. El servidor **verifica el JWT**, no confía en la cabecera.
+- **Formulario en Servicios** con Turnstile y honeypot, guardado en D1 antes de avisar. El
+  panel lee los mensajes con contador de sin leer.
+- **El PDF del CV se regenera solo**: un workflow lo imprime cuando cambia `content/cv.json`.
+  Probado en el primer merge — corrió y publicó los PDF sin que nadie lo pidiera.
+- Arreglados los tres fallos reportados del CV: la descarga que llevaba a un 404, el botón
+  de imprimir que no hacía nada, y el «volver» que iba siempre al portafolio.
+
+**Verificado contra producción**, no supuesto: Access devuelve 302 en `/panel` y
+`/api/panel` incluso con una cabecera de JWT falsificada; con un token de servicio real la
+API responde 200 y `sinBase: false`; el formulario escribió una fila en D1 desde un
+despliegue de preview y el panel la leyó; y `just ci` más el recorrido en dos motores siguen
+verdes con las siete páginas.
+
 Pendiente, y por qué no está:
+
+- [ ] **BLOQUEANTE — reemitir el token de GitHub con `Contents: Read and write`.** El actual
+      solo tiene lectura: publicar desde el panel devuelve 403 («Resource not accessible by
+      personal access token»). Se comprobó llamando a la API de árboles directamente. Y hay
+      que reemitirlo de todas formas, porque el valor actual quedó expuesto en un chat.
+- [ ] **Decidir la dirección pública del correo.** `admin@` es una dirección de operación;
+      para un portafolio conviene una humana. Ver la propuesta.
 
 - [ ] **BLOQUEANTE — crear el buzón `admin@enerby.dev`.** El sitio ya publica esa dirección
       y la zona tiene los MX de Google Workspace, así que funcionará en cuanto exista como

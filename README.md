@@ -115,6 +115,19 @@ public/         marca, fuentes subseteadas (56 KB), iconos, _headers, robots
 docs/           el estado del proyecto y los dos tableros HTML
 ```
 
+## El panel interno
+
+`enerby.dev/panel`, detrás de Cloudflare Access. Entras con tu correo — no hay contraseña
+que teclear ni que rotar — y desde ahí editas los proyectos y el CV. **Publicar hace un
+commit** en `content/*.json`, y el despliegue de siempre se encarga del resto. También
+muestra los mensajes que llegan por el formulario de Servicios.
+
+En desarrollo local no hay Access delante, así que el panel pide un token de reserva:
+
+```bash
+NUXT_PANEL_TOKEN=loquesea pnpm run dev   # y ese mismo valor en el formulario
+```
+
 ## Documentos
 
 - `ARCHITECTURE.md` — lo que no se deduce leyendo el código.
