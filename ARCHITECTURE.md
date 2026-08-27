@@ -165,6 +165,30 @@ alguien empujó mientras editabas, falla en vez de pisar su trabajo.
 generaría dos rutas iguales y el prerenderizado escribiría una encima de la otra, en
 silencio—, estado inválido, lista vacía. Nada de eso llega a git.
 
+### Un sitio, un dominio
+
+`www.enerby.dev` **redirige todo al apex con 301**, conservando ruta y consulta. Antes los
+dos hosts servían el sitio entero con 200, y eso no era solo contenido duplicado: **partía
+la identidad**. Una cookie pertenece a su host y a ningún otro, así que una sesión de Access
+iniciada en `www` no valía en el apex — que es exactamente el fallo con el que alguien se
+quedó fuera de su propio panel.
+
+**La redirección vive en una Page Rule, no en el código, y hay una razón que cuesta
+descubrir:** Cloudflare Pages sirve los archivos estáticos **antes** de invocar al worker.
+Las rutas prerrenderizadas —que son casi todo el sitio— nunca llegan al middleware. Un
+middleware de redirección solo alcanzaba `/panel`, que es la única ruta dinámica, y por eso
+la primera versión parecía funcionar cuando en realidad cubría el 5 % del sitio. Se midió:
+`www/panel` daba 301 y `www/servicios/` seguía dando 200.
+
+El middleware `01-host-canonico` se conserva como respaldo para las rutas que sí sirve el
+worker. La Page Rule es la que manda.
+
+**`cf-admin` no puede escribir reglas de redirección modernas** (403 en el ruleset
+`http_request_dynamic_redirect`) pero **sí Page Rules**. Medido el 2026-08-27.
+
+Y como `www` ya no llega al origen, **sale de los destinos de Access**: dejarlo dentro
+obligaría a iniciar sesión dos veces, una por host, antes de aterrizar en el apex.
+
 ### La cerradura: por qué no hay contraseña que teclear
 
 Cloudflare Access va delante de **dos** aplicaciones: `enerby.dev/panel` y
@@ -183,6 +207,25 @@ la vulnerabilidad clásica de JWT — un atacante pone `alg: none` y se salta la
 
 `NUXT_PANEL_TOKEN` **no existe en producción**. El bearer queda como vía de desarrollo
 local, donde no hay Access delante. Si está vacío, esa vía no existe: se falla **cerrado**.
+
+**El guardia del panel comprueba si Access dejó pasar, no en qué host estás.** La primera
+versión hacía lo segundo —una lista de un host— y convertía un acierto en un fallo: `www` y
+`pages.dev` SÍ están protegidos por Access y aun así los cerraba con 404. La pregunta
+correcta no es «¿estás donde yo esperaba?» sino «¿hay una puerta delante?», y el JWT que
+Access adjunta a cada petición proxyada es la respuesta. Así deja de depender de una lista
+que alguien tiene que mantener y funciona en cualquier dominio que se proteja mañana.
+
+El middleware solo mira la **presencia** de ese JWT; la **firma** la verifica `exigirPanel`
+en cada ruta de la API. Una cabecera presente no es una cabecera válida, y esa distinción es
+la que impide entrar por la puerta de atrás desde un host sin proteger.
+
+**El orden de los middleware no es decorativo.** Nitro los ejecuta por orden alfabético y
+por eso van numerados: `01-host-canonico` tiene que correr antes que `02-panel`, o una
+petición a `www/panel` moriría en el 404 sin llegar a redirigirse.
+
+**Dos proveedores de identidad**: el de Cloudflare y uno de **código por correo**. El
+segundo existe para que entrar no dependa de tener cuenta en el panel de Cloudflare — si esa
+cuenta cambia de correo o se pierde, la puerta sigue abriéndose con un código.
 
 ### El formulario de contacto
 
