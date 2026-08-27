@@ -14,6 +14,7 @@
 <script setup lang="ts">
 import { perfil } from '~/data/perfil'
 import { proyectos } from '~/data/proyectos'
+import { urlCanonica } from '~/data/rutas'
 import { stack } from '~/data/stack'
 
 const descripcion = perfil.resumen
@@ -24,7 +25,7 @@ useSeoMeta({
   ogTitle: `${perfil.nombre} · ${perfil.titular}`,
   ogDescription: descripcion,
   ogType: 'website',
-  ogUrl: perfil.sitio,
+  ogUrl: urlCanonica('/'),
   ogImage: `${perfil.sitio}/og.png`,
   ogImageWidth: 1200,
   ogImageHeight: 630,
@@ -35,7 +36,7 @@ useSeoMeta({
 })
 
 useHead({
-  link: [{ rel: 'canonical', href: perfil.sitio }],
+  link: [{ rel: 'canonical', href: urlCanonica('/') }],
   script: [
     {
       type: 'application/ld+json',
@@ -47,7 +48,7 @@ useHead({
         jobTitle: perfil.titular,
         description: descripcion,
         email: `mailto:${perfil.email}`,
-        url: perfil.sitio,
+        url: urlCanonica('/'),
         sameAs: perfil.enlaces.map((e) => e.href),
       }),
     },

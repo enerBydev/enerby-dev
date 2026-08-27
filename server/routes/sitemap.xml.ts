@@ -7,8 +7,8 @@
  * el resultado que se sirve es un archivo estático igual que el otro, pero no
  * puede desincronizarse.
  */
-import { perfil } from '../../app/data/perfil'
 import { proyectos } from '../../app/data/proyectos'
+import { urlCanonica } from '../../app/data/rutas'
 
 export default defineEventHandler((evento) => {
   const rutas = ['/', ...proyectos.map((p) => `/proyectos/${p.slug}`)]
@@ -16,7 +16,7 @@ export default defineEventHandler((evento) => {
   const urls = rutas
     .map(
       (r) =>
-        `  <url><loc>${perfil.sitio}${r}</loc><changefreq>monthly</changefreq>` +
+        `  <url><loc>${urlCanonica(r)}</loc><changefreq>monthly</changefreq>` +
         `<priority>${r === '/' ? '1.0' : '0.7'}</priority></url>`,
     )
     .join('\n')

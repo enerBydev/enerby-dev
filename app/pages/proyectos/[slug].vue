@@ -6,6 +6,7 @@
 <script setup lang="ts">
 import { perfil } from '~/data/perfil'
 import { proyectoPorSlug } from '~/data/proyectos'
+import { urlCanonica } from '~/data/rutas'
 
 const route = useRoute()
 
@@ -25,11 +26,12 @@ useSeoMeta({
   ogTitle: `${p.nombre} · ${perfil.alias}`,
   ogDescription: p.resumen,
   ogType: 'article',
+  ogUrl: urlCanonica(`/proyectos/${p.slug}`),
   ogImage: `${perfil.sitio}/og.png`,
   twitterCard: 'summary_large_image',
 })
 
-useHead({ link: [{ rel: 'canonical', href: `${perfil.sitio}/proyectos/${p.slug}` }] })
+useHead({ link: [{ rel: 'canonical', href: urlCanonica(`/proyectos/${p.slug}`) }] })
 
 // No hace falta declarar estas rutas para el prerrenderizado: `crawlLinks` está
 // activo en nuxt.config y el índice enlaza a cada ficha, así que Nitro las
