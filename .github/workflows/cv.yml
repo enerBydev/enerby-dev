@@ -18,7 +18,13 @@ on:
   push:
     branches: [main]
     paths:
+      # Todo lo que compone la hoja. `perfil.ts` y `cv.ts` estaban FUERA de esta
+      # lista y sí alimentan la cabecera del CV —nombre, correo, teléfono—: cambiar
+      # la dirección de contacto habría dejado los PDF con la vieja, sin que nada
+      # avisara. Un filtro incompleto no da error: simplemente no dispara.
       - "content/cv.json"
+      - "app/data/perfil.ts"
+      - "app/data/cv.ts"
       - "app/components/HojaCV.vue"
       - "verificacion/cv.mjs"
   # También a mano, para regenerar tras un cambio de maquetación.

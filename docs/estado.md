@@ -88,7 +88,7 @@ Hecho:
 
 - GCP y Railway en el stack, en el servicio de infraestructura, en Contrátame y en el
   resumen de la portada.
-- El correo del sitio pasa a `admin@enerby.dev` (un solo cambio: está centralizado).
+- El correo del sitio se centraliza en `perfil.ts` (un solo cambio lo cambia en todas partes).
 - **El CV deja de ser un HTML que se imprime a mano.** Ahora es `/cv` y `/cv/en`, y el PDF
   es un artefacto de esa página (`just cv`). Expuesto en la portada y en el portafolio.
 - Entran al portafolio **NEXUS AI Gateway** y **Nexus Beacon Receiver**: estaban solo en el
@@ -127,9 +127,11 @@ Pendiente, y por qué no está:
 - [ ] **Decidir la dirección pública del correo.** `admin@` es una dirección de operación;
       para un portafolio conviene una humana. Ver la propuesta.
 
-- [ ] **BLOQUEANTE — crear el buzón `admin@enerby.dev`.** El sitio ya publica esa dirección
-      y la zona tiene los MX de Google Workspace, así que funcionará en cuanto exista como
-      cuenta o alias. Hasta entonces, **cada correo rebota** sin que nadie se entere.
+- [x] ~~Crear el buzón público.~~ Hecho: la dirección es **`hola@enerby.dev`**, activa en
+      Google Workspace desde el 2026-08-27. Se eligió `hola@` y no `admin@` porque `admin@`
+      es una dirección de operación: lee como buzón y no como persona, mezcla dos flujos con
+      vidas distintas y comparte reputación con el ruido automático. Si hacen falta más
+      —`contacto@`, `trabajo@`— que sean **alias al mismo buzón**, no buzones nuevos.
 - [ ] **Panel interno, fase 1.** La interfaz se puede construir sin Rene; lo que no se puede
       es publicarla sin Cloudflare Access delante. Ver la propuesta.
 

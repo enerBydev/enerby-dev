@@ -40,13 +40,23 @@ export const perfil = {
   ],
 
   /**
-   * OJO: este buzón tiene que EXISTIR. La zona enerby.dev tiene los MX de Google
-   * Workspace (smtp.google.com), así que `admin@` funciona en cuanto sea una
-   * cuenta o un alias en el Workspace — y hasta entonces, cada correo de un
-   * reclutador rebota sin que nadie se entere. Es el único punto del sitio donde
-   * un fallo silencioso cuesta una oportunidad.
+   * La dirección pública, y la ÚNICA. De aquí sale a la web, al CV, al PDF, al
+   * pie, al formulario y a los datos estructurados: cambiarla es cambiar esta
+   * línea y nada más.
+   *
+   * Es `hola@` y no `admin@` a propósito. `admin@` es una dirección de operación
+   * —la que se pone en un registrador, en un proveedor de nube, en las alertas— y
+   * publicarla tiene tres costes: lee como buzón y no como persona; mezcla dos
+   * flujos con vidas distintas, así que el día que se delegue la administración
+   * de algo, las conversaciones de trabajo irían dentro; y comparte reputación
+   * con el ruido automático.
+   *
+   * Si algún día hacen falta más direcciones —`contacto@`, `trabajo@`— que sean
+   * ALIAS a este mismo buzón, no buzones nuevos: así el campo `Para:` dice de
+   * dónde vino cada mensaje sin que haya una bandeja más que revisar. Una bandeja
+   * que se olvida hace más daño que no haberla creado.
    */
-  email: 'admin@enerby.dev',
+  email: 'hola@enerby.dev',
   /** Solo el CV. En la web no aparece: un teléfono en una página indexada se
    *  raspa en días. En el PDF, que alguien descarga a propósito, sí tiene sentido. */
   telefono: '+52 867 272 8017',
