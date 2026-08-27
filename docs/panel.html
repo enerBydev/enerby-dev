@@ -1,0 +1,310 @@
+<title>Panel interno enerby</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+  /* enerby · propuesta de arquitectura. Mismo sistema que la dirección y el tablero. */
+  :root {
+    --negro: #04070B; --panel: #07131C; --alto: #0A1A25;
+    --azul: #2E7FB8; --aqua: #00FFFF; --light: #E9FFFF; --muted: #7C9497;
+    --filete: rgba(46,127,184,0.22); --filete-soft: rgba(46,127,184,0.11);
+    --senal: rgba(0,255,255,0.34); --alerta: #E8A33D;
+    --display: "Jost","Century Gothic","URW Gothic",sans-serif;
+    --mono: "JetBrains Mono","DejaVu Sans Mono",ui-monospace,monospace;
+    --grid: 38px; --measure: 66ch; --pad: clamp(1.25rem,5vw,4rem);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--negro); color: var(--light);
+    font-family: var(--display); font-size: 17px; line-height: 1.7;
+    letter-spacing: -0.005em; -webkit-font-smoothing: antialiased; overflow-x: hidden;
+  }
+  .campo { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .marea {
+    position: absolute; left: 50%; top: 0; width: 120vmax; height: 120vmax;
+    transform: translate(-50%,-33%);
+    background: radial-gradient(circle at 50% 50%, rgba(46,127,184,0.17) 0%, rgba(11,35,52,0.10) 38%, transparent 68%);
+  }
+  .reticula {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(to right, var(--azul) 1px, transparent 1px),
+                      linear-gradient(to bottom, var(--azul) 1px, transparent 1px);
+    background-size: var(--grid) var(--grid); opacity: 0.09;
+    -webkit-mask-image: radial-gradient(ellipse 130% 62% at 50% 0%, #000 0%, transparent 76%);
+    mask-image: radial-gradient(ellipse 130% 62% at 50% 0%, #000 0%, transparent 76%);
+  }
+  .page { position: relative; z-index: 1; max-width: 64rem; margin: 0 auto; padding: 0 var(--pad); }
+
+  header.portada { padding: clamp(4rem,11vw,8rem) 0 0; }
+  .kicker { font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.16em; color: var(--azul); margin: 0 0 1.2rem; }
+  h1 {
+    font-family: var(--display); font-weight: 300;
+    font-size: clamp(2.4rem,7vw,4.5rem); line-height: 0.98; letter-spacing: -0.05em;
+    margin: 0 0 1.5rem; color: var(--light); text-wrap: balance;
+  }
+  .tesis { max-width: 56ch; font-size: clamp(1.05rem,2.2vw,1.3rem); line-height: 1.55; color: rgba(233,255,255,0.85); margin: 0; }
+  .tesis strong { color: var(--aqua); font-weight: 400; }
+
+  .rule { height: 1px; background: var(--filete); margin-top: clamp(3rem,8vw,5rem); }
+  section { padding: clamp(3rem,8vw,5.5rem) 0; }
+  .eyebrow {
+    display: flex; align-items: center; gap: 1rem;
+    font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.16em;
+    text-transform: lowercase; color: var(--aqua); margin: 0 0 1.25rem;
+  }
+  .eyebrow::after { content: ""; flex: 1; height: 1px; background: var(--filete-soft); }
+  h2 {
+    font-family: var(--display); font-weight: 300;
+    font-size: clamp(1.7rem,4.2vw,2.7rem); line-height: 1.06; letter-spacing: -0.045em;
+    margin: 0 0 1.25rem; color: var(--light); text-wrap: balance;
+  }
+  h3 { font-family: var(--display); font-weight: 500; font-size: 1.05rem; letter-spacing: -0.02em; margin: 0 0 0.45rem; color: var(--light); }
+  p { max-width: var(--measure); margin: 0 0 1.1rem; }
+  .lede { color: rgba(233,255,255,0.85); font-size: 1.06rem; }
+  .muted { color: var(--muted); }
+  code { font-family: var(--mono); font-size: 0.88em; color: var(--aqua); }
+
+  .veredicto {
+    border: 1px solid var(--senal); border-left-width: 3px;
+    background: var(--alto); padding: 1.5rem 1.75rem; margin: 2rem 0;
+  }
+  .veredicto p { margin: 0; max-width: 64ch; }
+  .veredicto .titulo {
+    font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.16em;
+    text-transform: lowercase; color: var(--aqua); margin-bottom: 0.75rem;
+  }
+
+  .aviso { border-left: 3px solid var(--alerta); background: rgba(232,163,61,0.06); padding: 1.35rem 1.6rem; margin: 2rem 0; }
+  .aviso p { margin: 0; max-width: 64ch; color: rgba(233,255,255,0.85); }
+  .aviso .titulo { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.16em; text-transform: lowercase; color: var(--alerta); margin-bottom: 0.6rem; }
+
+  .opciones { display: grid; gap: 1px; background: var(--filete-soft); border: 1px solid var(--filete-soft); margin-top: 2rem; }
+  .op { background: var(--panel); padding: 1.5rem 1.75rem; }
+  .op.elegida { background: var(--alto); border-left: 3px solid var(--aqua); }
+  .op-cab { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1.5rem; }
+  .op-n { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--azul); }
+  .op.elegida .op-n { color: var(--aqua); }
+  .op p { margin: 0.6rem 0 0; font-size: 0.95rem; color: var(--muted); line-height: 1.6; max-width: 64ch; }
+  .op .contra { color: rgba(233,255,255,0.7); }
+  .op .contra b { color: var(--alerta); font-weight: 400; }
+  .op .pro b { color: var(--aqua); font-weight: 400; }
+
+  .table-wrap { overflow-x: auto; margin-top: 2rem; border: 1px solid var(--filete-soft); }
+  table { border-collapse: collapse; width: 100%; min-width: 34rem; background: var(--panel); }
+  th, td { text-align: left; padding: 0.85rem 1.2rem; border-bottom: 1px solid var(--filete-soft); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.14em; text-transform: lowercase; color: var(--aqua); font-weight: 400; }
+  td { font-size: 0.92rem; color: rgba(233,255,255,0.8); }
+  td.mono { font-family: var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.si { color: var(--aqua); }
+  td.no { color: var(--muted); }
+  tr:last-child td { border-bottom: none; }
+
+  .flujo { display: grid; gap: 1px; background: var(--filete-soft); border: 1px solid var(--filete-soft); margin-top: 2rem; }
+  .paso { background: var(--panel); padding: 1.3rem 1.6rem; display: grid; grid-template-columns: 3rem 1fr; gap: 1.25rem; align-items: baseline; }
+  .paso-n { font-family: var(--mono); font-size: 0.75rem; color: var(--aqua); letter-spacing: 0.12em; }
+  .paso p { margin: 0.3rem 0 0; font-size: 0.92rem; color: var(--muted); line-height: 1.55; }
+  @media (max-width: 560px) { .paso { grid-template-columns: 1fr; gap: 0.35rem; } }
+
+  .tuyo { display: grid; gap: 1px; background: var(--filete-soft); border: 1px solid var(--filete-soft); margin-top: 2rem; }
+  .tuyo .item { background: var(--panel); padding: 1.35rem 1.6rem; }
+  .tuyo .item p { margin: 0.4rem 0 0; font-size: 0.92rem; color: var(--muted); line-height: 1.6; max-width: 64ch; }
+  .tuyo .marca { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.14em; color: var(--alerta); }
+
+  footer {
+    display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between;
+    border-top: 1px solid var(--filete); padding: 2.5rem 0 4rem;
+    font-family: var(--mono); font-size: 0.72rem; color: var(--muted); letter-spacing: 0.08em;
+  }
+  footer .marca { color: var(--aqua); }
+  a { color: var(--aqua); text-decoration: none; border-bottom: 1px solid var(--filete); }
+  a:hover { border-bottom-color: var(--aqua); }
+  a:focus-visible { outline: 2px solid var(--aqua); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+</style>
+
+<div class="campo" aria-hidden="true"><div class="marea"></div><div class="reticula"></div></div>
+
+<div class="page">
+
+  <header class="portada">
+    <p class="kicker">enerby.dev · propuesta de arquitectura · 2026-08-27</p>
+    <h1>Un panel que edita el sitio escribiendo en su propio repositorio.</h1>
+    <p class="tesis">La idea no es loca: es <strong>menos infraestructura de la que parece</strong>. Sin base de datos, sin CMS de terceros y sin token de despliegue nuevo — el panel hace commits, y el sitio ya sabe qué hacer con un commit.</p>
+  </header>
+
+  <div class="rule"></div>
+
+  <section>
+    <p class="eyebrow"><span>01 · la consulta corta</span></p>
+    <h2>¿Formulario o <code>mailto:</code>?</h2>
+    <p class="lede">Los dos, en páginas distintas. Y hay un problema del <code>mailto:</code> que hoy ya está arreglado, independientemente de lo que decidas.</p>
+
+    <div class="aviso">
+      <p class="titulo">lo que un mailto hace mal, y casi nadie mide</p>
+      <p>Un <code>mailto:</code> <b style="color:var(--alerta);font-weight:400">falla en silencio</b> para quien usa webmail sin cliente de correo asociado — que es la mayoría de los reclutadores, trabajando en el navegador con Gmail o con Outlook Web. El clic no hace <em style="font-style:normal">nada</em>: ni error, ni pestaña, ni aviso. Esa persona asume que el sitio está roto y se va. Es el peor fallo posible: invisible para ti y terminal para la conversión.</p>
+    </div>
+
+    <p>Por eso el sitio ya no ofrece solo el enlace: <strong style="color:var(--light);font-weight:400">da la dirección visible, con un botón que la copia de un golpe</strong>, y una línea que explica qué hacer si el botón de escribir no abre nada. Quien tiene cliente lo pulsa; quien no, copia y pega. Nadie se queda sin vía, y no costó ni un servicio nuevo.</p>
+
+    <div class="veredicto">
+      <p class="titulo">recomendación</p>
+      <p><strong style="color:var(--light);font-weight:400">Formulario en Servicios. Correo en Contrátame.</strong> No es indecisión: son dos personas distintas. Un cliente con un proyecto en la cabeza no sabe qué escribir en un correo en blanco — un formulario con tres campos («qué necesitas», «para cuándo», «presupuesto aproximado») le da el guion y a ti te llega la información que necesitas para responder. Un reclutador, en cambio, escribe desde su propio buzón <em style="font-style:normal">a propósito</em>: necesita el hilo en su bandeja para reenviarlo al equipo. Meterle un formulario le quita el hilo y le añade fricción.</p>
+    </div>
+
+    <p class="muted">El formulario entra en la fase 2, no ahora, y por una razón concreta: sin un sitio donde caigan los mensajes y sin notificación, un formulario es un buzón mudo — alguien escribe y no te enteras. Eso es peor que un <code>mailto:</code>. Cuando exista el panel, el formulario ya tiene dónde aterrizar y dónde avisarte.</p>
+  </section>
+
+  <div class="rule"></div>
+
+  <section>
+    <p class="eyebrow"><span>02 · el panel · cuatro caminos</span></p>
+    <h2>Comparados por lo que cuestan de mantener, no por lo que cuestan de montar.</h2>
+
+    <div class="opciones">
+      <div class="op">
+        <div class="op-cab"><h3>A · CMS de terceros</h3><span class="op-n">sanity · contentful · decap</span></div>
+        <p class="pro"><b>A favor:</b> se monta en una tarde y el editor ya está hecho.</p>
+        <p class="contra"><b>En contra:</b> mete un tercero en el camino de tu contenido, tiene plan de pago en cuanto crezca, y tu portafolio deja de estar entero en tu repositorio. Justo lo contrario de «el repositorio a tu nombre», que es lo que le prometes a tus clientes en Servicios.</p>
+      </div>
+
+      <div class="op">
+        <div class="op-cab"><h3>B · Base de datos leída en cada visita</h3><span class="op-n">d1 en runtime</span></div>
+        <p class="pro"><b>A favor:</b> el cambio se ve al instante, sin desplegar.</p>
+        <p class="contra"><b>En contra:</b> el sitio deja de ser estático. Hoy la portada responde en <b>186 ms</b> porque es HTML ya escrito en el disco del edge; con esta opción cada visita consulta una base de datos. Se paga latencia permanente para ganar inmediatez en una edición que harás unas pocas veces al mes.</p>
+      </div>
+
+      <div class="op">
+        <div class="op-cab"><h3>C · Base de datos + reconstrucción</h3><span class="op-n">d1 + deploy hook</span></div>
+        <p class="pro"><b>A favor:</b> el sitio sigue estático y el panel tiene una base de datos de verdad.</p>
+        <p class="contra"><b>En contra:</b> tres piezas nuevas que mantener —la base, un token para que el build la lea, y el hook— y el contenido queda fuera de git: sin diff, sin historial legible y sin <code>git revert</code> cuando publiques algo de lo que te arrepientas.</p>
+      </div>
+
+      <div class="op elegida">
+        <div class="op-cab"><h3>D · El panel hace commits ⭠ recomendada</h3><span class="op-n">github contents api</span></div>
+        <p class="pro"><b>A favor:</b> cero infraestructura nueva. El panel escribe un JSON en el repositorio con la API de GitHub, el push dispara el despliegue que <em style="font-style:normal">ya existe</em>, y el contenido sigue versionado: cada cambio del portafolio es un commit con fecha, diff y marcha atrás en un comando. El historial de «qué decía mi CV en marzo» sale gratis.</p>
+        <p class="contra"><b>El precio:</b> publicar tarda lo que tarda un despliegue, unos dos minutos y medio. Para un portafolio que se edita unas veces al mes eso no es un coste — es un margen para arrepentirte antes de que salga.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="rule"></div>
+
+  <section>
+    <p class="eyebrow"><span>03 · cómo funciona</span></p>
+    <h2>Seis pasos, y cuatro ya existen.</h2>
+
+    <div class="flujo">
+      <div class="paso"><span class="paso-n">01</span><div><h3>Entras al panel</h3><p>En <code>enerby.dev/panel</code>. Antes de que la petición llegue a la aplicación, Cloudflare te pide identificarte. Detalle en el apartado siguiente.</p></div></div>
+      <div class="paso"><span class="paso-n">02</span><div><h3>Editas</h3><p>Proyectos, servicios, el CV. Los formularios salen de los mismos tipos de TypeScript que ya usa el sitio, así que un campo que falte es un error de tipo, no una sorpresa en producción.</p></div></div>
+      <div class="paso"><span class="paso-n">03</span><div><h3>Publicas</h3><p>El panel escribe el JSON en el repositorio con la API de GitHub. Un commit, con tu nombre y su mensaje.</p></div></div>
+      <div class="paso"><span class="paso-n">04</span><div><h3>Se regenera el PDF del CV</h3><p><em style="font-style:normal">Solo si cambió el CV.</em> Un workflow de GitHub Actions abre las páginas <code>/cv</code> y <code>/cv/en</code> en Chromium, las imprime y commitea los dos PDF. Gratis, y el PDF queda versionado junto al contenido que lo generó.</p></div></div>
+      <div class="paso"><span class="paso-n">05</span><div><h3>El gate corre</h3><p>El mismo <code>just ci</code> de siempre: tipos, formato, secretos, build. Si el contenido rompe algo, no se publica. <span class="muted">Ya existe.</span></p></div></div>
+      <div class="paso"><span class="paso-n">06</span><div><h3>Cloudflare despliega</h3><p>El push a <code>main</code> dispara el despliegue git-conectado que ya está montado. ~2 min 25 s hasta producción. <span class="muted">Ya existe.</span></p></div></div>
+    </div>
+
+    <p style="margin-top:2rem" class="muted">Los pasos 05 y 06 no hay que construirlos y el 04 son treinta líneas de workflow. El trabajo real está en el 02: la interfaz de edición.</p>
+  </section>
+
+  <div class="rule"></div>
+
+  <section>
+    <p class="eyebrow"><span>04 · la puerta</span></p>
+    <h2>Una ruta oculta no es seguridad. Es un secreto que se filtra solo.</h2>
+    <p class="lede">Una URL secreta acaba en el historial del navegador, en la cabecera <code>Referer</code> de cualquier enlace que pulses desde ahí, en una captura de pantalla o en el registro de un proxy corporativo. No es una puerta: es una puerta sin cerradura en un sitio poco transitado.</p>
+
+    <div class="veredicto">
+      <p class="titulo">recomendación</p>
+      <p><strong style="color:var(--light);font-weight:400">Cloudflare Access (Zero Trust), gratis hasta 50 personas.</strong> Pone tu login de Google delante de <code>enerby.dev/panel/*</code> <em style="font-style:normal">en el edge</em>: la petición ni siquiera llega a la aplicación sin autenticar. No hay contraseña que se filtre, ni sesión que gestionar, ni formulario de login que escribir. Y para que yo pueda operar el panel sin ser tú, Access emite un <em style="font-style:normal">service token</em>: dos cabeceras, revocables por separado, sin compartir tu cuenta.</p>
+    </div>
+
+    <p>Encima de eso, y como higiene, no como defensa: la ruta fuera del prerenderizado y del sitemap, <code>Disallow: /panel</code> en robots y <code>noindex</code> en la propia página. Sirve para que no aparezca en un buscador; no sirve para impedir que alguien entre. Lo que impide que alguien entre es Access.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">mecanismo</th><th scope="col">¿protege de verdad?</th><th scope="col">coste</th></tr></thead>
+        <tbody>
+          <tr><td>Ruta ofuscada, sin más</td><td class="no">no — se filtra por Referer, historial y capturas</td><td class="mono">0</td></tr>
+          <tr><td>Contraseña en el Worker + cookie firmada</td><td class="no">parcial — hay que escribirlo y mantenerlo bien</td><td class="mono">0</td></tr>
+          <tr><td class="si">Cloudflare Access + service token</td><td class="si">sí — se bloquea en el edge, antes de la app</td><td class="mono">0</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="rule"></div>
+
+  <section>
+    <p class="eyebrow"><span>05 · el cv dinámico</span></p>
+    <h2>Ya no lo generas a mano. Y desde hoy tampoco lo maquetas dos veces.</h2>
+    <p class="lede">Tu <code>cv_generator.html</code> tenía el problema de todo generador manual: el documento y su fuente son dos cosas, y hay que acordarse de regenerar. En el sitio ya no hay dos cosas.</p>
+
+    <div class="flujo">
+      <div class="paso"><span class="paso-n">hoy</span><div><h3>El CV es una página</h3><p><code>/cv</code> y <code>/cv/en</code>, con los datos en un módulo tipado. Reutiliza lo que el sitio ya sabe: el nombre, el repositorio, el año y el stack de cada proyecto destacado salen de la misma lista que alimenta el portafolio — el día que un proyecto cambie de nombre, el CV se entera solo.</p></div></div>
+      <div class="paso"><span class="paso-n">hoy</span><div><h3>El PDF es esa página, impresa</h3><p>No hay librería de PDF ni segunda maquetación: <code>just cv</code> abre la página en Chromium y la imprime. Lo que ves en <code>/cv</code> es exactamente lo que sale en el papel, porque es lo mismo. Y quien la visite puede guardársela en PDF sin que exista ese comando.</p></div></div>
+      <div class="paso"><span class="paso-n">fase 2</span><div><h3>El panel edita, Actions imprime</h3><p>Cambias un puesto en el panel; el commit dispara un workflow que regenera los dos PDF y los añade al mismo despliegue. Nunca vuelves a abrir un generador ni a pulsar «Guardar como PDF».</p></div></div>
+    </div>
+
+    <p style="margin-top:2rem" class="muted">La hoja es clara y de una sola columna a propósito: un CV lo lee primero un ATS —que con dos columnas mezcla el flujo del documento— y después una persona con prisa. El fondo oscuro, además, arruina la impresión. La identidad entra por la tipografía, el filete y un solo acento, no por invertir el papel.</p>
+  </section>
+
+  <div class="rule"></div>
+
+  <section>
+    <p class="eyebrow"><span>06 · lo que necesito de ti</span></p>
+    <h2>Tres cosas, y las tres son de navegador.</h2>
+    <p class="lede">Ninguna se puede hacer desde esta máquina, y no por falta de herramientas: los tokens de esta máquina <em style="font-style:normal">a propósito</em> no pueden acuñar otros tokens ni tocar identidades. Es la frontera correcta.</p>
+
+    <div class="tuyo">
+      <div class="item">
+        <span class="marca">bloqueante · hoy</span>
+        <h3>Crear el buzón <code>admin@enerby.dev</code></h3>
+        <p>El sitio ya publica esa dirección. La zona tiene los MX de Google Workspace, así que funcionará en cuanto exista como cuenta o como alias — y <b style="color:var(--alerta);font-weight:400">hasta entonces cada correo que te escriban rebota</b> sin que ninguno de los dos se entere. Es lo único urgente de esta lista.</p>
+      </div>
+      <div class="item">
+        <span class="marca">para el panel</span>
+        <h3>Activar Cloudflare Access sobre <code>/panel/*</code></h3>
+        <p>En el panel de Zero Trust: una aplicación autoalojada, con tu correo como única política, y un service token para la automatización. Diez minutos, gratis, y una sola vez.</p>
+      </div>
+      <div class="item">
+        <span class="marca">para el panel</span>
+        <h3>Un token de GitHub de un solo repositorio</h3>
+        <p>Fine-grained, con permiso <code>contents: write</code> únicamente sobre <code>enerBydev/enerby-dev</code>. Es lo que le permite al panel hacer commits. Si algún día se filtra, lo peor que puede hacer es escribir en un repositorio privado — no acuñar más tokens ni tocar otros repos.</p>
+      </div>
+    </div>
+
+    <div class="aviso">
+      <p class="titulo">lo que NO voy a pedirte</p>
+      <p>Un token con permiso para crear tokens. Ni de Cloudflare, ni de GitHub. Un token que acuña otros tokens sobrevive a su propia revocación: es una puerta trasera permanente, y no hay comodidad que lo justifique.</p>
+    </div>
+  </section>
+
+  <div class="rule"></div>
+
+  <section>
+    <p class="eyebrow"><span>07 · fases</span></p>
+    <h2>Qué está hecho y qué falta.</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">fase</th><th scope="col">qué</th><th scope="col">estado</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">0</td><td>GCP y Railway en el stack · correo <code>admin@</code> · CV como página con PDF, expuesto en portada y portafolio · dirección copiable en lugar de solo <code>mailto:</code></td><td class="si">en producción</td></tr>
+          <tr><td class="mono">1</td><td>El panel: lectura y edición de proyectos, servicios y CV, detrás de Access. El commit a git como forma de publicar.</td><td class="no">a la espera de Access y del token</td></tr>
+          <tr><td class="mono">2</td><td>Regeneración automática del PDF en GitHub Actions cuando cambie el CV.</td><td class="no">después de la 1</td></tr>
+          <tr><td class="mono">3</td><td>Formulario en Servicios, con Turnstile contra el spam, los mensajes guardados y visibles en el panel, y aviso por correo.</td><td class="no">después de la 1</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p style="margin-top:2rem" class="muted">La fase 1 se puede empezar sin ti —la interfaz, los formularios, la escritura de los JSON— y solo se queda esperando en el último paso: sin Access, el panel no debe subir a producción. Prefiero tenerlo terminado y apagado que publicado y abierto.</p>
+  </section>
+
+  <div class="rule"></div>
+
+  <footer>
+    <span>Rene Mendoza · enerby.dev · panel interno</span>
+    <span class="marca">[x] / dev</span>
+  </footer>
+
+</div>

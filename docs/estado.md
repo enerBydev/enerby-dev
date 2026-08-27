@@ -84,7 +84,26 @@ Hecho:
   desplegar. Los dos probados **en rojo**, no solo en verde.
 - Documentación reescrita: `ARCHITECTURE.md`, `README.md` y esto.
 
+### v5 — 2026-08-27
+
+- GCP y Railway en el stack, en el servicio de infraestructura, en Contrátame y en el
+  resumen de la portada.
+- El correo del sitio pasa a `admin@enerby.dev` (un solo cambio: está centralizado).
+- **El CV deja de ser un HTML que se imprime a mano.** Ahora es `/cv` y `/cv/en`, y el PDF
+  es un artefacto de esa página (`just cv`). Expuesto en la portada y en el portafolio.
+- Entran al portafolio **NEXUS AI Gateway** y **Nexus Beacon Receiver**: estaban solo en el
+  CV y son las dos piezas de más peso técnico. Seis proyectos, no cuatro.
+- Los `mailto:` sueltos pasan a un componente que da la dirección **además** del enlace,
+  con botón de copiar — un `mailto:` falla en silencio para quien usa webmail.
+- Propuesta del panel interno escrita y publicada (ver los tableros).
+
 Pendiente, y por qué no está:
+
+- [ ] **BLOQUEANTE — crear el buzón `admin@enerby.dev`.** El sitio ya publica esa dirección
+      y la zona tiene los MX de Google Workspace, así que funcionará en cuanto exista como
+      cuenta o alias. Hasta entonces, **cada correo rebota** sin que nadie se entere.
+- [ ] **Panel interno, fase 1.** La interfaz se puede construir sin Rene; lo que no se puede
+      es publicarla sin Cloudflare Access delante. Ver la propuesta.
 
 - [ ] **Confirmar el enlace de LinkedIn.** La sección de contacto publica `in/enerbydev`. Hay
       que confirmar que es el perfil correcto antes de que lo lea alguien que contrata.
@@ -109,10 +128,11 @@ Pendiente, y por qué no está:
 - **Nada se declara verificado sin haberlo medido.** Una captura headless no cuenta, y una
   captura de página completa miente el doble.
 
-## Los dos tableros publicados
+## Los tableros publicados
 
 - Dirección — https://claude.ai/code/artifact/aef8ee5d-ff24-4495-8946-0c045fa0b171
 - Tablero de obra — https://claude.ai/code/artifact/64dd0789-0f4c-41b3-bb0a-ead2e94df2dd
+- Panel interno (propuesta) — https://claude.ai/code/artifact/7c298c13-dbe0-4a8b-a0f1-3681014c4162
 
 Sus fuentes son `docs/direccion.html` y `docs/tablero.html`, versionadas: se perdieron una
 vez con una preempción por vivir solo en disco efímero.
