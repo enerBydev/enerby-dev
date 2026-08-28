@@ -425,6 +425,71 @@ ponga, ojo con la alineación: DKIM alinea estricto (`d=enerby.dev`, selector `r
 dominio SPF es `send.enerby.dev`, así que `aspf=s` fallaría; con la alineación relajada, que es
 la de por defecto, pasa. Es una decisión sobre el correo del dominio, no sobre el sitio.
 
+**Un cuerpo basura no puede costar un 500.** `readBody` devuelve `undefined` con cuerpo vacío
+y el honeypot lo desreferenciaba sin mirar, así que la petición **más barata que existe** —cero
+bytes, sin `content-type`— producía un `TypeError`, un 500 sin manejar y una traza completa en
+el log. Medido en producción el 2026-08-27: `curl -X POST /api/contacto` sin cuerpo devolvía
+HTTP 500. Y lo peor no era el 500: esa petición **esquivaba el `avisarUnaVez`** que existe
+justamente para que este endpoint público no sea amplificación de logs gratis.
+
+**Y tampoco puede costar 20 MB de parseo.** El cuerpo se bufferizaba y parseaba entero como
+primera instrucción, antes del honeypot, de la validación y de Turnstile: medido, 20 MB se
+parsearon completos y tardaron 1,3 s en ser rechazados por el motivo equivocado. El mayor
+envío legítimo posible no llega a 5 KB; el tope está en 64.
+
+**El tope cuenta lo que LLEGA, no lo que el cliente declara**, y esa distinción costó una
+revisión. La primera versión solo miraba `content-length` — pero esa cabecera es **opcional en
+HTTP/2 y HTTP/3**. Medido con el mismo cuerpo y dos framings: con `Content-Length`, 413 en
+3 ms; con `Transfer-Encoding: chunked`, **HTTP 200 y fila escrita en la base**, también con 60
+MB. Y el sitio vivo aceptaba un POST HTTP/2 sin la cabecera. Protegía del atacante que se
+autodelata. Ahora se lee el flujo contando bytes y se corta en cuanto pasa del tope.
+
+(La segunda versión tampoco funcionó a la primera: usaba `evento.web?.request?.body`, que no
+existe en este runtime, y el gate lo cazó devolviendo 200. La buena es
+`getRequestWebStream`.)
+
+**El token de Turnstile tiene que haberse resuelto AQUÍ.** `success` no dice dónde: el widget
+admite `localhost` y `127.0.0.1` porque hacen falta para desarrollar, y la sitekey es pública
+por definición —va en el HTML—, así que alguien que sirva una página en su máquina obtiene
+tokens que este endpoint aceptaba. Ahora `verificarToken` devuelve `hostname` y se comprueba
+contra los hosts propios, que es lo que Cloudflare documenta. Permisivo con lo que falta: si
+`siteverify` dejara de devolverlo, se acepta — un cambio de la API de un tercero no puede
+convertirse en un formulario que rechaza a todo el mundo.
+
+**`origen` e `ip_pais` van acotados**, como todo lo demás. Iban crudos de la cabecera al
+INSERT: un `Referer` de 60 KB escribía 60 KB, y `origen` ni siquiera se lee en el panel.
+
+**Las cabeceras de seguridad valen las sirva quien las sirva.** `public/_headers` solo lo
+aplica el manejador de estáticos, y toda ruta fuera del `exclude` de `_routes.json` la responde
+el worker: medido, `/` llevaba las cinco y `/no-existe` no llevaba ni `Permissions-Policy` ni
+COOP — o sea, las rutas que reciben datos iban con menos protección que las páginas. Ahora hay
+un middleware `00-cabeceras.ts` con las mismas, más **CSP y HSTS**, que antes no existían en
+ninguna ruta.
+
+La CSP no es preventiva: cada origen se midió en el HTML servido y en la red de una visita
+real. Y hay un detalle que solo se ve midiendo: **Nitro pone su propia CSP —`script-src 'none'`—
+en las respuestas de ERROR**, lo cual está bien (una página de error no ejecuta nada) y NO se
+cuela en las buenas. Importa porque `/panel` no está prerrenderizado: lo sirve el worker, y ahí
+un `script-src 'none'` lo dejaría sin JavaScript. El gate lo comprueba sobre una respuesta 200,
+no sobre un 404 — la primera versión medía el 404 y daba rojo por medir la ruta equivocada.
+
+**`nitro.json` no se publica.** Se servía tal cual: cualquiera pedía `/nitro.json` y obtenía el
+framework, su versión exacta y la fecha del despliegue. Solo le sirve a quien busca una
+vulnerabilidad conocida contra una versión concreta. Se borra tras el build, **y se comprueba
+que se borró**: si Nitro renombra el artefacto, este `rm` dejaría de servir en silencio, que es
+como se pudre una limpieza.
+
+El borrado vive en el script `build` de `package.json`, **no en el `justfile`**. Estuvo en el
+`justfile` y ahí no servía de nada: Cloudflare Pages ejecuta `pnpm install && pnpm run build`,
+no `just` — comprobado consultando el proyecto por API. Y la comprobación del cableado salía
+verde igualmente, porque `cableado` depende de la receta de `just`. Gate verde, producción sin
+arreglar: exactamente la limpieza podrida que el comentario decía estar previniendo.
+
+**Una firma de JWT basura tampoco cuesta un 500.** En `panel.ts`, la cabecera y la carga se
+decodificaban dentro de un `try/catch` y la firma no. Con un `kid` que exista de verdad —el
+JWKS es público— y una firma con caracteres fuera del alfabeto base64, `atob` lanzaba y el 401
+se convertía en 500 con traza.
+
 **Los dominios del widget son los que de verdad sirven el sitio**: el apex, `pages.dev` y
 los dos locales. `www` no está porque redirige, y allí el widget no llega a pintarse. Con
 `pages.dev` fuera de la lista, el formulario fallaba ahí con «no es posible conectarse al

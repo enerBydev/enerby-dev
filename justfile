@@ -81,7 +81,15 @@ secretos:
 # Que el sitio compile de verdad, no solo que tipe. Un portafolio que no construye
 # no es un portafolio.
 build:
+    # `nitro.json` se borra en el script `build` de package.json, NO aquí.
+    #
+    # Aquí no servía de nada: Cloudflare Pages ejecuta `pnpm install && pnpm run
+    # build`, no `just`. Medido consultando el proyecto por API. Y la comprobación
+    # del cableado salía VERDE igualmente, porque `cableado` depende de esta receta
+    # — gate verde, producción sin arreglar. Es la «limpieza que se pudre en
+    # silencio» que su propio comentario decía estar previniendo, exactamente.
     pnpm run build
+
 
 # Vulnerabilidades de dependencias. Advisory a propósito: el '-' ignora el exit
 # code, así que una CVE nueva AVISA en el log en vez de tumbar el gate a las 3 AM.

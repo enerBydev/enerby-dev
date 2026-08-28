@@ -51,8 +51,96 @@ const LARGO_MAX = 4000
  */
 const avisarUnaVez = crearAvisador()
 
+/**
+ * Lo más grande que puede pesar un envío legítimo, con mucho margen.
+ *
+ * El mayor cuerpo posible con los topes actuales —mensaje 4000, más todos los demás
+ * campos al máximo— no llega a 5 KB. Sesenta y cuatro es doce veces eso.
+ *
+ * Sin este tope, `readBody` bufferizaba y parseaba el cuerpo ENTERO como primera
+ * instrucción, antes del honeypot, de la validación y de Turnstile. Medido en
+ * producción: un POST de 20 MB se parseó completo y tardó 1,3 s en ser rechazado —
+ * por el motivo equivocado, además. Es trabajo regalado a quien lo pida.
+ */
+const CUERPO_MAX = 64 * 1024
+
 export default defineEventHandler(async (evento) => {
-  const cuerpo = await readBody<Cuerpo>(evento)
+  // ═══ EL TOPE SE APLICA AL FLUJO, NO A LO QUE EL CLIENTE DECLARE ═══
+  //
+  // La primera versión solo miraba `content-length`. Sin esa cabecera,
+  // `Number(undefined ?? 0)` es 0 y el tope no se aplicaba — y **en HTTP/2 y HTTP/3
+  // esa cabecera es opcional por especificación**. Medido contra workerd con el
+  // mismo cuerpo y dos framings: con `Content-Length`, 413 en 3 ms; con
+  // `Transfer-Encoding: chunked`, HTTP 200 y fila escrita en D1, también con 5, 20,
+  // 30 y 60 MB. Y contra el sitio vivo, un POST HTTP/2 sin `content-length` llegaba
+  // al handler. El tope solo protegía del atacante que se autodelata.
+  const declarado = Number(getRequestHeader(evento, 'content-length'))
+  if (Number.isFinite(declarado) && declarado > CUERPO_MAX) {
+    throw createError({ statusCode: 413, message: 'El mensaje es demasiado grande.' })
+  }
+
+  // Y siempre, se cuenta lo que de verdad llega.
+  // `getRequestWebStream` es la utilidad de h3 para esto. `evento.web?.request?.body`
+  // no existe en este runtime: se probó, y el gate lo cazó devolviendo 200.
+  const flujo = getRequestWebStream(evento)
+  let crudo: string | null = null
+  if (flujo) {
+    const lector = flujo.getReader()
+    const trozos: Uint8Array[] = []
+    let total = 0
+    try {
+      for (;;) {
+        const { done, value } = await lector.read()
+        if (done) break
+        if (!value) continue
+        total += value.byteLength
+        if (total > CUERPO_MAX) {
+          await lector.cancel().catch(() => undefined)
+          throw createError({ statusCode: 413, message: 'El mensaje es demasiado grande.' })
+        }
+        trozos.push(value)
+      }
+    } finally {
+      await lector.cancel().catch(() => undefined)
+    }
+    const junto = new Uint8Array(total)
+    let i = 0
+    for (const t of trozos) {
+      junto.set(t, i)
+      i += t.length
+    }
+    crudo = new TextDecoder().decode(junto)
+  }
+
+  // ═══ UN CUERPO QUE NO ES UN OBJETO NO PUEDE TUMBAR EL ENDPOINT ═══
+  //
+  // `readBody` devuelve `undefined` con cuerpo vacío y `null` con el literal `null`.
+  // La línea siguiente —el honeypot— desreferenciaba sin comprobar, así que la
+  // petición MÁS BARATA QUE EXISTE (cero bytes, sin content-type) producía un
+  // TypeError, un 500 sin manejar y una traza completa en el log. Medido en
+  // producción el 2026-08-27: `curl -X POST https://enerby.dev/api/contacto` sin
+  // cuerpo devolvía HTTP 500.
+  //
+  // Y lo peor no es el 500: es que esquivaba por completo el `avisarUnaVez` que
+  // existe justamente para que este endpoint público no sea amplificación de logs
+  // gratis. Una traza por petición, sin ventana ni deduplicación.
+  // Se parsea lo ya leído; `readBody` solo entra si no hubo flujo que leer (que en
+  // workerd no pasa, pero el tipo lo permite y un `undefined` silencioso aquí sería
+  // volver a abrir la puerta).
+  const leido =
+    crudo !== null
+      ? ((() => {
+          try {
+            return JSON.parse(crudo) as Cuerpo
+          } catch {
+            return null
+          }
+        })() as Cuerpo | null)
+      : await readBody<Cuerpo>(evento).catch(() => null)
+  if (!leido || typeof leido !== 'object' || Array.isArray(leido)) {
+    throw createError({ statusCode: 400, message: 'El cuerpo del mensaje no es válido.' })
+  }
+  const cuerpo = leido
 
   // El honeypot se comprueba ANTES que nada y responde como si todo hubiera ido
   // bien: decirle a un bot que lo has detectado solo le enseña a evitarlo.
@@ -121,11 +209,25 @@ export default defineEventHandler(async (evento) => {
     // La llamada vive en `server/utils/turnstile.ts` para que se pueda PROBAR: es
     // donde estaba el defecto —`siteverify` responde 400 y el cuerpo se perdía— y
     // aquí, en línea, no había forma de ejercitarla sin romper producción.
-    const { exito, codigos } = await verificarToken(
+    const { exito, codigos, hostname } = await verificarToken(
       config.turnstileSecret,
       cuerpo.turnstile ?? '',
       ip,
     )
+
+    // Un token válido resuelto en OTRO sitio no vale aquí. El widget admite
+    // `localhost` para poder desarrollar, así que sin esta comprobación un token
+    // conseguido en una página propia del atacante pasaría como si viniera de
+    // enerby.dev. Es la comprobación que Cloudflare documenta y que faltaba.
+    if (exito && !hostAceptable(hostname, import.meta.dev, config.hostsTurnstile)) {
+      avisarUnaVez(
+        `[contacto] token de Turnstile resuelto en un host ajeno: ${unaLinea(hostname, 60)}`,
+      )
+      throw createError({
+        statusCode: 400,
+        message: 'No se pudo verificar que no eres un bot. Recarga la página e inténtalo otra vez.',
+      })
+    }
 
     if (!exito) {
       const fallo = clasificarFalloTurnstile(codigos)
@@ -165,8 +267,12 @@ export default defineEventHandler(async (evento) => {
       plazo || null,
       presupuesto || null,
       mensaje,
-      getRequestHeader(evento, 'referer') ?? null,
-      getRequestHeader(evento, 'cf-ipcountry') ?? null,
+      // Acotados como todo lo demás. Iban CRUDOS de la cabecera a la base: un
+      // `Referer` de 60 KB escribía 60 KB en la columna, y `origen` ni siquiera se
+      // lee en el panel — peso muerto elegido por quien envía. Todos los demás
+      // campos tenían tope desde el principio; estos dos se habían quedado fuera.
+      unaLinea(getRequestHeader(evento, 'referer'), 300) || null,
+      unaLinea(getRequestHeader(evento, 'cf-ipcountry'), 2) || null,
     )
     .run()
 

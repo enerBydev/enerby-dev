@@ -25,12 +25,14 @@
  * No toca nada remoto: ni la base de producción, ni Resend, ni Turnstile —el
  * secreto de prueba lo resuelve Cloudflare sin red—.
  */
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { setTimeout as esperar } from 'node:timers/promises'
 
 const PUERTO_DOBLE = 8123
 const PUERTO_WORKER = 8788
+/** El equipo de Access de este sitio. Su JWKS es público a propósito. */
+const DOMINIO_ACCESS = 'green-scene-ee00.cloudflareaccess.com'
 /** Clave de prueba de Turnstile que SIEMPRE acepta. Es pública y documentada. */
 const SECRETO_QUE_ACEPTA = '1x0000000000000000000000000000000AA'
 
@@ -81,6 +83,10 @@ const worker = spawn(
     `NUXT_TURNSTILE_SECRET=${SECRETO_QUE_ACEPTA}`,
     '--binding',
     'NUXT_RESEND_KEY=clave-de-mentira',
+    '--binding',
+    // El secreto de PRUEBA resuelve los retos en example.com; sin esto, la
+    // comprobación de host —correcta en producción— haría fallar el camino feliz.
+    'NUXT_HOSTS_TURNSTILE=example.com',
     '--binding',
     `NUXT_RESEND_URL=http://127.0.0.1:${PUERTO_DOBLE}/`,
   ],
@@ -203,6 +209,223 @@ anota(
   peticionesAlDoble >= 3,
   `${peticionesAlDoble} intento(s) en total`,
 )
+
+// ── 5 · un cuerpo basura NO puede costar un 500 ──────────────────────────────
+//
+// Medido en producción el 2026-08-27: `curl -X POST /api/contacto` SIN CUERPO
+// devolvía HTTP 500 con traza en el log. `readBody` da `undefined` con cuerpo vacío
+// y el honeypot lo desreferenciaba sin mirar. Y lo peor no era el 500: esa petición
+// —la más barata que existe, cero bytes y sin content-type— esquivaba el
+// `avisarUnaVez` que existe justamente para que este endpoint público no sea
+// amplificación de logs gratis. Una traza por petición, sin ventana.
+for (const [nombre, opciones] of [
+  ['sin cuerpo', {}],
+  ['cuerpo vacio', { headers: { 'content-type': 'application/json' }, body: '' }],
+  ['literal null', { headers: { 'content-type': 'application/json' }, body: 'null' }],
+  ['un array', { headers: { 'content-type': 'application/json' }, body: '[]' }],
+  ['un numero', { headers: { 'content-type': 'application/json' }, body: '42' }],
+  ['json roto', { headers: { 'content-type': 'application/json' }, body: '{sin cerrar' }],
+  ['texto plano', { headers: { 'content-type': 'text/plain' }, body: 'hola' }],
+]) {
+  const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/api/contacto`, {
+    method: 'POST',
+    ...opciones,
+  })
+  anota(`basura: ${nombre}`, r.status === 400, `HTTP ${r.status} (400 esperado, NUNCA 500)`)
+}
+
+// ── 6 · un cuerpo enorme se rechaza ANTES de parsearlo ───────────────────────
+//
+// `readBody` bufferizaba y parseaba el cuerpo entero como primera instrucción, antes
+// del honeypot, de la validación y de Turnstile. Medido en producción: 20 MB se
+// parsearon completos y tardaron 1,3 s en ser rechazados, y por el motivo
+// equivocado además. Es trabajo regalado a quien lo pida.
+{
+  const t0 = Date.now()
+  const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/api/contacto`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      nombre: 'a',
+      correo: 'a@b.co',
+      mensaje: 'x'.repeat(200_000),
+      turnstile: 'x',
+    }),
+  })
+  anota('cuerpo enorme: 413', r.status === 413, `HTTP ${r.status} en ${Date.now() - t0} ms`)
+}
+
+// ── 7 · las cabeceras de seguridad, también en lo que responde el WORKER ─────
+//
+// `_headers` solo lo aplica el manejador de estáticos. Medido en producción: `/`
+// llevaba las cinco y `/no-existe` no llevaba ni Permissions-Policy ni COOP — o sea,
+// las rutas dinámicas iban con menos protección que las páginas.
+{
+  const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/no-existe-esta-ruta`)
+  const exigidas = [
+    'content-security-policy',
+    'strict-transport-security',
+    'x-frame-options',
+    'x-content-type-options',
+    'referrer-policy',
+    'cross-origin-opener-policy',
+    'permissions-policy',
+  ]
+  const faltan = exigidas.filter((h) => !r.headers.get(h))
+  anota(
+    'cabeceras en el worker',
+    faltan.length === 0,
+    faltan.length ? `faltan: ${faltan.join(', ')}` : 'las siete',
+  )
+}
+
+// ── 7b · la CSP de una respuesta EXITOSA del worker deja funcionar la página ──
+//
+// Importa porque `/panel` NO está prerrenderizado: lo sirve el worker. Una CSP con
+// `script-src 'none'` ahí dejaría el panel sin JavaScript, o sea inservible.
+//
+// Nitro pone su propia CSP —`script-src 'none'; frame-ancestors 'none'`— en las
+// respuestas de ERROR, y ahí está bien: una página de error no necesita ejecutar
+// nada. Lo que hay que comprobar es que NO se cuela en las respuestas buenas. La
+// primera versión de esta comprobación medía un 404 y daba rojo por eso: medía la
+// ruta equivocada, no un defecto.
+{
+  const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/panel`, { redirect: 'manual' })
+  const csp = r.headers.get('content-security-policy') ?? ''
+  anota(
+    'la CSP del panel deja pasar su JS',
+    r.status === 200 &&
+      csp.includes("script-src 'self'") &&
+      csp.includes('challenges.cloudflare.com'),
+    `HTTP ${r.status} · ${csp.slice(0, 46)}…`,
+  )
+}
+
+// ── 8 · nitro.json no se publica ────────────────────────────────────────────
+{
+  const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/nitro.json`)
+  anota('nitro.json no se sirve', r.status === 404, `HTTP ${r.status}`)
+}
+
+// ── 11 · el tope cuenta lo que LLEGA, no lo que se declara ──────────────────
+//
+// La primera versión solo miraba `content-length`, y esa cabecera es OPCIONAL en
+// HTTP/2 y HTTP/3. Medido: mismo cuerpo, con la cabecera → 413 en 3 ms; con
+// `Transfer-Encoding: chunked` → HTTP 200 y fila escrita en la base, también con 60
+// MB. El tope solo protegía del atacante que se autodelata.
+//
+// `fetch` con un ReadableStream manda chunked y NO pone content-length: es la única
+// forma de ejercitar el camino que estaba abierto.
+{
+  const grande = 'x'.repeat(200_000)
+  const flujo = new ReadableStream({
+    start(c) {
+      c.enqueue(
+        new TextEncoder().encode(
+          JSON.stringify({
+            nombre: 'a',
+            correo: 'a@b.co',
+            mensaje: grande,
+            turnstile: 'x',
+          }),
+        ),
+      )
+      c.close()
+    },
+  })
+  const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/api/contacto`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: flujo,
+    duplex: 'half',
+  })
+  anota('cuerpo enorme sin content-length', r.status === 413, `HTTP ${r.status}`)
+}
+
+// ── 12 · `origen` e `ip_pais` llegan ACOTADOS a la base ─────────────────────
+//
+// Iban crudos de la cabecera al INSERT mientras todo lo demás tenía tope, y `origen`
+// ni siquiera se lee en el panel: peso muerto elegido por quien envía. Se comprueba
+// EN LA BASE, no en la respuesta, porque el defecto vivía ahí.
+{
+  await fetch(`http://127.0.0.1:${PUERTO_WORKER}/api/contacto`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      referer: `https://x.example/${'A'.repeat(20_000)}`,
+    },
+    body: JSON.stringify({
+      nombre: 'Cableado',
+      correo: 'c@example.com',
+      mensaje: 'Comprobacion de que el referer llega acotado a la base de datos.',
+      turnstile: 'lo-que-sea',
+    }),
+  })
+  const consulta = spawnSync(
+    'pnpm',
+    [
+      'exec',
+      'wrangler',
+      'd1',
+      'execute',
+      'enerby-contacto',
+      '--local',
+      '--json',
+      '--command',
+      // La ÚLTIMA fila, no el máximo de la tabla: la base local sobrevive entre
+      // ejecuciones, así que con `MAX` una fila contaminada de una corrida anterior
+      // deja este gate en rojo para siempre. Lo descubrí probándolo en rojo.
+      'SELECT LENGTH(origen) AS n FROM mensajes ORDER BY id DESC LIMIT 1',
+    ],
+    { encoding: 'utf8' },
+  )
+  const largo = Number((consulta.stdout.match(/"n":\s*(\d+)/) ?? [])[1] ?? -1)
+  anota(
+    'el referer llega acotado',
+    largo >= 0 && largo <= 300,
+    `largo de origen en la ultima fila: ${largo}`,
+  )
+}
+
+// ── 13 · un JWT con firma basura cuesta un 401, no un 500 ───────────────────
+//
+// El JWKS de Access es PÚBLICO, así que un `kid` real es trivial de conseguir. Con
+// el decode de la firma fuera del try/catch, `atob` lanzaba y el 401 se convertía en
+// 500 con traza. Aquí basta un `kid` cualquiera: el camino que se prueba es que
+// ninguna forma de token roto escale por encima de un 401.
+// El `kid` se saca del JWKS REAL, que es público. Con uno inventado el código corta
+// en `if (!clave) return null` y NUNCA llega a la línea de la firma — que es
+// justamente la que se quiere vigilar. Probado: con `kid: "abc"` este gate seguía
+// verde con el `try/catch` quitado, o sea que no vigilaba nada.
+const jwks = await fetch(`https://${DOMINIO_ACCESS}/cdn-cgi/access/certs`)
+  .then((r) => r.json())
+  .catch(() => null)
+const kidReal = jwks?.keys?.[0]?.kid
+anota(
+  'el JWKS de Access responde',
+  Boolean(kidReal),
+  kidReal ? `kid ${kidReal.slice(0, 12)}…` : 'sin claves',
+)
+
+const cabeceraConKidReal = Buffer.from(
+  JSON.stringify({ alg: 'RS256', kid: kidReal ?? 'abc' }),
+).toString('base64url')
+const cargaCualquiera = Buffer.from(JSON.stringify({ aud: 'x' })).toString('base64url')
+
+for (const [nombre, jwt] of [
+  // ÉSTE es el que importa: kid real, así que llega hasta el decode de la firma.
+  ['kid REAL + firma no-base64', `${cabeceraConKidReal}.${cargaCualquiera}.!!!!`],
+  ['kid real + firma vacía', `${cabeceraConKidReal}.${cargaCualquiera}.`],
+  ['firma no-base64', 'eyJhbGciOiJSUzI1NiIsImtpZCI6ImFiYyJ9.eyJhdWQiOiJ4In0.!!!!'],
+  ['alg none', 'eyJhbGciOiJub25lIiwia2lkIjoiYWJjIn0.eyJhdWQiOiJ4In0.'],
+  ['cabecera rota', '!!!.eyJhdWQiOiJ4In0.abc'],
+  ['dos partes', 'eyJhbGciOiJSUzI1NiJ9.eyJhdWQiOiJ4In0'],
+]) {
+  const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/panel/api/mensajes`, {
+    headers: { 'cf-access-jwt-assertion': jwt },
+  })
+  anota(`jwt ${nombre}`, r.status !== 500, `HTTP ${r.status} (nunca 500)`)
+}
 
 limpiar()
 console.log(fallos === 0 ? '\nCABLEADO: TODO OK' : `\nCABLEADO: ${fallos} PROBLEMAS`)

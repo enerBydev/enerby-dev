@@ -7,7 +7,14 @@
 # Vive en public/, que Nuxt copia tal cual a dist/. Nitro le añade después su
 # propia regla de reserva para las rutas que no casan.
 
+# OJO: esto solo lo aplica el manejador de ESTÁTICOS. Las rutas que responde el
+# worker —cualquiera fuera del `exclude` de `_routes.json`— no pasan por aquí, y
+# durante un tiempo fueron con menos cabeceras que las páginas. Lo cubre ahora
+# `server/middleware/00-cabeceras.ts`, que pone las mismas. Los dos sitios se
+# mantienen a propósito: aquí no se gasta una invocación del worker.
 /*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://challenges.cloudflare.com https://cloudflareinsights.com https://static.cloudflareinsights.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'
+  Strict-Transport-Security: max-age=15552000
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
