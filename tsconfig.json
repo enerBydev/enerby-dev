@@ -1,5 +1,12 @@
 {
   // https://nuxt.com/docs/guide/concepts/typescript
+  // `files: []` con solo `references` hace que `vue-tsc --noEmit` compile un
+  // PROGRAMA VACÍO: se le podían inyectar `const x: number = "texto"` en `server/` y
+  // en `app/` y salía 0. Medido. Un gate que no puede fallar no informa de nada, y
+  // éste llevaba así desde el principio del proyecto.
+  //
+  // La comprobación de verdad es `vue-tsc --build`, que sí compila los proyectos
+  // referenciados. `files` se queda vacío porque las rutas las ponen las referencias.
   "files": [],
   "references": [
     {

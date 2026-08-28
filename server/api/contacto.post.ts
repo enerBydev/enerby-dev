@@ -239,7 +239,7 @@ export default defineEventHandler(async (evento) => {
       }
       if (fallo.reintentarEn) {
         // Sin esto, el reintento de un navegador o de un monitor es adivinanza.
-        setHeader(evento, 'retry-after', String(fallo.reintentarEn))
+        setHeader(evento, 'retry-after', fallo.reintentarEn)
       }
       throw createError({ statusCode: fallo.statusCode, message: fallo.message })
     }

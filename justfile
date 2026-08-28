@@ -49,8 +49,17 @@ estilos:
 # Tipos. `nuxt prepare` es lo que genera .nuxt/tsconfig.json y los tipos de los
 # auto-imports; sin él vue-tsc no encuentra ni `useSeoMeta`.
 typecheck:
+    # `--build`, no `--noEmit`.
+    #
+    # Con `--noEmit` este gate NO COMPROBABA NADA: `tsconfig.json` tiene `files: []`
+    # y solo `references`, así que compilaba un programa vacío. Medido inyectando
+    # `const x: number = "texto"` en `server/utils/turnstile.ts` y en
+    # `app/data/perfil.ts`: exit 0, cero errores. Llevaba así desde el principio.
+    #
+    # `--force` porque la caché incremental de `--build` se salta los proyectos que
+    # cree ya compilados, y en CI eso sería otro verde por no mirar.
     pnpm exec nuxt prepare
-    pnpm exec vue-tsc --noEmit
+    pnpm exec vue-tsc --build --force
 
 # Las pruebas unitarias de lo que NO se puede ejercitar desde un navegador.
 #
