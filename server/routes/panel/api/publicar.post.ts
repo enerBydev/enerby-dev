@@ -23,10 +23,8 @@ function validarProyectos(lista: unknown): asserts lista is Proyecto[] {
   for (const [i, p] of lista.entries()) {
     const donde = `proyectos[${i}]`
     for (const campo of ['slug', 'nombre', 'resumen', 'problema', 'anio', 'clave'] as const) {
-      if (
-        typeof (p as Record<string, unknown>)[campo] !== 'string' ||
-        !(p as Record<string, string>)[campo].trim()
-      ) {
+      const valor = (p as Record<string, unknown>)[campo]
+      if (typeof valor !== 'string' || !valor.trim()) {
         throw createError({ statusCode: 400, message: `${donde}.${campo}: obligatorio` })
       }
     }

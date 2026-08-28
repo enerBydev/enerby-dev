@@ -121,7 +121,11 @@ async function correoDeAccess(
     valida = await crypto.subtle.verify(
       'RSASSA-PKCS1-v1_5',
       clave,
-      base64UrlABytes(firmaB64),
+      // `.buffer as ArrayBuffer`: `base64UrlABytes` devuelve
+      // `Uint8Array<ArrayBufferLike>` y `verify` pide `BufferSource`. En runtime es
+      // lo mismo —medido, la verificación funciona— pero el tipo no encaja, y dejar
+      // el error suelto era la excusa para no encender la comprobación.
+      base64UrlABytes(firmaB64).buffer as ArrayBuffer,
       new TextEncoder().encode(`${cabB64}.${cargaB64}`),
     )
   } catch {

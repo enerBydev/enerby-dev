@@ -121,6 +121,35 @@ async function cargar(t: string) {
   cv.value = datos.cv
   cargado.value = true
   await cargarMensajes(t)
+  await cargarSalud(t)
+}
+
+/**
+ * El estado de las integraciones.
+ *
+ * Existe porque hasta ahora la única forma de saber si un token rotado funcionaba
+ * era USARLO: publicar y ver si salía 403 tras dos minutos de despliegue. Los dos
+ * fallos que cubre son silenciosos por diseño y los dos ya han pasado aquí.
+ *
+ * Va aparte de `cargar` y con su propio `catch`: si esta comprobación falla, el
+ * panel tiene que seguir funcionando. Un diagnóstico que puede tumbar aquello que
+ * diagnostica no sirve de nada.
+ */
+const salud = ref<{ nombre: string; ok: boolean; detalle: string }[]>([])
+const saludCargando = ref(false)
+
+async function cargarSalud(t: string) {
+  saludCargando.value = true
+  try {
+    const r = await $fetch<{ integraciones: typeof salud.value }>('/panel/api/salud', {
+      headers: autorizacion(t),
+    })
+    salud.value = r.integraciones
+  } catch {
+    salud.value = [{ nombre: 'Comprobación', ok: false, detalle: 'no se pudo consultar el estado' }]
+  } finally {
+    saludCargando.value = false
+  }
 }
 
 async function entrar() {
@@ -265,6 +294,20 @@ async function publicar() {
     publicando.value = false
   }
 }
+/**
+ * Recargar, desde el SCRIPT y no desde la plantilla.
+ *
+ * Estaba como `@click="() => location.reload()"`, y en el scope de una plantilla de
+ * Vue `location` no resuelve al global: el botón «Volver a entrar» no hacía NADA, en
+ * silencio. Es el mismo defecto que ya costó el botón de imprimir del CV con
+ * `window.print()`, repetido en el único sitio donde no se había mirado.
+ *
+ * Lo cazó `vue-tsc --build` en cuanto la comprobación de tipos empezó a comprobar
+ * algo: con `--noEmit` sobre un `tsconfig` de `files: []` salía verde.
+ */
+function recargar() {
+  window.location.reload()
+}
 </script>
 
 <template>
@@ -287,7 +330,7 @@ async function publicar() {
           contenido — normalmente porque caducó. Volver a entrar lo arregla.
         </p>
         <div class="flex flex-wrap items-center gap-3">
-          <button type="button" class="btn-señal" @click="() => location.reload()">
+          <button type="button" class="btn-señal" @click="recargar">
             Volver a entrar
           </button>
           <a href="/cdn-cgi/access/logout" class="etiqueta hover:text-aqua">cerrar sesión</a>
@@ -519,6 +562,23 @@ async function publicar() {
       </section>
 
       <!-- ── mensajes ── -->
+      <!-- ── estado de las integraciones ── -->
+      <section v-if="salud.length" class="mb-6 flex flex-col gap-2 border border-filete-suave p-4">
+        <p class="etiqueta">estado</p>
+        <ul class="flex flex-col gap-1">
+          <li
+            v-for="i in salud"
+            :key="i.nombre"
+            class="flex flex-wrap items-baseline gap-2 font-mono text-[0.78rem]"
+          >
+            <span :class="i.ok ? 'text-aqua' : 'text-[#E8A33D]'">{{ i.ok ? '✓' : '✗' }}</span>
+            <span class="text-light">{{ i.nombre }}</span>
+            <span :class="i.ok ? 'text-muted' : 'text-[#E8A33D]'">{{ i.detalle }}</span>
+          </li>
+        </ul>
+        <p v-if="saludCargando" class="font-mono text-[0.72rem] text-muted">comprobando…</p>
+      </section>
+
       <section v-show="pestana === 'mensajes'" class="flex flex-col gap-4">
         <p v-if="sinBase" class="text-[0.9rem] text-[#E8A33D]">
           No hay base de datos conectada en este despliegue, así que no puedo leer los mensajes.

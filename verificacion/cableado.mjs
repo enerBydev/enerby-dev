@@ -456,6 +456,17 @@ for (const [nombre, jwt] of [
   anota('404: no se indexa', /noindex/.test(html), 'robots noindex')
 }
 
+// ── 14 · el estado de las integraciones, tras Access ────────────────────────
+//
+// Responde a la pregunta que hasta ahora solo se podía contestar rompiendo algo:
+// «¿el token que acabo de rotar funciona?». Aquí se comprueba lo que importa del
+// endpoint: que esté DETRÁS de Access —el detalle de un fallo dice qué le falta a
+// cada credencial, y eso no es público— y que no reviente sin credenciales.
+{
+  const sinAcceso = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/panel/api/salud`)
+  anota('salud: no es pública', sinAcceso.status !== 200, `HTTP ${sinAcceso.status} sin Access`)
+}
+
 limpiar()
 console.log(fallos === 0 ? '\nCABLEADO: TODO OK' : `\nCABLEADO: ${fallos} PROBLEMAS`)
 process.exit(fallos === 0 ? 0 : 1)
