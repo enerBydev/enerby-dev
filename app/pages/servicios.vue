@@ -40,7 +40,7 @@ useHead({ link: [{ rel: 'canonical', href: urlCanonica('/servicios') }] })
       asunto mío; el entregable es tuyo, y también lo es el repositorio.
     </EncabezadoPagina>
 
-    <Seccion clave="01 · catálogo" titulo="">
+    <Seccion clave="01 · catálogo" titulo="" titulo-oculto="Catálogo de servicios">
       <div class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         <Revelar v-for="(s, i) in servicios" :key="s.clave" :i="i % 3" class="h-full">
           <TarjetaServicio :servicio="s" />

@@ -65,11 +65,11 @@ const entregados = proyectos.filter((p) => p.estado === 'entregado').length
       </Revelar>
 
       <Revelar :i="1" class="mt-5 block">
-        <BandaCV />
+        <BandaCV :nivel="2" />
       </Revelar>
     </section>
 
-    <Seccion clave="piezas" titulo="">
+    <Seccion clave="piezas" titulo="" titulo-oculto="Las piezas">
       <div class="grid gap-5 md:grid-cols-2">
         <Revelar v-for="(p, i) in proyectos" :key="p.slug" :i="i % 2" class="h-full">
           <TarjetaProyecto :proyecto="p" />

@@ -24,7 +24,7 @@
   motores, y además era redundante.
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { perfil } from '~/data/perfil'
 import { servicios } from '~/data/servicios'
 
@@ -101,6 +101,27 @@ function alEscribirPresupuesto(e: Event) {
   if ((e as InputEvent).isComposing) return
 
   const antes = el.value
+
+  // ═══ MIENTRAS HAYA UN DECIMAL POSIBLE, NO SE REFORMATEA ═══
+  //
+  // Reformatear en cada tecla borra los separadores, así que «1.234,56» NUNCA
+  // llegaba a existir entero en el campo: el punto desaparecía en la tecla
+  // siguiente y la coma también. Sin el texto completo no hay forma de decidir si
+  // un separador era de millares o decimal, y el resultado medido era 123.456 —
+  // cien veces el presupuesto.
+  //
+  // Con esto, mientras el texto acabe en un separador o en un separador con uno o
+  // dos dígitos, se deja EXACTAMENTE como la persona lo escribió. En cuanto llega
+  // el tercer dígito ya se sabe que era de millares y se reformatea; y si sale del
+  // campo antes, `alSalirDelPresupuesto` lo resuelve.
+  //
+  // También cubre el PEGADO, que era la otra puerta: al pegar llega la cadena
+  // entera de golpe y esta rama la conserva tal cual hasta el `blur`.
+  if (/[.,]\d{0,2}$/.test(antes)) {
+    presupuestoDigitos.value = digitosDePresupuesto(antes)
+    return
+  }
+
   const cursorAntes = el.selectionStart ?? antes.length
   const tipo = (e as InputEvent).inputType ?? ''
   let digitosALaIzquierda = antes.slice(0, cursorAntes).replace(/\D/g, '').length
@@ -146,6 +167,23 @@ function alEscribirPresupuesto(e: Event) {
 
 // Cambiar de moneda reformatea la cifra. Se escribe a mano porque el campo no está
 // atado: ver la explicación de arriba.
+/**
+ * Al salir del campo —o al enviar—, se decide qué era cada separador.
+ *
+ * Aquí sí se puede, porque el número ya está completo. Es idempotente: aplicarlo dos
+ * veces da lo mismo, así que llamarlo desde `blur` y desde `enviar()` no hace daño.
+ *
+ * Desde `enviar()` hace falta: pulsando **Enter dentro del campo** no hay `blur`
+ * ninguno —medido: la secuencia de eventos va del `input` directo al `submit`— y sin
+ * esta llamada el defecto sobrevivía intacto justo para quien usa el teclado.
+ */
+function alSalirDelPresupuesto() {
+  const el = campoPresupuesto.value
+  if (!el) return
+  presupuestoDigitos.value = digitosDePresupuesto(el.value)
+  el.value = presupuestoVista.value
+}
+
 watch(moneda, () => {
   if (campoPresupuesto.value) campoPresupuesto.value.value = presupuestoVista.value
 })
@@ -301,7 +339,62 @@ function montarWidgetOFallar() {
   if (estadoTurnstile.value === 'cargando') {
     estadoTurnstile.value = 'pendiente'
     montadoEn = Date.now()
+    comprobarQueOcupaSitio()
   }
+}
+
+/**
+ * ¿El widget llegó a ocupar sitio de verdad?
+ *
+ * ═══ POR QUÉ NO BASTA CON QUE `render()` DEVUELVA UN ID ═══
+ *
+ * Porque `api.js` y el iframe del reto son dos peticiones distintas, y hay redes que
+ * dejan pasar la primera y bloquean la segunda: varios bloqueadores de contenido y
+ * los proxis corporativos que filtran marcos pero no scripts. En ese caso `render()`
+ * devuelve su id tan contento, el código concluye «ya está pintado, esperando a que
+ * marquen», y lo que la persona ve es… nada. Al pulsar Enviar se le decía «marca la
+ * casilla «Verifique que es un ser humano»» señalando un hueco vacío.
+ *
+ * Medido bloqueando `challenges.cloudflare.com/cdn-cgi/challenge-platform/*` y
+ * dejando pasar `api.js`: con el reto disponible el contenedor mide 74 px; con el
+ * reto bloqueado mide 0 y el aviso seguía mandando a marcar una casilla ausente.
+ *
+ * Es el mismo defecto que este archivo persigue desde el principio —decirle a
+ * alguien que haga algo que no puede hacer— por la última puerta que quedaba.
+ */
+const ALTO_MINIMO = 20
+
+/**
+ * ═══ POR QUÉ ES UN SONDEO Y NO UNA FOTO ═══
+ *
+ * La primera versión medía UNA VEZ, 1,2 s después de `render()`. Medido con un
+ * Turnstile de tiempo controlado: un reto que tardaba 1300 ms quedaba declarado
+ * `roto` **con la casilla de 74 px en pantalla**. A la persona se le sustituía
+ * «marca la casilla» por «no se ha podido cargar, y eso es cosa mía» y se le mandaba
+ * a escribir un correo, con el widget funcionando delante.
+ *
+ * El iframe del reto es una petición de red aparte: en un móvil o en 3G tarda más
+ * que en esta máquina. Declarar averiado lo que solo va lento es la misma familia de
+ * defecto que este archivo persigue, invertida.
+ *
+ * Así que se sondea hasta `PLAZO_DE_CARGA` —el mismo que ya gobierna la carga— y
+ * solo se concluye `roto` si NUNCA ganó altura.
+ */
+function comprobarQueOcupaSitio() {
+  const hasta = Date.now() + PLAZO_DE_CARGA
+  const mirar = () => {
+    if (estadoTurnstile.value !== 'pendiente') return
+    const alto = contenedorTurnstile.value?.getBoundingClientRect().height ?? 0
+    if (alto >= ALTO_MINIMO) return
+    if (Date.now() >= hasta) {
+      estadoTurnstile.value = 'roto'
+      return
+    }
+    setTimeout(mirar, 250)
+  }
+  // Dos fotogramas antes de la primera medida: el layout del widget no está hecho
+  // en el mismo tick en que `render()` vuelve.
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(mirar, 250)))
 }
 
 /**
@@ -456,6 +549,28 @@ async function esperarSiPuedeResolverSolo(msMax = ESPERA_MAXIMA): Promise<void> 
 }
 
 /**
+ * Lleva el foco al aviso que se acaba de poner.
+ *
+ * ═══ DOS COSAS QUE NO SON OBVIAS ═══
+ *
+ * 1. **`nextTick`**: el párrafo del aviso vive tras un `v-if`, así que en el momento
+ *    de asignar `error` TODAVÍA NO EXISTE en el DOM y `avisoError.value` es `null`.
+ *    Llamar a `focus()` ahí no hacía nada, en silencio.
+ * 2. **El foco se había perdido antes**: al pulsar Enviar con el teclado, el botón
+ *    pasa a `disabled` y el navegador lo desenfoca al `<body>`. Medido con teclado:
+ *    foco antes = BUTTON, durante = BODY, después = BODY. Quien no ve la pantalla
+ *    pulsaba Enter y no recibía absolutamente nada — ni el error, ni un cambio de
+ *    estado, ni un sitio donde estar.
+ *
+ * `scrollIntoView` mueve la vista, no el foco. Son cosas distintas, y faltaba la
+ * segunda.
+ */
+async function avisar() {
+  await nextTick()
+  avisoError.value?.focus()
+}
+
+/**
  * Qué decirle a quien pulsa Enviar sin token, según de quién sea la pelota.
  *
  * ═══ POR QUÉ EL DEFECTO ES «CASILLA» Y NO AL REVÉS ═══
@@ -485,6 +600,38 @@ function faltaVerificacion(): string {
   return `La verificación de Cloudflare no se ha podido cargar, y eso es cosa mía, no tuya. Escríbeme a ${perfil.email} y lo vemos por correo.`
 }
 
+/**
+ * Qué falta de lo obligatorio, o cadena vacía si no falta nada.
+ *
+ * ═══ POR QUÉ NO LO HACE EL NAVEGADOR ═══
+ *
+ * Porque el `<form>` lleva `novalidate`, que desactiva los globos nativos. Se puso
+ * para dar mensajes propios… y luego no se daba ninguno: `enviar()` iba directo a
+ * pedir el token y, al no haberlo, mostraba «Te falta marcar la casilla». Medido con
+ * los tres campos VACÍOS, en los dos motores: ése era el único aviso que recibía la
+ * persona. Se le señalaba lo único que no le faltaba.
+ *
+ * Y hay un segundo daño, medido contra el worker real: un mensaje demasiado corto
+ * llegaba al servidor, que respondía 400 — y ese 400 QUEMA EL TOKEN y devuelve el
+ * widget a «pendiente». Así que arreglabas el mensaje, pulsabas Enviar y recibías
+ * «te falta marcar la casilla». Dos mensajes seguidos que se contradicen, por un
+ * solo error de quien escribe.
+ *
+ * Los veinte caracteres son los mismos que exige `server/api/contacto.post.ts`: dos
+ * cifras distintas aquí y allí serían un rechazo que el cliente no sabe explicar.
+ */
+function faltaAlgunCampo(): string {
+  const f = forma.value
+  if (!f.nombre.trim()) return 'Te falta el nombre.'
+  if (!f.correo.trim()) return 'Te falta el correo: es por donde te respondo.'
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.correo.trim())) {
+    return 'Ese correo no parece válido. Revísalo, que es por donde te respondo.'
+  }
+  if (!f.mensaje.trim()) return 'Te falta contarme el problema.'
+  if (f.mensaje.trim().length < 20) return 'Cuéntame un poco más: al menos veinte caracteres.'
+  return ''
+}
+
 async function enviar() {
   // ═══ EL GUARDIA DE DOBLE ENVÍO ═══
   //
@@ -497,6 +644,20 @@ async function enviar() {
   // persona era un error pidiéndole reenviar un mensaje que YA HABÍA LLEGADO.
   if (ocupado.value) return
   error.value = ''
+
+  // El campo de dinero, normalizado ANTES de leerlo: pulsando Enter dentro de él no
+  // hay `blur`, y sin esta llamada se enviaba «$123,456 MXN» por «1.234,56».
+  alSalirDelPresupuesto()
+
+  // Los campos PRIMERO. Pedir la verificación antibot a quien no ha escrito nada es
+  // gastar su tiempo y el del servicio para decirle lo que no le faltaba.
+  const falta = faltaAlgunCampo()
+  if (falta) {
+    error.value = falta
+    await avisar()
+    return
+  }
+
   esperandoVerificacion.value = true
   try {
     pedirTurnstile()
@@ -511,7 +672,7 @@ async function enviar() {
   if (!tokenTurnstile.value) {
     error.value = faltaVerificacion()
     contenedorTurnstile.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    avisoError.value?.focus()
+    await avisar()
     return
   }
 
@@ -536,6 +697,9 @@ async function enviar() {
   } catch (e) {
     const err = e as { data?: { message?: string }; message?: string }
     error.value = err.data?.message ?? err.message ?? 'No se pudo enviar. Escríbeme por correo.'
+    // También aquí: un error del servidor sin foco es invisible para quien no ve la
+    // pantalla, y ésta es la rama en la que ni siquiera se intentaba.
+    await avisar()
     // El token es de un solo uso: sin reiniciar, un segundo intento falla siempre
     // aunque el problema original ya esté arreglado. Y el estado vuelve atrás con
     // él: si se queda en `listo` sin token, el siguiente Enviar dice «marca la
@@ -633,6 +797,7 @@ async function enviar() {
               placeholder="una cifra aproximada"
               @input="alEscribirPresupuesto"
               @compositionend="alEscribirPresupuesto"
+              @blur="alSalirDelPresupuesto"
             >
           </div>
         </div>

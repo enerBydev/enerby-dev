@@ -427,6 +427,35 @@ for (const [nombre, jwt] of [
   anota(`jwt ${nombre}`, r.status !== 500, `HTTP ${r.status} (nunca 500)`)
 }
 
+// ── 10 · el 404 que ve un visitante es del SITIO, no de fábrica ───────────────
+//
+// Antes no había `app/error.vue`, así que quien llegaba por un enlace viejo o una
+// URL mal tecleada aterrizaba en la pantalla del framework: en INGLÉS dentro de un
+// documento con lang="es", con «Nuxt» en el título de la pestaña, sin cabecera ni
+// pie y con un único enlace de salida.
+//
+// Se pide con `Accept: text/html` porque Nitro negocia por contenido: sin esa
+// cabecera devuelve JSON, y comprobar el JSON no dice nada de lo que ve una persona.
+{
+  const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/no-existe-esta-pagina`, {
+    headers: { accept: 'text/html' },
+  })
+  const html = await r.text()
+  const salidas = [...new Set(html.match(/href="(\/[a-z/]*)"/g) ?? [])]
+  // Se afirma algo que SOLO tiene la página propia. `!html.includes('Nuxt')` era
+  // cierto en los dos mundos —el framework escribe `__NUXT__` y `_nuxt`, nunca
+  // «Nuxt» con mayúscula— así que borrando `app/error.vue` esta comprobación seguía
+  // en verde: vigilaba exactamente la regresión que no podía ver.
+  anota(
+    '404: es del sitio',
+    r.status === 404 && /Esta página no existe/.test(html) && /Ir al inicio/.test(html),
+    `HTTP ${r.status}`,
+  )
+  anota('404: en español', /lang="es"/.test(html) && /no existe/i.test(html), 'lang y texto')
+  anota('404: da por dónde salir', salidas.length >= 3, `${salidas.length} enlaces`)
+  anota('404: no se indexa', /noindex/.test(html), 'robots noindex')
+}
+
 limpiar()
 console.log(fallos === 0 ? '\nCABLEADO: TODO OK' : `\nCABLEADO: ${fallos} PROBLEMAS`)
 process.exit(fallos === 0 ? 0 : 1)
