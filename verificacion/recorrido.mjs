@@ -451,6 +451,103 @@ if (!BASE.includes('127.0.0.1') && !BASE.includes('localhost')) {
 
   const nav = await chromium.launch()
 
+  // ── 00 · la jerarquía de encabezados no salta niveles ───────────────────────
+  //
+  // Quien navega con lector de pantalla salta entre encabezados para hacerse un mapa
+  // de la página. Un H1 seguido de H3 le dice que esas piezas cuelgan de una sección
+  // que no existe. Medido: /servicios daba H1 → H3×6 → H2, y /portafolio H1 → H3×8.
+  //
+  // Se comprueba en TODAS las páginas y no en una: el arreglo original tocó una de
+  // las tres que tenían el problema, y sin este gate eso no se veía.
+  {
+    const p = await nav.newPage({ viewport: { width: 1440, height: 1000 } })
+    for (const [nombre, ruta] of paginas.map((x) => [x[0], x[1]])) {
+      await p.goto(BASE + ruta, { waitUntil: 'domcontentloaded' }).catch(() => null)
+      await p.waitForTimeout(400)
+      const niveles = await p.$$eval('h1,h2,h3,h4,h5,h6', (hs) =>
+        hs.map((h) => Number(h.tagName.slice(1))),
+      )
+      let salto = ''
+      for (let i = 1; i < niveles.length; i++) {
+        if (niveles[i] - niveles[i - 1] > 1) {
+          salto = `H${niveles[i - 1]} → H${niveles[i]} en la posición ${i}`
+          break
+        }
+      }
+      const bien = niveles.length > 0 && niveles[0] === 1 && !salto
+      if (!bien) fallos++
+      console.log(
+        `${'jerarquia'.padEnd(8)} ${nombre.padEnd(22)} ${bien ? 'OK ' : 'MAL'} ${salto || `H${niveles.join(' H')}`.slice(0, 60)}`,
+      )
+    }
+    await p.close()
+  }
+
+  // ── 0 · el campo de dinero entiende los formatos que la gente escribe ───────
+  //
+  // Medido en producción: «1.234,56» —como lo escribe cualquiera en México o en
+  // España— se convertía en 123.456. Cien veces el presupuesto real, enviado sin que
+  // nada avisara. La ambigüedad no se resuelve por el carácter («1.234» es mil
+  // doscientos en un sitio y uno coma dos en otro) sino por la distancia: tres
+  // dígitos detrás es de millares, uno o dos al final es decimal.
+  {
+    const { p } = await preparar(nav, DOBLE)
+    const campo = p.locator('input.dinero-cifra')
+    for (const [tecleado, esperado] of [
+      ['1.234,56', '1,234'],
+      ['1234,5', '1,234'],
+      ['1.234', '1,234'],
+      ['1,234', '1,234'],
+      ['4654351', '4,654,351'],
+      ['25550', '25,550'],
+    ]) {
+      await campo.fill('')
+      await campo.click()
+      await p.keyboard.type(tecleado, { delay: 12 })
+      await p.locator('form input[type="email"]').first().click() // salir del campo
+      await p.waitForTimeout(120)
+      const visto = await campo.inputValue()
+      anota(`dinero «${tecleado}»`, visto === esperado, `→ «${visto}» (esperado «${esperado}»)`)
+    }
+    await p.close()
+  }
+
+  // ── 0b · con los campos vacíos se nombra EL CAMPO, no la casilla ────────────
+  //
+  // Existe porque este arreglo se dio por hecho una vez y no estaba: el cuerpo del
+  // PR citaba mediciones que el código no producía, y `just ci` salía verde porque
+  // nada lo vigilaba. Un arreglo sin gate es una intención.
+  //
+  // El daño medido: con los tres campos vacíos el único aviso era «Te falta marcar
+  // la casilla» — se le señalaba a la persona lo único que no le faltaba.
+  {
+    const { p, enviados } = await preparar(nav, DOBLE)
+    // `preparar` rellena el formulario, y aquí hace falta VACÍO: es el escenario.
+    for (const campo of ['input[type="text"]', 'input[type="email"]', 'textarea']) {
+      await p.locator(`form ${campo}`).first().fill('')
+    }
+    await p.locator('form input[type="email"]').first().click()
+    await p.waitForTimeout(500)
+    await p.locator('form button[type="submit"]').click()
+    await p.waitForSelector('[data-aviso="error"]', { timeout: 15000 }).catch(() => {})
+    const aviso = await leerAviso(p)
+    anota(
+      'campos vacíos: nombra el campo',
+      /nombre|correo|problema/i.test(aviso) && !/casilla/i.test(aviso),
+      JSON.stringify(aviso.slice(0, 52)),
+    )
+    anota('campos vacíos: no envía', enviados.length === 0, `${enviados.length} envio(s)`)
+
+    // Y el foco va al aviso: sin esto, quien navega con lector pulsa Enviar y no
+    // recibe nada. Medido antes: foco antes = BUTTON, después = BODY.
+    const donde = await p.evaluate(() => {
+      const a = document.activeElement
+      return a?.getAttribute('data-aviso') ?? a?.tagName ?? '?'
+    })
+    anota('el aviso recibe el foco', donde === 'error', `activeElement = ${donde}`)
+    await p.close()
+  }
+
   // ── A · casilla sin marcar: no envía, dice qué falta, y lo dice deprisa ──────
   {
     const { p, enviados } = await preparar(nav, DOBLE)

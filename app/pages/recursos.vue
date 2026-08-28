@@ -47,7 +47,7 @@ useHead({ link: [{ rel: 'canonical', href: urlCanonica('/recursos') }] })
       {{ sitio.recursos.nota }}
     </EncabezadoPagina>
 
-    <Seccion clave="piezas" titulo="">
+    <Seccion clave="piezas" titulo="" titulo-oculto="Las piezas">
       <Revelar class="panel flex flex-col items-start gap-6 p-8 sm:p-12">
         <Icono nombre="nota" class="w-20 text-azul" />
         <div>
