@@ -434,9 +434,19 @@ justamente para que este endpoint público no sea amplificación de logs gratis.
 
 **Y tampoco puede costar 20 MB de parseo.** El cuerpo se bufferizaba y parseaba entero como
 primera instrucción, antes del honeypot, de la validación y de Turnstile: medido, 20 MB se
-parsearon completos y tardaron 1,3 s en ser rechazados por el motivo equivocado. Ahora se mira
-`content-length` primero y se responde 413 en 4 ms. El mayor envío legítimo posible no llega a
-5 KB; el tope está en 64.
+parsearon completos y tardaron 1,3 s en ser rechazados por el motivo equivocado. El mayor
+envío legítimo posible no llega a 5 KB; el tope está en 64.
+
+**El tope cuenta lo que LLEGA, no lo que el cliente declara**, y esa distinción costó una
+revisión. La primera versión solo miraba `content-length` — pero esa cabecera es **opcional en
+HTTP/2 y HTTP/3**. Medido con el mismo cuerpo y dos framings: con `Content-Length`, 413 en
+3 ms; con `Transfer-Encoding: chunked`, **HTTP 200 y fila escrita en la base**, también con 60
+MB. Y el sitio vivo aceptaba un POST HTTP/2 sin la cabecera. Protegía del atacante que se
+autodelata. Ahora se lee el flujo contando bytes y se corta en cuanto pasa del tope.
+
+(La segunda versión tampoco funcionó a la primera: usaba `evento.web?.request?.body`, que no
+existe en este runtime, y el gate lo cazó devolviendo 200. La buena es
+`getRequestWebStream`.)
 
 **El token de Turnstile tiene que haberse resuelto AQUÍ.** `success` no dice dónde: el widget
 admite `localhost` y `127.0.0.1` porque hacen falta para desarrollar, y la sitekey es pública
@@ -468,6 +478,12 @@ framework, su versión exacta y la fecha del despliegue. Solo le sirve a quien b
 vulnerabilidad conocida contra una versión concreta. Se borra tras el build, **y se comprueba
 que se borró**: si Nitro renombra el artefacto, este `rm` dejaría de servir en silencio, que es
 como se pudre una limpieza.
+
+El borrado vive en el script `build` de `package.json`, **no en el `justfile`**. Estuvo en el
+`justfile` y ahí no servía de nada: Cloudflare Pages ejecuta `pnpm install && pnpm run build`,
+no `just` — comprobado consultando el proyecto por API. Y la comprobación del cableado salía
+verde igualmente, porque `cableado` depende de la receta de `just`. Gate verde, producción sin
+arreglar: exactamente la limpieza podrida que el comentario decía estar previniendo.
 
 **Una firma de JWT basura tampoco cuesta un 500.** En `panel.ts`, la cabecera y la carga se
 decodificaban dentro de un `try/catch` y la firma no. Con un `kid` que exista de verdad —el

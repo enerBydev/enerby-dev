@@ -200,7 +200,11 @@ export function hostAceptable(
   if (HOSTS_PROPIOS.includes(hostname)) return true
   // Los previews de Pages son `<hash>.enerbydev.pages.dev`, y sirven el mismo sitio.
   if (hostname.endsWith('.enerbydev.pages.dev')) return true
-  return extra
+  // `extra` viene de una variable de entorno, y Nitro las pasa por `destr`: con
+  // `NUXT_HOSTS_TURNSTILE=1` llega un NÚMERO y `.split` lanza. Medido: cada envío
+  // legítimo devolvía HTTP 500. Una variable mal puesta no puede tumbar el
+  // formulario — es la misma clase de fallo que este archivo existe para matar.
+  return String(extra ?? '')
     .split(',')
     .map((h) => h.trim())
     .filter(Boolean)

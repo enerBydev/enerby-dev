@@ -198,6 +198,12 @@ describe('hostAceptable · dónde se resolvió el reto', () => {
       'enerby.dev.evil.example',
       'pages.dev',
       'enerbydevXpages.dev',
+      // El punto de `.enerbydev.pages.dev` es lo ÚNICO que sostiene la comprobación
+      // del sufijo, y ninguna prueba lo defendía: quitándolo, estos dos pasaban a
+      // aceptarse y las 71 pruebas seguían verdes. Y no son hipotéticos: cualquiera
+      // crea un proyecto de Pages con ese nombre.
+      'malo-enerbydev.pages.dev',
+      'noenerbydev.pages.dev',
     ]) {
       assert.equal(hostAceptable(h, false), false, h)
     }

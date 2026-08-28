@@ -65,10 +65,51 @@ const avisarUnaVez = crearAvisador()
 const CUERPO_MAX = 64 * 1024
 
 export default defineEventHandler(async (evento) => {
-  // El tamaño se mira ANTES de leer nada.
-  const declarado = Number(getRequestHeader(evento, 'content-length') ?? 0)
-  if (declarado > CUERPO_MAX) {
+  // ═══ EL TOPE SE APLICA AL FLUJO, NO A LO QUE EL CLIENTE DECLARE ═══
+  //
+  // La primera versión solo miraba `content-length`. Sin esa cabecera,
+  // `Number(undefined ?? 0)` es 0 y el tope no se aplicaba — y **en HTTP/2 y HTTP/3
+  // esa cabecera es opcional por especificación**. Medido contra workerd con el
+  // mismo cuerpo y dos framings: con `Content-Length`, 413 en 3 ms; con
+  // `Transfer-Encoding: chunked`, HTTP 200 y fila escrita en D1, también con 5, 20,
+  // 30 y 60 MB. Y contra el sitio vivo, un POST HTTP/2 sin `content-length` llegaba
+  // al handler. El tope solo protegía del atacante que se autodelata.
+  const declarado = Number(getRequestHeader(evento, 'content-length'))
+  if (Number.isFinite(declarado) && declarado > CUERPO_MAX) {
     throw createError({ statusCode: 413, message: 'El mensaje es demasiado grande.' })
+  }
+
+  // Y siempre, se cuenta lo que de verdad llega.
+  // `getRequestWebStream` es la utilidad de h3 para esto. `evento.web?.request?.body`
+  // no existe en este runtime: se probó, y el gate lo cazó devolviendo 200.
+  const flujo = getRequestWebStream(evento)
+  let crudo: string | null = null
+  if (flujo) {
+    const lector = flujo.getReader()
+    const trozos: Uint8Array[] = []
+    let total = 0
+    try {
+      for (;;) {
+        const { done, value } = await lector.read()
+        if (done) break
+        if (!value) continue
+        total += value.byteLength
+        if (total > CUERPO_MAX) {
+          await lector.cancel().catch(() => undefined)
+          throw createError({ statusCode: 413, message: 'El mensaje es demasiado grande.' })
+        }
+        trozos.push(value)
+      }
+    } finally {
+      await lector.cancel().catch(() => undefined)
+    }
+    const junto = new Uint8Array(total)
+    let i = 0
+    for (const t of trozos) {
+      junto.set(t, i)
+      i += t.length
+    }
+    crudo = new TextDecoder().decode(junto)
   }
 
   // ═══ UN CUERPO QUE NO ES UN OBJETO NO PUEDE TUMBAR EL ENDPOINT ═══
@@ -83,7 +124,19 @@ export default defineEventHandler(async (evento) => {
   // Y lo peor no es el 500: es que esquivaba por completo el `avisarUnaVez` que
   // existe justamente para que este endpoint público no sea amplificación de logs
   // gratis. Una traza por petición, sin ventana ni deduplicación.
-  const leido = await readBody<Cuerpo>(evento).catch(() => null)
+  // Se parsea lo ya leído; `readBody` solo entra si no hubo flujo que leer (que en
+  // workerd no pasa, pero el tipo lo permite y un `undefined` silencioso aquí sería
+  // volver a abrir la puerta).
+  const leido =
+    crudo !== null
+      ? ((() => {
+          try {
+            return JSON.parse(crudo) as Cuerpo
+          } catch {
+            return null
+          }
+        })() as Cuerpo | null)
+      : await readBody<Cuerpo>(evento).catch(() => null)
   if (!leido || typeof leido !== 'object' || Array.isArray(leido)) {
     throw createError({ statusCode: 400, message: 'El cuerpo del mensaje no es válido.' })
   }

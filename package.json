@@ -6,7 +6,7 @@
   "description": "Portafolio de enerby — Nuxt sobre Cloudflare Pages",
   "scripts": {
     "dev": "nuxt dev",
-    "build": "nuxt build",
+    "build": "nuxt build && rm -f dist/nitro.json && test ! -f dist/nitro.json",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "typecheck": "nuxt typecheck",
