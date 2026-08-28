@@ -108,24 +108,24 @@
       {
         "titulo": "Infraestructura y operación",
         "lineas": [
-          "Cloudflare (Workers, Pages, D1, R2) · Google Cloud · Railway · Oracle Cloud",
+          "Cloudflare · Google Cloud · Railway · AWS",
           "Docker · Podman · Nix · GitHub Actions · Git · SSH",
-          "Linux (Pop!_OS, Ubuntu) · Bases de datos relacionales"
+          "Linux (Pop!_OS, Ubuntu, Ubuntu Server) · Bases de datos relacionales"
         ]
       },
       {
         "titulo": "Diseño digital",
         "lineas": [
-          "Adobe Photoshop · Illustrator · Premiere Pro · After Effects · DaVinci Resolve",
+          "Adobe Photoshop · Illustrator · Premiere Pro · After Effects · DaVinci Resolve · Affinity",
           "UX/UI · Diseño responsive · Identidad visual y logotipos · Motion graphics",
-          "WordPress · Elementor · Diseño de tiendas en línea"
+          "Diseño de tiendas en línea ·Landing Pages · WebApps · Legacy (WordPress · Elementor)"
         ]
       },
       {
         "titulo": "Sistemas técnicos",
         "lineas": [
           "CCTV análogo e IP · Paneles de alarma · Control de acceso · Sistemas AV",
-          "Mantenimiento preventivo y correctivo de PCs · Redes básicas",
+          "Mantenimiento preventivo y correctivo a sistemas de computo · Redes básicas",
           "Diagnóstico de fallas · Multímetro · Lectura de planos eléctricos"
         ]
       }
@@ -148,7 +148,7 @@
         "nota": "En proceso de admisión (convocatoria 2026); pendiente de resultados. Programa con validez oficial (SEP)."
       },
       {
-        "titulo": "Técnico Superior en Desarrollo de Negocios, área Mercadotecnia",
+        "titulo": "Técnico Superior en Desarrollo de Negocios Area Mercadotecnia",
         "centro": "Universidad Tecnológica de Nuevo Laredo (UTNLD)",
         "periodo": "2015 – 2018 (trunca)",
         "nota": "Estudios cursados sin titulación. Materias relevantes: mercadotecnia, publicidad, gestión comercial y emprendimiento."
