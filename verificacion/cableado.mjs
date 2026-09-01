@@ -44,10 +44,19 @@ let peticionesAlDoble = 0
 /** Milisegundos que el doble tarda en contestar. Para medir si el visitante espera. */
 let retraso = 0
 
+/** Lo último que el worker le mandó a Resend. Sirve para mirar el `from` de verdad. */
+let ultimoEnvio = null
+
 const doble = createServer((peticion, respuesta) => {
   peticionesAlDoble++
-  peticion.resume()
+  const trozos = []
+  peticion.on('data', (t) => trozos.push(t))
   peticion.on('end', async () => {
+    try {
+      ultimoEnvio = JSON.parse(Buffer.concat(trozos).toString())
+    } catch {
+      ultimoEnvio = null
+    }
     if (retraso) await esperar(retraso)
     if (fallar) {
       respuesta.writeHead(403, { 'content-type': 'application/json' })
@@ -133,12 +142,12 @@ const anota = (etiqueta, bien, detalle) => {
   console.log(`${'cable'.padEnd(8)} ${etiqueta.padEnd(28)} ${bien ? 'OK ' : 'MAL'} ${detalle}`)
 }
 
-const mandar = async (mensaje) => {
+const mandar = async (mensaje, nombre = 'Cableado') => {
   const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/api/contacto`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      nombre: 'Cableado',
+      nombre,
       correo: 'cableado@example.com',
       mensaje,
       turnstile: 'lo-que-sea-el-secreto-de-prueba-acepta',
@@ -191,6 +200,49 @@ anota(
   'y el log CALLA',
   !/el aviso por correo NO salió/.test(salida),
   /el aviso por correo NO salió/.test(salida) ? 'gritó sin motivo' : 'silencio correcto',
+)
+
+// ── 3.5 · DE QUIÉN parece venir el aviso ─────────────────────────────────────
+//
+// Dos defectos distintos, y los dos solo se ven mirando lo que llega a Resend.
+//
+// El primero es de bandeja: el remitente y el destino eran la MISMA dirección, así
+// que el aviso aparecía como enviado por uno mismo. Ni remitente reconocible, ni
+// forma de ver de un vistazo quién había escrito.
+//
+// El segundo es de seguridad, y lo abre el arreglo del primero: para que la bandeja
+// diga quién escribe hay que meter en la cabecera `From` un nombre que viene de un
+// formulario público. Con `Ana <jefe@banco.com>` sin sanear, el aviso llegaría
+// aparentando venir de un banco.
+//
+// Se comprueba AQUÍ y no solo en las pruebas de `nombreParaCabecera` porque lo que
+// falla es el CABLEADO: la función puede estar perfecta y el endpoint no llamarla.
+// Ya ha pasado en este proyecto — un arreglo entero que no estaba en el código.
+const NOMBRE_HOSTIL = 'Ana <jefe@banco.com>'
+ultimoEnvio = null
+await mandar('Un mensaje para mirar de quién parece venir el aviso.', NOMBRE_HOSTIL)
+await esperar(2500)
+const envio = ultimoEnvio
+anota('el aviso llegó al doble', Boolean(envio), envio ? 'con cuerpo JSON' : 'sin cuerpo legible')
+anota(
+  'el remitente NO es el destino',
+  Boolean(envio) && !String(envio.from).includes(String(envio.to)),
+  `from=${JSON.stringify(envio?.from)} to=${JSON.stringify(envio?.to)}`,
+)
+anota(
+  'el From dice quién escribió',
+  Boolean(envio) && /Ana/.test(String(envio.from)),
+  `from=${JSON.stringify(envio?.from)}`,
+)
+anota(
+  'y NO aparenta otra dirección',
+  Boolean(envio) && !String(envio.from).includes('jefe@banco.com'),
+  String(envio?.from).includes('jefe@banco.com') ? 'SE COLÓ el banco' : 'saneado',
+)
+anota(
+  'responder va a quien escribió',
+  Boolean(envio) && String(envio.reply_to).includes('cableado@example.com'),
+  `reply_to=${JSON.stringify(envio?.reply_to)}`,
 )
 
 // ── 4 · el visitante NO espera al correo ─────────────────────────────────────

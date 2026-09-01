@@ -316,7 +316,21 @@ export default defineEventHandler(async (evento) => {
           clave: config.resendKey,
           // La URL sale de la configuración para poder apuntarla a un doble y probar
           // el CABLEADO en workerd, no solo la función suelta.
-          remitente: `enerby.dev <${config.public.correoAviso}>`,
+          // ── DE QUIÉN PARECE VENIR ────────────────────────────────────────
+          //
+          // Antes el remitente y el destino eran la MISMA dirección, así que el
+          // aviso aparecía en la bandeja como un correo enviado por uno mismo: sin
+          // remitente reconocible, y sin decir de un vistazo quién escribió.
+          //
+          // Ahora sale de un buzón distinto y lleva el nombre de quien escribe.
+          // Ese nombre viene de un formulario público, o sea de un desconocido, y
+          // acaba dentro de una cabecera: va por `nombreParaCabecera`, que quita
+          // los `specials` de RFC 5322. Sin eso, un nombre como
+          // `Ana <jefe@banco.com>` aparentaría otra dirección en el propio From.
+          //
+          // El respaldo no es cosmético: un nombre visible vacío es un 422 de
+          // Resend, y un 422 es un aviso que no llega.
+          remitente: `${nombreParaCabecera(nombre) || 'Formulario'} vía enerby.dev <${config.public.correoRemitente}>`,
           destino: config.public.correoAviso,
           responderA: correo,
           asunto: `[enerby.dev] ${tipo} · ${nombre}`,

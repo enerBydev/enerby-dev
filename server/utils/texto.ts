@@ -45,3 +45,35 @@ const SALTOS_DE_LINEA = /[\r\n\u2028\u2029\u0085]+/g
 export function unaLinea(v: unknown, max: number): string {
   return limpiar(v, max).replace(SALTOS_DE_LINEA, ' ').trim()
 }
+
+/**
+ * Los caracteres que NO pueden ir en el nombre visible de una cabecera `From`.
+ *
+ * Son los `specials` de RFC 5322 más las comillas y la barra invertida. Con `<` y
+ * `>` sueltos se puede aparentar OTRA dirección dentro del propio nombre —
+ * `From: Ana <jefe@banco.com> vía enerby.dev <formulario@enerby.dev>` — y con una
+ * comilla o una coma se rompe el parseo y Resend devuelve 422, o sea que el aviso
+ * no llega y el fallo llega tarde.
+ */
+const ESPECIALES_DE_CABECERA = /[<>()[\]:;@\\,."]/g
+
+/**
+ * Un nombre de persona seguro para el nombre visible de una cabecera de correo.
+ *
+ * El aviso del formulario llega con el nombre de quien escribe en el remitente, para
+ * que la bandeja diga «Ana García vía enerby.dev» en lugar de la propia dirección de
+ * destino. Eso mete texto de un desconocido en una cabecera, así que va saneado:
+ * primero sin saltos de línea (`unaLinea`), después sin los `specials` que dan
+ * significado estructural, y por último acotado.
+ *
+ * Devuelve cadena vacía si no queda nada utilizable. Quien llama decide el respaldo:
+ * un nombre vacío en un `From` es un 422, no un correo feo.
+ */
+export function nombreParaCabecera(v: unknown, max = 60): string {
+  return unaLinea(v, max * 2)
+    .replace(ESPECIALES_DE_CABECERA, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max)
+    .trim()
+}

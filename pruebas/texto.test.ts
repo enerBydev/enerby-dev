@@ -11,7 +11,7 @@
  */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { limpiar, unaLinea } from '../server/utils/texto.ts'
+import { limpiar, nombreParaCabecera, unaLinea } from '../server/utils/texto.ts'
 
 /** Todo lo que un renderizador puede tratar como salto de línea. */
 const SALTOS = ['\n', '\r\n', '\r', '\u2028', '\u2029', '\u0085']
@@ -58,5 +58,50 @@ describe('limpiar', () => {
   it('recorta extremos y longitud', () => {
     assert.equal(limpiar('  hola  ', 80), 'hola')
     assert.equal(limpiar('x'.repeat(99), 10), 'x'.repeat(10))
+  })
+})
+
+describe('nombreParaCabecera', () => {
+  it('un nombre normal pasa reconocible', () => {
+    assert.equal(nombreParaCabecera('Ana García'), 'Ana García')
+    assert.equal(nombreParaCabecera('José-María O Brien'), 'José-María O Brien')
+    assert.equal(nombreParaCabecera('  Rene  Mendoza  '), 'Rene Mendoza')
+  })
+
+  it('no deja aparentar OTRA dirección dentro del nombre', () => {
+    // El ataque concreto: que la bandeja muestre un remitente de confianza.
+    // `From: Ana <jefe@banco.com> vía enerby.dev <formulario@enerby.dev>`
+    const r = nombreParaCabecera('Ana <jefe@banco.com>')
+    assert.ok(!r.includes('<'), r)
+    assert.ok(!r.includes('>'), r)
+    assert.ok(!r.includes('@'), r)
+  })
+
+  it('quita los specials que rompen el parseo de la cabecera', () => {
+    // Cada uno de estos hace que Resend devuelva 422, o sea: aviso que no llega.
+    for (const c of ['<', '>', '(', ')', '[', ']', ':', ';', '@', '\\', ',', '.', '"']) {
+      assert.ok(!nombreParaCabecera(`Ana${c}Lopez`).includes(c), `sobrevivió ${c}`)
+    }
+  })
+
+  it('no deja inyectar cabeceras nuevas con saltos de línea', () => {
+    const r = nombreParaCabecera('Ana\r\nBcc: otro@ejemplo.com')
+    assert.ok(!/[\r\n]/.test(r), r)
+    assert.ok(!r.includes('@'), r)
+  })
+
+  it('acota, para que un nombre kilométrico no reviente la cabecera', () => {
+    assert.ok(nombreParaCabecera('a'.repeat(500)).length <= 60)
+    assert.equal(nombreParaCabecera('ab'.repeat(500), 10).length, 10)
+  })
+
+  it('devuelve vacío cuando no queda nada, para que quien llame ponga respaldo', () => {
+    // Importa de verdad: un nombre visible vacío en un `From` es un 422 de Resend.
+    assert.equal(nombreParaCabecera('@@@'), '')
+    assert.equal(nombreParaCabecera('   '), '')
+    assert.equal(nombreParaCabecera(''), '')
+    for (const v of [undefined, null, 42, {}, []]) {
+      assert.equal(nombreParaCabecera(v), '')
+    }
   })
 })
