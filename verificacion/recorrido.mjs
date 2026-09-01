@@ -266,13 +266,181 @@ for (const nombreMotor of MOTORES) {
     const c = getComputedStyle(p)
     // Un panel de navegación translúcido deja competir dos textos y no se lee ninguno.
     const alfa = c.backgroundColor.match(/[\d.]+\)$/)
+    const caja = p.getBoundingClientRect()
     return {
       opaco: !c.backgroundColor.startsWith('rgba') || Number(alfa?.[0].slice(0, -1)) >= 0.99,
+      // Que sea opaco NO basta: lo que tapa es la CAJA, y la caja puede encogerse
+      // sin que el color cambie. Un `backdrop-filter` en el header —hoy inerte
+      // porque el build tira la declaración sin prefijo, mañana quizá no— lo
+      // convierte en containing block de sus descendientes `fixed`, y el panel
+      // colapsa de 844 px a 136 en los dos motores. Los enlaces se dibujan
+      // entonces FUERA de su propio fondo, encima del contenido de la página:
+      // exactamente lo que el fondo opaco existe para impedir.
+      cubre: Math.round(caja.height) >= innerHeight - 4 && Math.round(caja.width) >= innerWidth - 4,
+      alto: `${Math.round(caja.height)}/${innerHeight}`,
     }
   })
   await mov.screenshot({ path: `${DIR}/${nombreMotor}-movil-menu.png` })
 
-  const okMov = mm.desborde === 0 && errMov.length === 0 && panel.opaco
+  // ── ¿SE PUEDE CERRAR TOCÁNDOLO? ────────────────────────────────────────────
+  //
+  // El defecto que esto caza, medido en producción el 2026-09-01 en los dos
+  // motores: la barra superior tenía z-index `auto` y el panel `z-30`, así que
+  // el panel opaco se pintaba ENCIMA de su propio botón de cerrar.
+  // `elementFromPoint` sobre el centro del botón devolvía `div#menu-movil`.
+  //
+  // En un móvil no hay tecla Escape. La única salida era navegar a otra página.
+  //
+  // Se comprueba en DOS niveles a propósito, porque cada uno falla donde el otro
+  // no llega: quién recibe el toque (responde POR QUÉ) y si el menú se cierra de
+  // verdad (responde QUÉ le pasa a la persona). Un `z-index` correcto con el
+  // manejador roto pasaría el primero y no el segundo.
+  const quienRecibeElToque = () =>
+    mov.evaluate(() => {
+      const b = document.querySelector('button[aria-controls="menu-movil"]')
+      if (!b) return 'no hay botón de menú'
+      const c = b.getBoundingClientRect()
+      const encima = document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2)
+      if (!encima) return 'nada recibe el toque'
+      return b === encima || b.contains(encima)
+        ? ''
+        : `lo tapa ${encima.tagName.toLowerCase()}${encima.id ? `#${encima.id}` : ''}`
+    })
+
+  // Se mide si el PANEL desaparece, no `aria-expanded`. Los dos salen del mismo
+  // `abierto`, así que leer el atributo es leer dos veces la misma variable y no
+  // una observación del producto: con el panel clavado en pantalla por CSS, el
+  // atributo dice `false` y el gate pasaba verde con 844 px de negro encima.
+  const menuCerrado = () => mov.locator('#menu-movil').isHidden()
+
+  // La caja del panel, no solo su color. Se mide DENTRO de probarSalida porque el
+  // colapso que esto vigila —un `backdrop-filter` en el header, que lo convierte en
+  // containing block de sus descendientes `fixed`— solo puede ocurrir con `.cristal`
+  // puesta, o sea con la cabecera CONDENSADA. La medición de más arriba se toma en
+  // scroll 0, que es el único estado donde el defecto NO puede darse: se reintrodujo
+  // ese futuro a mano y el recorrido salió TODO OK con el panel en 390x136.
+  const panelCubre = () =>
+    mov.evaluate(() => {
+      const c = document.getElementById('menu-movil').getBoundingClientRect()
+      return {
+        cubre: Math.round(c.height) >= innerHeight - 4 && Math.round(c.width) >= innerWidth - 4,
+        alto: `${Math.round(c.height)}/${innerHeight}`,
+      }
+    })
+
+  // Los clics que ABREN el menú también van protegidos. Con el defecto real dentro,
+  // el clic no llega, se lanza un TimeoutError sin capturar y el proceso muere: el
+  // primer gate reporta MAL y el resto del recorrido no llega a correr. Es la lección
+  // que este mismo archivo documenta más arriba —«un gate que se rinde a la primera
+  // cubre menos de lo que dice cubrir»— y este PR la había reintroducido.
+  const abrirMenu = async (etiqueta) => {
+    try {
+      await mov.click('button[aria-controls="menu-movil"]', { timeout: 4000 })
+      await mov.waitForTimeout(400)
+    } catch (e) {
+      fallos++
+      console.log(
+        `${nombreMotor.padEnd(8)} ${etiqueta.padEnd(22)} MAL no se pudo abrir (${e.name})`,
+      )
+      return false
+    }
+    if (await mov.locator('#menu-movil').isHidden()) {
+      fallos++
+      console.log(`${nombreMotor.padEnd(8)} ${etiqueta.padEnd(22)} MAL el menú no llegó a abrirse`)
+      return false
+    }
+    return true
+  }
+
+  const probarSalida = async (etiqueta) => {
+    const caja = await panelCubre()
+    const tapado = await quienRecibeElToque()
+    // El `try` envuelve SOLO el clic. Con la aserción dentro, un cambio de API de
+    // Playwright dejaría el gate en rojo permanente acusando al producto de un
+    // defecto que no tiene, y señalando el sitio equivocado.
+    let noLlego = ''
+    try {
+      await mov.click('button[aria-controls="menu-movil"]', { timeout: 4000 })
+    } catch (e) {
+      noLlego = e.name
+    }
+    await mov.waitForTimeout(400)
+    const cierra = !noLlego && (await menuCerrado())
+    const ok = tapado === '' && cierra && caja.cubre
+    if (!ok) fallos++
+    console.log(
+      `${nombreMotor.padEnd(8)} ${etiqueta.padEnd(22)} ${ok ? 'OK ' : 'MAL'} ${tapado || 'el botón recibe el toque'}${cierra ? ' y cierra' : ` y NO cierra${noLlego ? ` (${noLlego})` : ''}`}${caja.cubre ? '' : ` · el panel NO cubre: ${caja.alto}`}`,
+    )
+  }
+
+  await probarSalida('menú móvil: salida')
+
+  // Y con la cabecera condensada, que es como se abre casi siempre en uso real:
+  // ahí es `.cristal` y `py-3`, 61 px de alto en vez de 85, y el botón cae en otro
+  // sitio. El caso de arriba solo mide el menú abierto desde lo alto de la página.
+  await mov.evaluate(() => window.scrollTo(0, 600))
+  await mov.waitForTimeout(300)
+  if (await abrirMenu('menú móvil: ya bajado')) await probarSalida('menú móvil: ya bajado')
+
+  // ── GIRAR EL MÓVIL NO PUEDE CONGELAR LA PÁGINA ─────────────────────────────
+  //
+  // El panel y su botón son `md:hidden`, y el bloqueo de scroll no. Al cruzar las
+  // 48rem desaparecen los dos y el `overflow: hidden` se queda: la página se queda
+  // muerta, sin panel, sin botón y sin nada que lo explique. Medido a 844 px, que
+  // es el ancho horizontal de un iPhone 14; un Pixel 7 son 915 y un 14 Pro Max 932.
+  await abrirMenu('girar no congela')
+  await mov.setViewportSize({ width: 844, height: 390 })
+  await mov.waitForTimeout(400)
+  const trasGirar = await mov.evaluate(() => document.documentElement.style.overflow || '')
+  const okGiro = trasGirar !== 'hidden'
+  if (!okGiro) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'girar no congela'.padEnd(22)} ${okGiro ? 'OK ' : 'MAL'} html.overflow=${JSON.stringify(trasGirar)}`,
+  )
+  await mov.setViewportSize({ width: 390, height: 844 })
+  await mov.evaluate(() => window.scrollTo(0, 0))
+  await mov.waitForTimeout(300)
+
+  // ── TOCAR EL ENLACE DE LA PÁGINA EN LA QUE YA ESTÁS ────────────────────────
+  //
+  // El panel se cerraba por un `watch` sobre `ruta.fullPath`, y si la ruta no
+  // cambia el watcher no dispara: el menú se quedaba abierto sin que pasara nada.
+  // Ya no es una trampa sin salida, pero un elemento de menú que al tocarlo no
+  // produce ningún efecto lee como una web rota.
+  await mov.goto(`${BASE}/portafolio/`, { waitUntil: 'load' })
+  await mov.waitForSelector('#contenido')
+  await mov.waitForTimeout(600)
+  await abrirMenu('enlace de la actual')
+  await mov.locator('#menu-movil a[aria-current="page"]').click()
+  await mov.waitForTimeout(500)
+  const cerroEnLaMisma = await mov.locator('#menu-movil').isHidden()
+  if (!cerroEnLaMisma) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'enlace de la actual'.padEnd(22)} ${cerroEnLaMisma ? 'OK ' : 'MAL'} ${cerroEnLaMisma ? 'cierra igual' : 'el panel se queda abierto'}`,
+  )
+
+  // Y el botón «Hablemos», que es la otra mitad del mismo defecto y se había quedado
+  // sin comprobar. Estando en /contratame#escribir —justo donde ese botón te deja—
+  // el `fullPath` no cambia, así que sin su `@click` el panel se queda abierto.
+  // Sin este caso, la defensa se puede perder en cualquier refactor y nada avisaría.
+  // CON el hash, y no es un detalle: desde `/contratame/` a secas, tocar «Hablemos»
+  // SÍ cambia el `fullPath` (le añade `#escribir`), así que el watcher dispara y el
+  // gate pasaría verde sin el `@click`. El defecto solo aparece estando ya en
+  // `/contratame/#escribir`, que es exactamente donde ese botón te deja.
+  await mov.goto(`${BASE}/contratame/#escribir`, { waitUntil: 'load' })
+  await mov.waitForSelector('#contenido')
+  await mov.waitForTimeout(600)
+  if (await abrirMenu('botón Hablemos')) {
+    await mov.locator('#menu-movil a[href*="contratame"]').last().click()
+    await mov.waitForTimeout(500)
+    const cerroHablemos = await mov.locator('#menu-movil').isHidden()
+    if (!cerroHablemos) fallos++
+    console.log(
+      `${nombreMotor.padEnd(8)} ${'botón Hablemos'.padEnd(22)} ${cerroHablemos ? 'OK ' : 'MAL'} ${cerroHablemos ? 'cierra igual' : 'el panel se queda abierto'}`,
+    )
+  }
+
+  const okMov = mm.desborde === 0 && errMov.length === 0 && panel.opaco && panel.cubre
   if (!okMov) fallos++
   console.log(
     `${nombreMotor.padEnd(8)} ${'móvil'.padEnd(22)} ${okMov ? 'OK ' : 'MAL'}${ajenosMov.length ? ` (+${ajenosMov.length} de terceros)` : ''} ${JSON.stringify({ ...mm, ...panel })} errores=${errMov.length}`,

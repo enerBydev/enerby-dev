@@ -16,6 +16,14 @@
   pantalla, cierra con Escape, devuelve el foco al botón y bloquea el scroll del
   fondo mientras está abierto. Esas cuatro cosas son las que casi siempre faltan.
 
+  Y una quinta que este componente daba por hecha y NO cumplía: que se pueda
+  cerrar TOCÁNDOLO. El panel se pintaba encima de su propio botón de cerrar, así
+  que en un móvil —donde no hay tecla Escape— el menú no tenía salida ninguna.
+  Lo que lo impide ahora es el `relative z-50` de la barra, y hay un gate en
+  `verificacion/recorrido.mjs` que lo comprueba tocando de verdad. Ese gate lo corre
+  `just antes-de-subir`, NO el CI de GitHub: levanta dos navegadores y el gate barato
+  tiene que seguir siéndolo. O sea que protege el despliegue, no el merge.
+
   Su fondo es OPACO, no translúcido. Con transparencia se veía el titular de la
   portada por detrás de los enlaces del menú y los dos textos competían: ninguno
   se leía. Un panel de navegación no gana nada dejando ver lo que tapa.
@@ -41,14 +49,30 @@ function cerrar() {
   botonMenu.value?.focus()
 }
 
+// Girar el móvil a horizontal cruza el breakpoint, y ahí el panel y su botón son
+// `md:hidden`: desaparecen los dos y el scroll se queda bloqueado. La página queda
+// muerta, sin nada visible que lo explique. Medido a 844 px —el ancho horizontal de
+// un iPhone 14— con `abierto` en `true`: panel `none`, botón `none`,
+// `html.overflow` en `hidden` y la rueda sin efecto.
+//
+// El umbral sale de `matchMedia` con las mismas 48rem que usa Tailwind, no de un
+// 768 escrito a mano en un segundo sitio que luego se desincroniza.
+const yaNoEsMovil = ref<MediaQueryList | null>(null)
+function alCambiarAncho(e: MediaQueryListEvent) {
+  if (e.matches) abierto.value = false
+}
+
 onMounted(() => {
   alScroll()
   window.addEventListener('scroll', alScroll, { passive: true })
   window.addEventListener('keydown', alTeclado)
+  yaNoEsMovil.value = window.matchMedia('(min-width: 48rem)')
+  yaNoEsMovil.value.addEventListener('change', alCambiarAncho)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', alScroll)
   window.removeEventListener('keydown', alTeclado)
+  yaNoEsMovil.value?.removeEventListener('change', alCambiarAncho)
   document.documentElement.style.removeProperty('overflow')
 })
 
@@ -75,7 +99,16 @@ const activa = (a: string) => (a === '/' ? ruta.path === '/' : ruta.path.startsW
     class="fixed inset-x-0 top-0 z-40 transition-[background-color,border-color,padding] duration-300"
     :class="desplazado ? 'cristal border-b border-filete-suave py-3' : 'border-b border-transparent py-6'"
   >
-    <div class="mx-auto flex w-full max-w-6xl items-center justify-between gap-6 px-5 sm:px-8">
+    <!--
+        `relative z-50` no es decoración: sin él esta barra tiene z-index `auto` y el
+        panel de abajo (`z-30`, opaco, a pantalla completa) se pinta ENCIMA de su
+        propio botón de cerrar. Medido en los dos motores: `elementFromPoint` sobre
+        el centro del botón devolvía `div#menu-movil`, y el clic no llegaba nunca.
+        En un móvil, donde no hay Escape, eso deja el menú sin ninguna salida.
+      -->
+      <div
+        class="relative z-50 mx-auto flex w-full max-w-6xl items-center justify-between gap-6 px-5 sm:px-8"
+      >
       <!-- La marca lleva a la portada. Siempre, en todo sitio, sin excepción. -->
       <NuxtLink to="/" class="group flex items-center gap-3" :aria-label="`${perfil.alias} — inicio`">
         <GlifoX
@@ -128,10 +161,18 @@ const activa = (a: string) => (a === '/' ? ruta.path === '/' : ruta.path.startsW
       <nav aria-label="Principal, móvil">
         <ul class="flex flex-col">
           <li v-for="(e, i) in navegacion" :key="e.a" class="border-b border-filete-suave">
+            <!--
+              Cierra en el propio clic y no solo por el `watch` de la ruta: tocar el
+              enlace de la página en la que YA estás no cambia `fullPath`, así que el
+              watcher no dispara y el panel se queda abierto sin que pase nada. Un
+              elemento de menú que al tocarlo no hace nada lee como una web rota.
+              El watcher sigue, como red para las navegaciones de atrás/adelante.
+            -->
             <NuxtLink
               :to="e.a"
               class="flex items-baseline justify-between gap-4 py-5"
               :aria-current="activa(e.a) ? 'page' : undefined"
+              @click="abierto = false"
             >
               <span
                 class="text-2xl font-light tracking-tight"
@@ -142,8 +183,16 @@ const activa = (a: string) => (a === '/' ? ruta.path === '/' : ruta.path.startsW
           </li>
         </ul>
       </nav>
+      <!--
+        El `@click` va en el BOTÓN, no en el div. Estando ya en /contratame#escribir
+        —que es justo donde deja este botón— el `fullPath` no cambia y el watcher no
+        dispara, así que sin esto el panel se queda abierto sin que pase nada. Pero
+        en el div envolvente se disparaba de más: el div ocupa los 342 px de ancho
+        del panel y el botón acaba en 167, así que tocar el hueco de la derecha
+        —abajo, justo donde cae el pulgar— cerraba el menú sin ir a ningún sitio.
+      -->
       <div class="mt-10">
-        <Boton a="/contratame#escribir" tipo="señal">Hablemos</Boton>
+        <Boton a="/contratame#escribir" tipo="señal" @click="abierto = false">Hablemos</Boton>
       </div>
       <p class="etiqueta mt-auto pt-10">{{ perfil.ubicacion }}</p>
     </div>
