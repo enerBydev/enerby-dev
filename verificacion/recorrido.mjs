@@ -266,8 +266,18 @@ for (const nombreMotor of MOTORES) {
     const c = getComputedStyle(p)
     // Un panel de navegación translúcido deja competir dos textos y no se lee ninguno.
     const alfa = c.backgroundColor.match(/[\d.]+\)$/)
+    const caja = p.getBoundingClientRect()
     return {
       opaco: !c.backgroundColor.startsWith('rgba') || Number(alfa?.[0].slice(0, -1)) >= 0.99,
+      // Que sea opaco NO basta: lo que tapa es la CAJA, y la caja puede encogerse
+      // sin que el color cambie. Un `backdrop-filter` en el header —hoy inerte
+      // porque el build tira la declaración sin prefijo, mañana quizá no— lo
+      // convierte en containing block de sus descendientes `fixed`, y el panel
+      // colapsa de 844 px a 136 en los dos motores. Los enlaces se dibujan
+      // entonces FUERA de su propio fondo, encima del contenido de la página:
+      // exactamente lo que el fondo opaco existe para impedir.
+      cubre: Math.round(caja.height) >= innerHeight - 4 && Math.round(caja.width) >= innerWidth - 4,
+      alto: `${Math.round(caja.height)}/${innerHeight}`,
     }
   })
   await mov.screenshot({ path: `${DIR}/${nombreMotor}-movil-menu.png` })
@@ -373,7 +383,7 @@ for (const nombreMotor of MOTORES) {
     `${nombreMotor.padEnd(8)} ${'enlace de la actual'.padEnd(22)} ${cerroEnLaMisma ? 'OK ' : 'MAL'} ${cerroEnLaMisma ? 'cierra igual' : 'el panel se queda abierto'}`,
   )
 
-  const okMov = mm.desborde === 0 && errMov.length === 0 && panel.opaco
+  const okMov = mm.desborde === 0 && errMov.length === 0 && panel.opaco && panel.cubre
   if (!okMov) fallos++
   console.log(
     `${nombreMotor.padEnd(8)} ${'móvil'.padEnd(22)} ${okMov ? 'OK ' : 'MAL'}${ajenosMov.length ? ` (+${ajenosMov.length} de terceros)` : ''} ${JSON.stringify({ ...mm, ...panel })} errores=${errMov.length}`,
