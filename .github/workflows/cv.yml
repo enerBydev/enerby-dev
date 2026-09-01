@@ -36,6 +36,14 @@ on:
       - "app/data/proyectos.ts"
       - "app/data/contrato-proyecto.ts"
       - "app/components/HojaCV.vue"
+      # Y lo que decide CÓMO se imprime, que no se alcanza desde los imports de la
+      # hoja y sin embargo cambia el PDF: el layout esconde del papel lo que no se
+      # imprime, `main.css` trae el `@media print` sin el cual el CV salía con un
+      # marco negro, y las dos páginas son literalmente lo que se imprime.
+      - "app/layouts/hoja.vue"
+      - "app/assets/css/main.css"
+      - "app/pages/cv/index.vue"
+      - "app/pages/cv/en.vue"
       - "verificacion/cv.mjs"
   # También a mano, para regenerar tras un cambio de maquetación.
   workflow_dispatch:

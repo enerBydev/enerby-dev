@@ -47,17 +47,42 @@ describe('el panel no puede borrar lo que no entiende', () => {
   })
 
   it('el endpoint del panel sirve las CRUDAS, no las filtradas', () => {
-    // Es la línea concreta que producía la pérdida. Revertirla pone esto en rojo.
+    // Es la línea concreta que producía la pérdida.
     assert.match(
       endpoint,
       /proyectos:\s*proyectosCrudos/,
       'contenido.get.ts volvió a servir la lista filtrada: publicar borrará lo que no valide',
     )
-    assert.doesNotMatch(
-      endpoint,
-      /import \{ proyectos \}/,
-      'contenido.get.ts importa la lista ya filtrada',
+
+    // Y se mira el SÍMBOLO IMPORTADO, no el nombre local. Una revisión rodeó la
+    // versión anterior cambiando una palabra:
+    //     import { proyectos as proyectosCrudos } from '…/proyectos'
+    // El `proyectos: proyectosCrudos` de abajo seguía casando, `vue-tsc` no tenía
+    // nada que objetar, y el endpoint volvía a servir la lista filtrada con la
+    // prueba en verde. Un gate que se esquiva con un alias no es un gate.
+    const lineasImport = endpoint.split('\n').filter((l) => l.startsWith('import '))
+    const importaFiltrada = lineasImport.some((l) =>
+      /\{[^}]*\bproyectos\b(?!Crudos)[^}]*\}/.test(l),
     )
+    assert.equal(
+      importaFiltrada,
+      false,
+      `contenido.get.ts importa la lista ya filtrada: ${lineasImport.join(' | ')}`,
+    )
+  })
+
+  it('y el CABLEADO lo comprueba además por comportamiento', () => {
+    // Las dos capas hacen falta y ninguna sustituye a la otra, que es la misma
+    // división que este repo ya documenta entre `just estilos` y `just recorrido`:
+    //
+    //   esta prueba          caza la REGRESIÓN de código, hoy, con el archivo sano.
+    //   el gate del cableado caza el DAÑO real —que falte una ficha— pero solo
+    //                        muerde si alguna es inválida, que hoy no lo es.
+    //
+    // Decirlo importa: sin esta línea, el verde del cableado se leería como
+    // cobertura de algo que hoy no puede fallar.
+    const cableado = readFileSync(new URL('verificacion/cableado.mjs', raiz), 'utf8')
+    assert.match(cableado, /el panel carga TODAS las fichas del archivo/)
   })
 
   it('pero lo que se PINTA sigue estando validado', () => {

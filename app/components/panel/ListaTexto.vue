@@ -24,26 +24,26 @@ const contenedor = ref<HTMLElement | null>(null)
 
 function mover(i: number, delta: number) {
   const j = i + delta
-  if (j < 0 || j >= modelo.value.length) return
-  const copia = [...modelo.value]
+  if (j < 0 || j >= (modelo.value ?? []).length) return
+  const copia = [...(modelo.value ?? [])]
   const [x] = copia.splice(i, 1)
   copia.splice(j, 0, x as string)
   modelo.value = copia
 }
 
 async function anadir() {
-  modelo.value = [...modelo.value, '']
+  modelo.value = [...(modelo.value ?? []), '']
   await nextTick()
   const campos = contenedor.value?.querySelectorAll<HTMLElement>('.control')
   campos?.[campos.length - 1]?.focus()
 }
 
 function quitar(i: number) {
-  modelo.value = modelo.value.filter((_, k) => k !== i)
+  modelo.value = (modelo.value ?? []).filter((_, k) => k !== i)
 }
 
 function actualizar(i: number, valor: string) {
-  modelo.value = modelo.value.map((v, k) => (k === i ? valor : v))
+  modelo.value = (modelo.value ?? []).map((v, k) => (k === i ? valor : v))
 }
 </script>
 
