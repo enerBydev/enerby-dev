@@ -183,8 +183,16 @@ const activa = (a: string) => (a === '/' ? ruta.path === '/' : ruta.path.startsW
           </li>
         </ul>
       </nav>
-      <div class="mt-10" @click="abierto = false">
-        <Boton a="/contratame#escribir" tipo="señal">Hablemos</Boton>
+      <!--
+        El `@click` va en el BOTÓN, no en el div. Estando ya en /contratame#escribir
+        —que es justo donde deja este botón— el `fullPath` no cambia y el watcher no
+        dispara, así que sin esto el panel se queda abierto sin que pase nada. Pero
+        en el div envolvente se disparaba de más: el div ocupa los 342 px de ancho
+        del panel y el botón acaba en 167, así que tocar el hueco de la derecha
+        —abajo, justo donde cae el pulgar— cerraba el menú sin ir a ningún sitio.
+      -->
+      <div class="mt-10">
+        <Boton a="/contratame#escribir" tipo="señal" @click="abierto = false">Hablemos</Boton>
       </div>
       <p class="etiqueta mt-auto pt-10">{{ perfil.ubicacion }}</p>
     </div>

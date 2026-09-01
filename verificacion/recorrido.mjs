@@ -313,7 +313,47 @@ for (const nombreMotor of MOTORES) {
   // atributo dice `false` y el gate pasaba verde con 844 px de negro encima.
   const menuCerrado = () => mov.locator('#menu-movil').isHidden()
 
+  // La caja del panel, no solo su color. Se mide DENTRO de probarSalida porque el
+  // colapso que esto vigila —un `backdrop-filter` en el header, que lo convierte en
+  // containing block de sus descendientes `fixed`— solo puede ocurrir con `.cristal`
+  // puesta, o sea con la cabecera CONDENSADA. La medición de más arriba se toma en
+  // scroll 0, que es el único estado donde el defecto NO puede darse: se reintrodujo
+  // ese futuro a mano y el recorrido salió TODO OK con el panel en 390x136.
+  const panelCubre = () =>
+    mov.evaluate(() => {
+      const c = document.getElementById('menu-movil').getBoundingClientRect()
+      return {
+        cubre: Math.round(c.height) >= innerHeight - 4 && Math.round(c.width) >= innerWidth - 4,
+        alto: `${Math.round(c.height)}/${innerHeight}`,
+      }
+    })
+
+  // Los clics que ABREN el menú también van protegidos. Con el defecto real dentro,
+  // el clic no llega, se lanza un TimeoutError sin capturar y el proceso muere: el
+  // primer gate reporta MAL y el resto del recorrido no llega a correr. Es la lección
+  // que este mismo archivo documenta más arriba —«un gate que se rinde a la primera
+  // cubre menos de lo que dice cubrir»— y este PR la había reintroducido.
+  const abrirMenu = async (etiqueta) => {
+    try {
+      await mov.click('button[aria-controls="menu-movil"]', { timeout: 4000 })
+      await mov.waitForTimeout(400)
+    } catch (e) {
+      fallos++
+      console.log(
+        `${nombreMotor.padEnd(8)} ${etiqueta.padEnd(22)} MAL no se pudo abrir (${e.name})`,
+      )
+      return false
+    }
+    if (await mov.locator('#menu-movil').isHidden()) {
+      fallos++
+      console.log(`${nombreMotor.padEnd(8)} ${etiqueta.padEnd(22)} MAL el menú no llegó a abrirse`)
+      return false
+    }
+    return true
+  }
+
   const probarSalida = async (etiqueta) => {
+    const caja = await panelCubre()
     const tapado = await quienRecibeElToque()
     // El `try` envuelve SOLO el clic. Con la aserción dentro, un cambio de API de
     // Playwright dejaría el gate en rojo permanente acusando al producto de un
@@ -326,10 +366,10 @@ for (const nombreMotor of MOTORES) {
     }
     await mov.waitForTimeout(400)
     const cierra = !noLlego && (await menuCerrado())
-    const ok = tapado === '' && cierra
+    const ok = tapado === '' && cierra && caja.cubre
     if (!ok) fallos++
     console.log(
-      `${nombreMotor.padEnd(8)} ${etiqueta.padEnd(22)} ${ok ? 'OK ' : 'MAL'} ${tapado || 'el botón recibe el toque'}${cierra ? ' y cierra' : ` y NO cierra${noLlego ? ` (${noLlego})` : ''}`}`,
+      `${nombreMotor.padEnd(8)} ${etiqueta.padEnd(22)} ${ok ? 'OK ' : 'MAL'} ${tapado || 'el botón recibe el toque'}${cierra ? ' y cierra' : ` y NO cierra${noLlego ? ` (${noLlego})` : ''}`}${caja.cubre ? '' : ` · el panel NO cubre: ${caja.alto}`}`,
     )
   }
 
@@ -340,9 +380,7 @@ for (const nombreMotor of MOTORES) {
   // sitio. El caso de arriba solo mide el menú abierto desde lo alto de la página.
   await mov.evaluate(() => window.scrollTo(0, 600))
   await mov.waitForTimeout(300)
-  await mov.click('button[aria-controls="menu-movil"]')
-  await mov.waitForTimeout(400)
-  await probarSalida('menú móvil: ya bajado')
+  if (await abrirMenu('menú móvil: ya bajado')) await probarSalida('menú móvil: ya bajado')
 
   // ── GIRAR EL MÓVIL NO PUEDE CONGELAR LA PÁGINA ─────────────────────────────
   //
@@ -350,8 +388,7 @@ for (const nombreMotor of MOTORES) {
   // 48rem desaparecen los dos y el `overflow: hidden` se queda: la página se queda
   // muerta, sin panel, sin botón y sin nada que lo explique. Medido a 844 px, que
   // es el ancho horizontal de un iPhone 14; un Pixel 7 son 915 y un 14 Pro Max 932.
-  await mov.click('button[aria-controls="menu-movil"]')
-  await mov.waitForTimeout(300)
+  await abrirMenu('girar no congela')
   await mov.setViewportSize({ width: 844, height: 390 })
   await mov.waitForTimeout(400)
   const trasGirar = await mov.evaluate(() => document.documentElement.style.overflow || '')
@@ -373,8 +410,7 @@ for (const nombreMotor of MOTORES) {
   await mov.goto(`${BASE}/portafolio/`, { waitUntil: 'load' })
   await mov.waitForSelector('#contenido')
   await mov.waitForTimeout(600)
-  await mov.click('button[aria-controls="menu-movil"]')
-  await mov.waitForTimeout(300)
+  await abrirMenu('enlace de la actual')
   await mov.locator('#menu-movil a[aria-current="page"]').click()
   await mov.waitForTimeout(500)
   const cerroEnLaMisma = await mov.locator('#menu-movil').isHidden()
@@ -382,6 +418,27 @@ for (const nombreMotor of MOTORES) {
   console.log(
     `${nombreMotor.padEnd(8)} ${'enlace de la actual'.padEnd(22)} ${cerroEnLaMisma ? 'OK ' : 'MAL'} ${cerroEnLaMisma ? 'cierra igual' : 'el panel se queda abierto'}`,
   )
+
+  // Y el botón «Hablemos», que es la otra mitad del mismo defecto y se había quedado
+  // sin comprobar. Estando en /contratame#escribir —justo donde ese botón te deja—
+  // el `fullPath` no cambia, así que sin su `@click` el panel se queda abierto.
+  // Sin este caso, la defensa se puede perder en cualquier refactor y nada avisaría.
+  // CON el hash, y no es un detalle: desde `/contratame/` a secas, tocar «Hablemos»
+  // SÍ cambia el `fullPath` (le añade `#escribir`), así que el watcher dispara y el
+  // gate pasaría verde sin el `@click`. El defecto solo aparece estando ya en
+  // `/contratame/#escribir`, que es exactamente donde ese botón te deja.
+  await mov.goto(`${BASE}/contratame/#escribir`, { waitUntil: 'load' })
+  await mov.waitForSelector('#contenido')
+  await mov.waitForTimeout(600)
+  if (await abrirMenu('botón Hablemos')) {
+    await mov.locator('#menu-movil a[href*="contratame"]').last().click()
+    await mov.waitForTimeout(500)
+    const cerroHablemos = await mov.locator('#menu-movil').isHidden()
+    if (!cerroHablemos) fallos++
+    console.log(
+      `${nombreMotor.padEnd(8)} ${'botón Hablemos'.padEnd(22)} ${cerroHablemos ? 'OK ' : 'MAL'} ${cerroHablemos ? 'cierra igual' : 'el panel se queda abierto'}`,
+    )
+  }
 
   const okMov = mm.desborde === 0 && errMov.length === 0 && panel.opaco && panel.cubre
   if (!okMov) fallos++
