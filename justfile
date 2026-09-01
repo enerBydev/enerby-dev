@@ -172,11 +172,21 @@ cableado: build
     # La base local se crea con el esquema VERSIONADO, no a mano: si el esquema del
     # repo se desincroniza del de producción, esto falla y se nota aquí.
     pnpm exec wrangler d1 execute enerby-contacto --local --file esquema/001-mensajes.sql >/dev/null
+    # Y se marca como base de PREVIEW, que es lo que el centinela de
+    # `server/utils/entorno.ts` exige para dejar escribir fuera de producción. El
+    # valor no puede ir en el esquema: ese fichero lo comparten las dos bases.
+    pnpm exec wrangler d1 execute enerby-contacto --local --command \
+      "INSERT INTO meta (clave, valor) VALUES ('entorno','preview') ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor" >/dev/null
     trap 'fuser -k 8788/tcp 8123/tcp 2>/dev/null || true' EXIT
     node verificacion/cableado.mjs
 
 # Construye, sirve y recorre en un solo comando. Lo que se ejecuta antes de subir.
-antes-de-subir: build cableado
+# `ci` va DELANTE, y no es cosmético: sin él este verbo construía y recorría sin
+# haber pasado lint, tipos ni pruebas. Dos PR salieron con el lint roto y el CI murió
+# en su primer verbo, así que typecheck, probar, secretos y build no llegaron a
+# correr NUNCA en ellos — y el local había dicho «TODO OK». Un verbo que se llama
+# «antes de subir» y no corre el gate es una promesa falsa.
+antes-de-subir: ci cableado
     #!/usr/bin/env bash
     set -euo pipefail
     fuser -k 8099/tcp 2>/dev/null || true

@@ -85,6 +85,74 @@ lo medible desde fuera es que 1.2 y 1.3 responden 200 y que se negocia 1.3.
 
 ---
 
+## Preview tiene su propia base (2026-09-01)
+
+Hasta ese día, preview y producción compartían el `database_id` de D1. Como cada push
+a **cualquier** rama publica un `*.enerbydev.pages.dev` en vivo con el formulario
+funcionando, una rama a medias escribía en el registro real de mensajes de clientes —
+y una vez dentro, una fila de prueba es indistinguible de una de verdad.
+
+Ahora hay `enerby-contacto-preview` (`22fd0769-…`), con el esquema aplicado desde el
+mismo `esquema/001-mensajes.sql`, y el binding del entorno preview apuntado a ella.
+Declarado en `wrangler.toml`, no solo en la consola.
+
+**Verificado por escritura, no por configuración:** con el secreto de prueba de
+Turnstile puesto temporalmente en preview, un POST al host de preview devolvió 200 y
+la fila apareció en la base de preview (0 → 1) mientras producción se quedaba en 3.
+Después se restauró el secreto real.
+
+### El arreglo se deshizo solo, y por qué
+
+Dieciséis minutos después de apuntar preview a su base, un push a otra rama lo
+devolvió a `da82be93`. No fue un descuido: es cómo funciona Pages.
+
+**La configuración del proyecto se deriva del `wrangler.toml` de la rama que se
+construye, en cada build.** Una rama que no declare `[env.preview]` cae al bloque de
+nivel superior —que es producción— y de paso sobrescribe la configuración guardada
+del proyecto. Con `preview_deployment_setting: "all"`, *toda* rama se publica, así
+que basta con empujar cualquiera de las antiguas para revertirlo.
+
+Es decir: **declararlo en `wrangler.toml` protege solo a la rama que lo lleva.**
+
+Lo que sí se queda hecho es el centinela de `server/utils/entorno.ts`: cada base
+lleva una fila `meta(entorno)` y el endpoint se niega a escribir si no cuadra con el
+host que atiende. Fuera de producción falla cerrado —incluida la base sin marcar—; en
+producción no, porque tumbar el formulario real por un centinela sería peor que el
+problema que evita. Eso ningún push lo puede deshacer.
+
+---
+
+### Dos cosas que cuestan una hora si no están escritas
+
+**Con un `wrangler.toml` en el repo, la API no puede escribir un `plain_text`.** Se
+puso `NUXT_HOSTS_TURNSTILE` con `type: "plain_text"`, la API respondió
+`success: true`, y la variable **no aparecía** al releer. Con `secret_text` se guardó
+a la primera.
+
+No es un bug de la API: es que el fichero de configuración manda. Y la regla es de
+**categoría, no de campo declarado**: con un fichero presente, Pages congela toda la
+clase de campos que ese fichero *puede* declarar —`vars` entre ellos—, los declare o
+no. Por eso la escritura se descartó **aunque este `wrangler.toml` no tenga ninguna
+sección `[vars]`**. Los secretos no son de esa clase, y por eso sí se guardan.
+
+Decirlo como «los campos que el fichero declara» sonaba razonable y predecía justo lo
+contrario de lo medido dos párrafos antes. Es la misma regla que hizo que el binding
+de D1 se revirtiera solo (ver arriba).
+
+**La consecuencia práctica:** una variable NO secreta va en `[vars]` y
+`[env.preview.vars]` del `wrangler.toml`, no por API. Meterla como `secret_text` para
+que «se quede» funciona, y es exactamente el atajo que hay que no tomar. Y en
+cualquier caso: **releer siempre después de escribir**, porque el `success` no
+garantiza nada.
+
+**Para probar el formulario en un preview hacen falta DOS variables, no una.** Con el
+secreto de prueba de Turnstile, `siteverify` responde `hostname: "example.com"`, y la
+comprobación de host del endpoint lo rechaza con razón. Hay que poner también
+`NUXT_HOSTS_TURNSTILE=example.com`. Las dos se quitan al terminar: el secreto de
+prueba deja el endpoint sin antibot en un host público.
+
+---
+
 ## Lo que estaba puesto antes y sigue igual
 
 | | |

@@ -269,18 +269,17 @@ export default defineEventHandler(async (evento) => {
   }
 
   // ── 2. Guardar ─────────────────────────────────────────────────────────────
-  if (!entorno.CONTACTO) {
-    throw createError({
-      statusCode: 503,
-      message: 'El formulario no está disponible ahora mismo. Escríbeme por correo.',
-    })
-  }
+  //
+  // La base se PIDE, no se coge del entorno: `baseParaEscribir` comprueba que este
+  // despliegue puede escribir en ella y lanza el 503 si no. Ver `utils/entorno.ts`.
+  const base = await baseParaEscribir(evento, entorno.CONTACTO)
 
   const creado = new Date().toISOString()
-  await entorno.CONTACTO.prepare(
-    `INSERT INTO mensajes (creado, nombre, correo, empresa, tipo, plazo, presupuesto, mensaje, origen, ip_pais)
+  await base
+    .prepare(
+      `INSERT INTO mensajes (creado, nombre, correo, empresa, tipo, plazo, presupuesto, mensaje, origen, ip_pais)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  )
+    )
     .bind(
       creado,
       nombre,

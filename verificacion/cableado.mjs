@@ -26,13 +26,16 @@
  * secreto de prueba lo resuelve Cloudflare sin red—.
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { createServer } from 'node:http'
+import { createServer, request as peticionHttp } from 'node:http'
 import { setTimeout as esperar } from 'node:timers/promises'
 
 const PUERTO_DOBLE = 8123
 const PUERTO_WORKER = 8788
 /** El equipo de Access de este sitio. Su JWKS es público a propósito. */
 const DOMINIO_ACCESS = 'green-scene-ee00.cloudflareaccess.com'
+/** Bearer de panel solo para esta corrida. En producción `panelToken` va vacío. */
+const TOKEN_DE_PANEL = 'token-de-cableado-solo-para-esta-corrida'
+
 /** Clave de prueba de Turnstile que SIEMPRE acepta. Es pública y documentada. */
 const SECRETO_QUE_ACEPTA = '1x0000000000000000000000000000000AA'
 
@@ -89,6 +92,11 @@ const worker = spawn(
     'NUXT_HOSTS_TURNSTILE=example.com',
     '--binding',
     `NUXT_RESEND_URL=http://127.0.0.1:${PUERTO_DOBLE}/`,
+    '--binding',
+    // Sin esto, el gate del panel de más abajo choca con Access (401) ANTES de
+    // llegar a la puerta de escritura, y pasaría verde con la puerta quitada: sería
+    // decoración. Con el bearer entra de verdad y lo que responde es el centinela.
+    `NUXT_PANEL_TOKEN=${TOKEN_DE_PANEL}`,
   ],
   { stdio: ['ignore', 'pipe', 'pipe'] },
 )
@@ -507,6 +515,157 @@ for (const [nombre, jwt] of [
     `se guardó «${guardado}» (se eligió «web»)`,
   )
 }
+
+// ── N · EL CENTINELA DE BASE: un preview NO escribe en la de producción ──────
+//
+// Este es el gate del hallazgo más serio de todos, y el único que no se puede
+// arreglar con configuración. El entorno preview de Pages compartía `database_id`
+// con producción; se separó por API y en `wrangler.toml`, y SE DESHIZO SOLO
+// dieciséis minutos después, al empujar otra rama. Pages deriva la configuración
+// del `wrangler.toml` de la rama que construye, así que cualquier rama que no
+// declare `[env.preview]` devuelve preview a la base real.
+//
+// Lo único que ningún push puede deshacer es que la BASE diga quién es. Aquí se
+// comprueba en workerd de verdad, con el host `127.0.0.1` —que no es producción—
+// y cambiando la marca de la base debajo del worker.
+const marcar = (valor) =>
+  spawnSync(
+    'pnpm',
+    [
+      'exec',
+      'wrangler',
+      'd1',
+      'execute',
+      'enerby-contacto',
+      '--local',
+      '--command',
+      `INSERT INTO meta (clave,valor) VALUES ('entorno','${valor}') ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor`,
+    ],
+    { encoding: 'utf8' },
+  ).status === 0
+
+// La base marcada como la de PRODUCCIÓN, atendiendo en un host que no lo es.
+anota('se pudo marcar la base', marcar('produccion'), 'meta.entorno = produccion')
+salida = ''
+const contraProduccion = await mandar('Un preview intentando escribir en la base real.')
+// `wrangler pages dev` vuelca el log del worker con retraso: sin esperar, la
+// comprobación de abajo mide el buffer vacío y no el silencio del código.
+await esperar(2000)
+anota(
+  'un preview NO escribe en producción',
+  contraProduccion.estado === 503,
+  `HTTP ${contraProduccion.estado} (503 esperado, NUNCA 200)`,
+)
+anota(
+  'y el log DICE cuál de los dos casos es',
+  /NO se escribió: un despliegue de preview/.test(salida),
+  /NO se escribió/.test(salida) ? 'motivo presente' : 'calló',
+)
+
+// Y con la marca correcta vuelve a escribir: un centinela que bloquea siempre
+// pasaría la prueba de arriba sin servir para nada.
+marcar('preview')
+const contraPreview = await mandar('El mismo preview contra su propia base.')
+anota(
+  'y con su propia base sí escribe',
+  contraPreview.estado === 200,
+  `HTTP ${contraPreview.estado}`,
+)
+
+// ── LA RAMA DE PRODUCCIÓN, QUE ES LA QUE MÁS DAÑO PUEDE HACER ────────────────
+//
+// Todo lo de arriba manda a `127.0.0.1`, que nunca es producción: ninguna
+// comprobación ejercitaba `esProduccion === true`. Y esa es justo la propiedad que
+// el diseño declara más importante — «tumbar el formulario real por un centinela
+// sería peor que el problema que evita». Se midió: cambiando la detección de host
+// a `false`, o sea con producción sin reconocerse a sí misma y TODO visitante
+// recibiendo 503, `just cableado` decía «TODO OK» y `just probar` 103/103.
+//
+// Hace falta `node:http` porque `fetch` no deja fijar la cabecera `Host`.
+const comoProduccion = (mensaje) =>
+  new Promise((listo) => {
+    const cuerpo = JSON.stringify({
+      nombre: 'Cableado',
+      correo: 'cableado@example.com',
+      mensaje,
+      turnstile: 'lo-que-sea-el-secreto-de-prueba-acepta',
+    })
+    const p = peticionHttp(
+      {
+        host: '127.0.0.1',
+        port: PUERTO_WORKER,
+        path: '/api/contacto',
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'content-length': Buffer.byteLength(cuerpo),
+          // Lo único que cambia respecto a `mandar`: el worker se cree producción.
+          host: 'enerby.dev',
+        },
+      },
+      (r) => {
+        r.resume()
+        r.on('end', () => listo(r.statusCode))
+      },
+    )
+    p.on('error', () => listo(0))
+    p.end(cuerpo)
+  })
+
+marcar('produccion')
+const prodConSuBase = await comoProduccion('Producción escribiendo en su propia base.')
+anota(
+  'producción NO se tumba por el centinela',
+  prodConSuBase === 200,
+  `HTTP ${prodConSuBase} con Host: enerby.dev y meta=produccion (200 esperado)`,
+)
+
+// Y el caso inequívoco al revés: producción apuntada a la base de preview. Ahí sí
+// se planta, porque significa mensajes de clientes cayendo en una base de usar y
+// tirar — y callar sería peor que fallar.
+marcar('preview')
+const prodConBaseAjena = await comoProduccion('Producción apuntada a la base de preview.')
+anota(
+  'pero SÍ se planta con la base equivocada',
+  prodConBaseAjena === 503,
+  `HTTP ${prodConBaseAjena} con Host: enerby.dev y meta=preview (503 esperado)`,
+)
+
+// ── Y EL OTRO ESCRITOR: el panel se olvidaba de la puerta ────────────────────
+//
+// `/panel/api/leido` hace un UPDATE sobre la MISMA base y no pasaba por el
+// centinela. Medido: con el binding en la base real y sirviendo desde un host que
+// no es producción, `/api/contacto` daba 503 y el panel devolvía 200 marcando como
+// leída la fila de un cliente. Era la mitad de las escrituras por fuera.
+marcar('produccion')
+const marcarLeido = () =>
+  fetch(`http://127.0.0.1:${PUERTO_WORKER}/panel/api/leido`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${TOKEN_DE_PANEL}`,
+    },
+    body: JSON.stringify({ id: 1, leido: true }),
+  })
+
+const panelContraAjena = await marcarLeido()
+anota(
+  'el panel tampoco escribe en la base ajena',
+  // Tiene que ser 503 y NO un 401: un 401 significaría que lo paró Access antes de
+  // llegar a la puerta, y entonces este gate pasaría igual con la puerta quitada.
+  panelContraAjena.status === 503,
+  `HTTP ${panelContraAjena.status} (503 esperado; un 401 querría decir que lo paró Access)`,
+)
+
+// Y con la base correcta el panel sigue funcionando: una puerta que bloquea siempre
+// pasaría la comprobación de arriba sin servir para nada.
+marcar('preview')
+const panelContraLaSuya = await marcarLeido()
+anota(
+  'y con su propia base el panel sí escribe',
+  panelContraLaSuya.status === 200,
+  `HTTP ${panelContraLaSuya.status}`,
+)
 
 limpiar()
 console.log(fallos === 0 ? '\nCABLEADO: TODO OK' : `\nCABLEADO: ${fallos} PROBLEMAS`)
