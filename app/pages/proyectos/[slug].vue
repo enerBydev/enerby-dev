@@ -21,7 +21,7 @@ function noEncontrado(): never {
 
 const p = proyectoPorSlug(String(route.params.slug)) ?? noEncontrado()
 
-const volver = useVolver('/portafolio', 'volver al portafolio')
+const volver = useVolver({ reserva: '/portafolio', etiquetaReserva: 'volver al portafolio' })
 
 useSeoMeta({
   title: p.nombre,

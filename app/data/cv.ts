@@ -67,7 +67,25 @@ export interface Etiquetas {
   adicional: string
   stack: string
   descargar: string
+  /** El texto del botón cuando NO hay historial: llegada directa. */
   volver: string
+  /**
+   * El verbo, para cuando SÍ hay historial y el texto se compone.
+   *
+   * Sin esto, el CV en inglés enseñaba «volver al portafolio» a un lector inglés:
+   * `volver` estaba traducido pero solo cubría el camino sin historial, que es el
+   * menos frecuente. Una traducción a medias es una traducción rota.
+   */
+  verboVolver: string
+  /**
+   * Cada destino, con su preposición ya contraída.
+   *
+   * Las claves `proyecto` y `cv` son las rutas dinámicas; las que empiezan por `/`
+   * son rutas literales y ganan sobre el texto del menú, que está en español. Sin
+   * ellas, el CV en inglés decía «back a Portafolio» — y ése era justo el camino
+   * por el que llega un visitante de verdad.
+   */
+  nombresVolver: Record<string, string>
   otroIdioma: string
   otroIdiomaRuta: string
 }
@@ -112,5 +130,20 @@ export const contactoCV = {
   ubicacion: 'Nuevo Laredo, Tamaulipas, México',
   email: perfil.email,
   telefono: perfil.telefono,
-  enlaces: ['github.com/enerBydev', 'linkedin.com/in/enerbydev', 'enerby.dev'],
+  /**
+   * Con `href`, y no es un detalle de maquetación.
+   *
+   * Antes era un `string[]` de texto de pantalla, así que la hoja no tenía ningún
+   * `href` que poner y los pintaba como `<span>`. Resultado medido en producción:
+   * **un solo `<a>` en todo el CV**, el del correo. Un CV que se lee en pantalla y
+   * cuyos enlaces no se pueden pulsar obliga a copiar la URL a mano, y en un PDF
+   * enviado a una candidatura eso es casi lo mismo que no ponerlos.
+   *
+   * Salen de `perfil`, que ya los tenía completos, en vez de mantener una copia
+   * recortada al lado — que es exactamente cómo se perdió el `href` la primera vez.
+   */
+  enlaces: [
+    ...perfil.enlaces.map((e) => ({ texto: e.href.replace(/^https?:\/\//, ''), href: e.href })),
+    { texto: perfil.sitio.replace(/^https?:\/\//, ''), href: perfil.sitio },
+  ],
 }

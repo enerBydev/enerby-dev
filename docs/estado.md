@@ -107,10 +107,20 @@ Hecho:
   servicio para automatización. El servidor **verifica el JWT**, no confía en la cabecera.
 - **Formulario en Servicios** con Turnstile y honeypot, guardado en D1 antes de avisar. El
   panel lee los mensajes con contador de sin leer.
-- **El PDF del CV se regenera solo**: un workflow lo imprime cuando cambia `content/cv.json`.
-  Probado en el primer merge — corrió y publicó los PDF sin que nadie lo pidiera.
+- **El PDF del CV se regenera solo**: un workflow lo imprime cuando cambia cualquiera de
+  las piezas de las que la hoja saca su contenido. Probado en el primer merge — corrió y
+  publicó los PDF sin que nadie lo pidiera. Su filtro de rutas se ha ampliado **dos veces**
+  desde entonces, las dos porque estaba incompleto y eso no da error: simplemente no
+  dispara, y los PDF se quedan mintiendo.
 - Arreglados los tres fallos reportados del CV: la descarga que llevaba a un 404, el botón
   de imprimir que no hacía nada, y el «volver» que iba siempre al portafolio.
+  **El tercer arreglo introdujo otro**, y estuvo en producción hasta el 2026-09-01: al
+  hacer que «volver» fuera a donde estabas, se aceptó como destino la otra versión del
+  mismo CV. Medido: `/cv` → English → Volver aterrizaba en `/cv`, y desde ahí Volver
+  apuntaba a `/cv/en`. Un bucle del que no se salía, con la etiqueta diciendo «volver a el
+  CV» estando en el CV. La lección no es el fallo, es que **arreglar un destino fijo por
+  uno dinámico abre la puerta a que el destino sea uno mismo**, y eso hay que excluirlo
+  a propósito.
 
 **Verificado contra producción**, no supuesto: Access devuelve 302 en `/panel` y
 `/api/panel` incluso con una cabecera de JWT falsificada; con un token de servicio real la
