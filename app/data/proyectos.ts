@@ -54,7 +54,26 @@ export interface Proyecto {
 import datos from '../../content/proyectos.json'
 import { esProyecto } from './contrato-proyecto'
 
-export const proyectos: Proyecto[] = (datos as unknown[]).filter(esProyecto)
+/**
+ * Las fichas TAL CUAL están en el archivo, sin filtrar.
+ *
+ * Existe porque el panel las edita y las vuelve a publicar enteras, y hasta ahora
+ * cargaba la lista ya filtrada: una ficha que no pasara el contrato era invisible
+ * en el formulario y **el siguiente «Publicar» la borraba del repositorio**, sin
+ * decir nada. Perder contenido por no entenderlo es peor que enseñarlo roto.
+ *
+ * Para pintar el sitio se usa `proyectos`, que sí filtra. Esto es solo para editar.
+ */
+export const proyectosCrudos: unknown[] = datos as unknown[]
+
+/**
+ * Las fichas que cumplen el contrato, que son las que se pintan.
+ *
+ * `filter` y no `map`+throw a propósito: una ficha rota no puede tumbar el sitio
+ * entero. Pero eso la hace desaparecer EN SILENCIO, así que quien la edita tiene
+ * que verla igual — de ahí `proyectosCrudos`.
+ */
+export const proyectos: Proyecto[] = proyectosCrudos.filter(esProyecto)
 
 export const proyectoPorSlug = (slug: string): Proyecto | undefined =>
   proyectos.find((p) => p.slug === slug)

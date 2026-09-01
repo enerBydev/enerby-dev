@@ -768,6 +768,60 @@ anota(
   `HTTP ${panelContraLaSuya.status}`,
 )
 
+// ── PUBLICAR NO PUEDE BORRAR UN BLOQUE DEL CV EN SILENCIO ───────────────────
+//
+// El CV declara qué destaca POR SLUG, y la hoja resuelve cada uno contra los
+// proyectos con un `.filter((d) => d.p !== undefined)`: el destacado cuyo proyecto
+// ya no existe desaparece SIN RUIDO. Publicar salía verde, el CI salía verde, y el
+// CV publicado perdía una sección entera hasta que alguien abría el PDF.
+//
+// El camino no es hipotético: el commit 1e54214 («se elimino Pikando y
+// VideoGeniusAI») es esa operación hecha desde el panel. Se salvó por suerte,
+// porque ninguno de esos dos slugs estaba en `destacados`.
+const publicar = (cuerpo) =>
+  fetch(`http://127.0.0.1:${PUERTO_WORKER}/panel/api/publicar`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${TOKEN_DE_PANEL}`,
+    },
+    body: JSON.stringify(cuerpo),
+  })
+
+const cvCon = (slug) => {
+  const idioma = {
+    titular: 't',
+    resumen: 'r',
+    experiencia: [],
+    formacion: [],
+    destacados: [{ slug, lineas: ['x'] }],
+  }
+  return { es: idioma, en: idioma }
+}
+
+const conSlugFantasma = await publicar({ cv: cvCon('proyecto-que-no-existe') })
+const textoFantasma = await conSlugFantasma.text()
+anota(
+  'un destacado sin proyecto se RECHAZA',
+  conSlugFantasma.status === 400,
+  `HTTP ${conSlugFantasma.status} (400 esperado, NUNCA un commit)`,
+)
+anota(
+  'y el error dice cuál y qué hay',
+  /proyecto-que-no-existe/.test(textoFantasma) && /disponibles/.test(textoFantasma),
+  textoFantasma.slice(0, 110),
+)
+
+// El control que le da dientes: con un slug que SÍ existe, la validación pasa y el
+// fallo llega más tarde y por otro motivo (no hay token de GitHub en el cableado).
+// Sin este caso, una validación que rechazara todo pasaría la prueba de arriba.
+const conSlugReal = await publicar({ cv: cvCon('enerby-dev') })
+anota(
+  'y un destacado real SÍ pasa la validación',
+  conSlugReal.status !== 400,
+  `HTTP ${conSlugReal.status} (cualquier cosa menos 400: llegó hasta el commit)`,
+)
+
 limpiar()
 console.log(fallos === 0 ? '\nCABLEADO: TODO OK' : `\nCABLEADO: ${fallos} PROBLEMAS`)
 process.exit(fallos === 0 ? 0 : 1)
