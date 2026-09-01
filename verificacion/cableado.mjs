@@ -508,6 +508,56 @@ for (const [nombre, jwt] of [
   )
 }
 
+// ── N · EL CENTINELA DE BASE: un preview NO escribe en la de producción ──────
+//
+// Este es el gate del hallazgo más serio de todos, y el único que no se puede
+// arreglar con configuración. El entorno preview de Pages compartía `database_id`
+// con producción; se separó por API y en `wrangler.toml`, y SE DESHIZO SOLO
+// dieciséis minutos después, al empujar otra rama. Pages deriva la configuración
+// del `wrangler.toml` de la rama que construye, así que cualquier rama que no
+// declare `[env.preview]` devuelve preview a la base real.
+//
+// Lo único que ningún push puede deshacer es que la BASE diga quién es. Aquí se
+// comprueba en workerd de verdad, con el host `127.0.0.1` —que no es producción—
+// y cambiando la marca de la base debajo del worker.
+const marcar = (valor) =>
+  spawnSync(
+    'pnpm',
+    [
+      'exec', 'wrangler', 'd1', 'execute', 'enerby-contacto', '--local', '--command',
+      `INSERT INTO meta (clave,valor) VALUES ('entorno','${valor}') ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor`,
+    ],
+    { encoding: 'utf8' },
+  ).status === 0
+
+// La base marcada como la de PRODUCCIÓN, atendiendo en un host que no lo es.
+anota('se pudo marcar la base', marcar('produccion'), 'meta.entorno = produccion')
+salida = ''
+const contraProduccion = await mandar('Un preview intentando escribir en la base real.')
+// `wrangler pages dev` vuelca el log del worker con retraso: sin esperar, la
+// comprobación de abajo mide el buffer vacío y no el silencio del código.
+await esperar(2000)
+anota(
+  'un preview NO escribe en producción',
+  contraProduccion.estado === 503,
+  `HTTP ${contraProduccion.estado} (503 esperado, NUNCA 200)`,
+)
+anota(
+  'y el log DICE cuál de los dos casos es',
+  /NO se escribió: un despliegue de preview/.test(salida),
+  /NO se escribió/.test(salida) ? 'motivo presente' : 'calló',
+)
+
+// Y con la marca correcta vuelve a escribir: un centinela que bloquea siempre
+// pasaría la prueba de arriba sin servir para nada.
+marcar('preview')
+const contraPreview = await mandar('El mismo preview contra su propia base.')
+anota(
+  'y con su propia base sí escribe',
+  contraPreview.estado === 200,
+  `HTTP ${contraPreview.estado}`,
+)
+
 limpiar()
 console.log(fallos === 0 ? '\nCABLEADO: TODO OK' : `\nCABLEADO: ${fallos} PROBLEMAS`)
 process.exit(fallos === 0 ? 0 : 1)

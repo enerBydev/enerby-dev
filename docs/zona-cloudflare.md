@@ -101,13 +101,45 @@ Turnstile puesto temporalmente en preview, un POST al host de preview devolvió 
 la fila apareció en la base de preview (0 → 1) mientras producción se quedaba en 3.
 Después se restauró el secreto real.
 
+### El arreglo se deshizo solo, y por qué
+
+Dieciséis minutos después de apuntar preview a su base, un push a otra rama lo
+devolvió a `da82be93`. No fue un descuido: es cómo funciona Pages.
+
+**La configuración del proyecto se deriva del `wrangler.toml` de la rama que se
+construye, en cada build.** Una rama que no declare `[env.preview]` cae al bloque de
+nivel superior —que es producción— y de paso sobrescribe la configuración guardada
+del proyecto. Con `preview_deployment_setting: "all"`, *toda* rama se publica, así
+que basta con empujar cualquiera de las antiguas para revertirlo.
+
+Es decir: **declararlo en `wrangler.toml` protege solo a la rama que lo lleva.**
+
+Lo que sí se queda hecho es el centinela de `server/utils/entorno.ts`: cada base
+lleva una fila `meta(entorno)` y el endpoint se niega a escribir si no cuadra con el
+host que atiende. Fuera de producción falla cerrado —incluida la base sin marcar—; en
+producción no, porque tumbar el formulario real por un centinela sería peor que el
+problema que evita. Eso ningún push lo puede deshacer.
+
+---
+
 ### Dos cosas que cuestan una hora si no están escritas
 
-**El PATCH de `env_vars` de Pages ignora `plain_text` en silencio.** Se puso
-`NUXT_HOSTS_TURNSTILE` con `type: "plain_text"`, la API respondió `success: true`, y
-la variable **no aparecía** al releer. Con `secret_text` se guardó a la primera. Si
-una variable «no llega» al worker, mirar esto antes que nada — y **releer siempre
-después de escribir**, porque el `success` no lo garantiza.
+**Con un `wrangler.toml` en el repo, la API no puede escribir un `plain_text`.** Se
+puso `NUXT_HOSTS_TURNSTILE` con `type: "plain_text"`, la API respondió
+`success: true`, y la variable **no aparecía** al releer. Con `secret_text` se guardó
+a la primera.
+
+No es un bug de la API: es que el fichero de configuración manda. Cuando el proyecto
+tiene uno, Pages lo trata como fuente de verdad para los campos que ese fichero
+declara —`vars` entre ellos— y descarta lo que se escriba por fuera. Los secretos
+**no** están en el fichero, y por eso sí se guardan. Es la misma regla que hizo que
+el binding de D1 se revirtiera solo (ver abajo).
+
+**La consecuencia práctica:** una variable NO secreta va en `[vars]` y
+`[env.preview.vars]` del `wrangler.toml`, no por API. Meterla como `secret_text` para
+que «se quede» funciona, y es exactamente el atajo que hay que no tomar. Y en
+cualquier caso: **releer siempre después de escribir**, porque el `success` no
+garantiza nada.
 
 **Para probar el formulario en un preview hacen falta DOS variables, no una.** Con el
 secreto de prueba de Turnstile, `siteverify` responde `hostname: "example.com"`, y la

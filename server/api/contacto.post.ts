@@ -276,6 +276,24 @@ export default defineEventHandler(async (evento) => {
     })
   }
 
+  // ── 2.5. ¿Es esta la base que le toca a este despliegue? ───────────────────
+  //
+  // La configuración de Pages NO basta para garantizarlo: se deriva del
+  // `wrangler.toml` de la rama que se construye, así que empujar una rama que no
+  // declare `[env.preview]` devuelve preview a la base de producción. Ya pasó,
+  // dieciséis minutos después del arreglo. Ver `server/utils/entorno.ts`.
+  //
+  // Esto es lo único que ningún push puede deshacer: la base dice quién es.
+  const esProduccion = esHostDeProduccion(getRequestHost(evento))
+  const motivo = motivoParaNoEscribir(esProduccion, await entornoDeLaBase(entorno.CONTACTO))
+  if (motivo) {
+    avisarUnaVez(`[contacto] NO se escribió: ${motivo}`)
+    throw createError({
+      statusCode: 503,
+      message: 'El formulario no está disponible ahora mismo. Escríbeme por correo.',
+    })
+  }
+
   const creado = new Date().toISOString()
   await entorno.CONTACTO.prepare(
     `INSERT INTO mensajes (creado, nombre, correo, empresa, tipo, plazo, presupuesto, mensaje, origen, ip_pais)
