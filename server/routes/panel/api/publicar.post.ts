@@ -26,6 +26,12 @@ function validarProyectos(lista: unknown): asserts lista is Proyecto[] {
   const slugs = new Set<string>()
   for (const [i, p] of lista.entries()) {
     const donde = `proyectos[${i}]`
+    // Antes que nada: que sea un objeto. `[null]` entraba al bucle y reventaba con
+    // un 500 en el mismo endpoint que acaba de recibir el tratamiento «400
+    // esperado, NUNCA 500» para los destacados del CV.
+    if (!p || typeof p !== 'object' || Array.isArray(p)) {
+      throw createError({ statusCode: 400, message: `${donde}: no es una ficha` })
+    }
     for (const campo of ['slug', 'nombre', 'resumen', 'problema', 'anio', 'clave'] as const) {
       const valor = (p as Record<string, unknown>)[campo]
       if (typeof valor !== 'string' || !valor.trim()) {

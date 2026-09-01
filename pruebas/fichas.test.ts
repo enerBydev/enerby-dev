@@ -56,9 +56,35 @@ describe('repartirFichas', () => {
     assert.equal(editables.length + noSonFichas.length, entrada.length)
   })
 
-  it('lo que no es una lista no revienta', () => {
-    for (const v of [undefined, null, 42, {}, 'x']) {
-      assert.deepEqual(repartirFichas(v, vacia), { editables: [], noSonFichas: [] })
+  it('una ficha con un campo de lista ROTO no es editable', () => {
+    // Completar lo que falta no basta: un `aporte` que existe pero no es lista
+    // sobrevive al spread y rompe el formulario. Medido en el navegador:
+    // «+ añadir» lanza y no hace nada, y la única salida que quedaba era el «×»
+    // que borra la ficha entera — la pérdida silenciosa de vuelta.
+    for (const roto of [7, {}, true, 'texto']) {
+      const { editables, noSonFichas } = repartirFichas([{ slug: 'a', aporte: roto }], vacia)
+      assert.equal(editables.length, 0, `aporte: ${JSON.stringify(roto)} pasó como editable`)
+      assert.equal(noSonFichas.length, 1)
     }
+  })
+
+  it('pero null o ausente SÍ se completan, que es lo normal', () => {
+    // Es la diferencia entre «falta un dato» y «el dato es de otro tipo».
+    const { editables } = repartirFichas([{ slug: 'a', aporte: null }, { slug: 'b' }], vacia)
+    assert.equal(editables.length, 2)
+    assert.deepEqual(editables[0]?.aporte, [''])
+  })
+
+  it('un archivo que no es una lista se APARTA, no se da por vacío', () => {
+    // Devolver dos listas vacías diría que no había nada, y el siguiente
+    // «Publicar» escribiría un array vacío encima del archivo. Es la mentira más
+    // cara posible aquí.
+    for (const v of [null, 42, {}, 'x']) {
+      const r = repartirFichas(v, vacia)
+      assert.deepEqual(r.editables, [])
+      assert.equal(r.noSonFichas.length, 1, `${JSON.stringify(v)} se dio por vacío`)
+    }
+    // Sin datos todavía (la carga inicial) no es lo mismo que datos rotos.
+    assert.deepEqual(repartirFichas(undefined, vacia), { editables: [], noSonFichas: [] })
   })
 })

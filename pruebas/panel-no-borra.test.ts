@@ -54,21 +54,56 @@ describe('el panel no puede borrar lo que no entiende', () => {
       'contenido.get.ts volvió a servir la lista filtrada: publicar borrará lo que no valide',
     )
 
-    // Y se mira el SÍMBOLO IMPORTADO, no el nombre local. Una revisión rodeó la
-    // versión anterior cambiando una palabra:
-    //     import { proyectos as proyectosCrudos } from '…/proyectos'
-    // El `proyectos: proyectosCrudos` de abajo seguía casando, `vue-tsc` no tenía
-    // nada que objetar, y el endpoint volvía a servir la lista filtrada con la
-    // prueba en verde. Un gate que se esquiva con un alias no es un gate.
-    const lineasImport = endpoint.split('\n').filter((l) => l.startsWith('import '))
-    const importaFiltrada = lineasImport.some((l) =>
-      /\{[^}]*\bproyectos\b(?!Crudos)[^}]*\}/.test(l),
+    // ── LISTA BLANCA, no lista negra ─────────────────────────────────────────
+    //
+    // Preguntar «¿hay un import malo?» ha fallado DOS veces seguidas. Primero un
+    // alias (`import { proyectos as proyectosCrudos }`), y cuando eso se cerró, un
+    // namespace:
+    //     import * as fichas from '…/data/proyectos'
+    //     const proyectosCrudos = fichas.proyectos
+    // que no casaba ningún patrón, dejaba `biome` limpio, `just ci` en 130/130 y el
+    // cableado en TODO OK — mientras el endpoint servía otra vez la lista filtrada.
+    // Medido con el archivo roto: servía 5 de 8 entradas.
+    //
+    // Una lista negra tiene que acertar en TODAS las formas de escribirlo; una
+    // blanca, en una. Se exige la línea exacta, y que el identificador `proyectos`
+    // no aparezca en ningún otro sitio del archivo salvo como clave de la
+    // respuesta. Eso cierra a la vez el alias, el namespace y el `const` intermedio.
+    const IMPORT_ESPERADO = "import { proyectosCrudos } from '../../../../app/data/proyectos'"
+    assert.ok(
+      endpoint.split('\n').some((l) => l.trim() === IMPORT_ESPERADO),
+      `contenido.get.ts debe importar exactamente:\n  ${IMPORT_ESPERADO}`,
     )
-    assert.equal(
-      importaFiltrada,
-      false,
-      `contenido.get.ts importa la lista ya filtrada: ${lineasImport.join(' | ')}`,
+    const otrasMenciones = endpoint
+      .split('\n')
+      .filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*'))
+      .filter((l) => l.trim() !== IMPORT_ESPERADO)
+      .filter((l) => /\bproyectos\b(?!Crudos)/.test(l.replace(/proyectos:\s*proyectosCrudos/, '')))
+      .filter((l) => !l.includes("app/data/proyectos'"))
+    assert.deepEqual(
+      otrasMenciones,
+      [],
+      `contenido.get.ts menciona «proyectos» fuera del import y de la clave de respuesta`,
     )
+  })
+
+  it('y el CV se sirve crudo igual que los proyectos', () => {
+    // La mitad del arreglo que no tenía NINGÚN gate: revertir `cv: cvCrudo` a
+    // `{ es: cvEs, en: cvEn }` dejaba todo verde, porque hoy el archivo solo tiene
+    // esas dos claves. El día que alguien añada un tercer idioma o metadatos, el
+    // siguiente «Publicar» los borra. Es el mismo defecto, un archivo más allá.
+    assert.match(
+      endpoint,
+      /cv:\s*cvCrudo/,
+      'contenido.get.ts reconstruye el CV: publicar borrará las claves que no estén',
+    )
+    // Sobre el CÓDIGO, no sobre los comentarios: el archivo explica el defecto
+    // citando la forma antigua, y eso no puede poner la prueba en rojo.
+    const codigo = endpoint
+      .split('\n')
+      .filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*'))
+      .join('\n')
+    assert.doesNotMatch(codigo, /cv:\s*\{/, 'el CV vuelve a servirse reconstruido')
   })
 
   it('y el CABLEADO lo comprueba además por comportamiento', () => {

@@ -101,6 +101,15 @@ describe('el workflow del CV', () => {
     }
   })
 
+  it('el disparador es un push a main, no otra cosa', () => {
+    // La prueba vigila la LISTA de rutas, y eso deja libre el resto del
+    // disparador: cambiar la rama, el evento o el trabajo dejaría los PDF sin
+    // regenerar con la lista intacta y todo en verde.
+    assert.match(flujo, /^on:$/m)
+    assert.match(flujo, /^\s{2}push:$/m)
+    assert.match(flujo, /branches:\s*\[main\]/)
+  })
+
   it('y el contrato que decide qué proyectos existen', () => {
     // `proyectos.ts` filtra por `esProyecto`: si el contrato cambia, cambia el
     // conjunto de destacados que la hoja resuelve, aunque ningún dato se toque.

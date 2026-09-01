@@ -884,6 +884,19 @@ anota(
   `HTTP ${fichaSana.status} (cualquier cosa menos 400)`,
 )
 
+// Ni una ficha que no es una ficha: `[null]` entraba al bucle de validación y
+// reventaba con un 500, en el mismo endpoint que acaba de recibir el tratamiento
+// «400 esperado, NUNCA 500» para los destacados.
+for (const [comoEs, lista] of [
+  ['nulo', [null]],
+  ['número', [7]],
+  ['cadena', ['x']],
+  ['lista anidada', [[]]],
+]) {
+  const r = await publicar({ proyectos: lista, cv: cvSinDestacados })
+  anota(`ficha basura: ${comoEs}`, r.status === 400, `HTTP ${r.status} (400 esperado, NUNCA 500)`)
+}
+
 // Y el cuerpo basura no puede costar un 500, igual que en el formulario público.
 for (const [comoEs, destacados] of [
   ['objeto', {}],

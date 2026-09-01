@@ -29,15 +29,57 @@ export interface Reparto<T> {
   noSonFichas: unknown[]
 }
 
+/**
+ * ¿Puede el formulario representar esta ficha?
+ *
+ * Completar lo que FALTA no basta. Un campo de lista que existe pero no es una
+ * lista sobrevive al spread, y entonces el formulario se rompe de tres maneras
+ * distintas —todas medidas en el navegador:
+ *
+ *   aporte: 7        «+ añadir» lanza y no hace nada; tampoco quitar ni editar
+ *   aporte: {}       igual
+ *   aporte: 'texto'  PEOR: una cadena SÍ es iterable, así que un clic la
+ *                    despedaza en caracteres sin avisar
+ *
+ * Y la única acción que quedaba para desatascarse era el «×» de la cabecera, que
+ * borra la ficha entera: exactamente la pérdida silenciosa que todo esto viene a
+ * cerrar. Así que estas fichas se apartan, igual que un `null`: se conservan, se
+ * enseñan, y bloquean la publicación hasta que se arreglen en el archivo.
+ */
+function esRepresentable(cruda: object, vacia: object): boolean {
+  for (const [clave, valorVacio] of Object.entries(vacia)) {
+    if (!Array.isArray(valorVacio)) continue
+    const valor = (cruda as Record<string, unknown>)[clave]
+    if (valor !== undefined && valor !== null && !Array.isArray(valor)) return false
+  }
+  return true
+}
+
 export function repartirFichas<T extends object>(crudas: unknown, vacia: () => T): Reparto<T> {
-  if (!Array.isArray(crudas)) return { editables: [], noSonFichas: [] }
+  // Un archivo que no es una lista no se puede repartir. Devolver dos listas
+  // vacías sería DECIR QUE NO HABÍA NADA, que es la mentira más cara aquí: el
+  // panel se vería normal y el siguiente «Publicar» escribiría un array vacío
+  // encima del archivo. Se aparta entero, para que el aviso salga y la
+  // publicación quede bloqueada.
+  if (!Array.isArray(crudas)) {
+    return { editables: [], noSonFichas: crudas === undefined ? [] : [crudas] }
+  }
 
   const editables: T[] = []
   const noSonFichas: unknown[] = []
 
   for (const cruda of crudas) {
-    if (cruda && typeof cruda === 'object' && !Array.isArray(cruda)) {
-      editables.push({ ...vacia(), ...cruda } as T)
+    const esObjeto = !!cruda && typeof cruda === 'object' && !Array.isArray(cruda)
+    if (esObjeto && esRepresentable(cruda, vacia())) {
+      // El spread deja pasar un `null` explícito, que no es «falta el dato» para
+      // JavaScript pero sí lo es para un formulario: `aporte: null` rompería
+      // «+ añadir» igual que `aporte: 7`. Se repone con la lista vacía.
+      const base = vacia()
+      const ficha = { ...base, ...cruda } as Record<string, unknown>
+      for (const [clave, valorVacio] of Object.entries(base)) {
+        if (Array.isArray(valorVacio) && ficha[clave] == null) ficha[clave] = valorVacio
+      }
+      editables.push(ficha as T)
     } else {
       noSonFichas.push(cruda)
     }
