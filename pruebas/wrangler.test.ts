@@ -51,8 +51,16 @@ describe('wrangler.toml', () => {
     // el peor de los dos mundos: producción apuntada a la base de preview, el
     // centinela detecta el caso inequívoco y devuelve 503 a TODO visitante real.
     assert.equal(nombres.length, 2, `se esperaban 2 database_name, hay ${nombres.length}`)
-    assert.equal(nombres[0], 'enerby-contacto', 'el bloque de nivel superior no es el de producción')
-    assert.equal(nombres[1], 'enerby-contacto-preview', '[env.preview] no apunta a la base de preview')
+    assert.equal(
+      nombres[0],
+      'enerby-contacto',
+      'el bloque de nivel superior no es el de producción',
+    )
+    assert.equal(
+      nombres[1],
+      'enerby-contacto-preview',
+      '[env.preview] no apunta a la base de preview',
+    )
     assert.ok(ids[0]?.startsWith('da82be93'), `producción apunta a ${ids[0]}`)
     assert.ok(ids[1]?.startsWith('22fd0769'), `preview apunta a ${ids[1]}`)
   })

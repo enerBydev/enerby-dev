@@ -53,7 +53,8 @@ import { HOSTS_PROPIOS } from './turnstile.ts'
 export function esHostDeProduccion(host: string | undefined): boolean {
   if (!host) return false
   // `getRequestHost` incluye el puerto, y en desarrollo siempre lo hay.
-  return HOSTS_PROPIOS.includes(host.split(':')[0]!.toLowerCase())
+  const sinPuerto = host.split(':')[0] ?? host
+  return HOSTS_PROPIOS.includes(sinPuerto.toLowerCase())
 }
 
 /** Lo que la propia base dice ser, o `null` si no lo dice. */
