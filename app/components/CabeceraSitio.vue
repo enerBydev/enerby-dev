@@ -16,6 +16,12 @@
   pantalla, cierra con Escape, devuelve el foco al botón y bloquea el scroll del
   fondo mientras está abierto. Esas cuatro cosas son las que casi siempre faltan.
 
+  Y una quinta que este componente daba por hecha y NO cumplía: que se pueda
+  cerrar TOCÁNDOLO. El panel se pintaba encima de su propio botón de cerrar, así
+  que en un móvil —donde no hay tecla Escape— el menú no tenía salida ninguna.
+  Lo que lo impide ahora es el `relative z-50` de la barra, y hay un gate en
+  `verificacion/recorrido.mjs` que lo comprueba tocando de verdad.
+
   Su fondo es OPACO, no translúcido. Con transparencia se veía el titular de la
   portada por detrás de los enlaces del menú y los dos textos competían: ninguno
   se leía. Un panel de navegación no gana nada dejando ver lo que tapa.
@@ -75,7 +81,16 @@ const activa = (a: string) => (a === '/' ? ruta.path === '/' : ruta.path.startsW
     class="fixed inset-x-0 top-0 z-40 transition-[background-color,border-color,padding] duration-300"
     :class="desplazado ? 'cristal border-b border-filete-suave py-3' : 'border-b border-transparent py-6'"
   >
-    <div class="mx-auto flex w-full max-w-6xl items-center justify-between gap-6 px-5 sm:px-8">
+    <!--
+        `relative z-50` no es decoración: sin él esta barra tiene z-index `auto` y el
+        panel de abajo (`z-30`, opaco, a pantalla completa) se pinta ENCIMA de su
+        propio botón de cerrar. Medido en los dos motores: `elementFromPoint` sobre
+        el centro del botón devolvía `div#menu-movil`, y el clic no llegaba nunca.
+        En un móvil, donde no hay Escape, eso deja el menú sin ninguna salida.
+      -->
+      <div
+        class="relative z-50 mx-auto flex w-full max-w-6xl items-center justify-between gap-6 px-5 sm:px-8"
+      >
       <!-- La marca lleva a la portada. Siempre, en todo sitio, sin excepción. -->
       <NuxtLink to="/" class="group flex items-center gap-3" :aria-label="`${perfil.alias} — inicio`">
         <GlifoX

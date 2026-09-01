@@ -272,6 +272,45 @@ for (const nombreMotor of MOTORES) {
   })
   await mov.screenshot({ path: `${DIR}/${nombreMotor}-movil-menu.png` })
 
+  // ── ¿SE PUEDE CERRAR TOCÁNDOLO? ────────────────────────────────────────────
+  //
+  // El defecto que esto caza, medido en producción el 2026-09-01 en los dos
+  // motores: la barra superior tenía z-index `auto` y el panel `z-30`, así que
+  // el panel opaco se pintaba ENCIMA de su propio botón de cerrar.
+  // `elementFromPoint` sobre el centro del botón devolvía `div#menu-movil`.
+  //
+  // En un móvil no hay tecla Escape. La única salida era navegar a otra página.
+  //
+  // Se comprueba en DOS niveles a propósito, porque cada uno falla donde el otro
+  // no llega: quién recibe el toque (responde POR QUÉ) y si el menú se cierra de
+  // verdad (responde QUÉ le pasa a la persona). Un `z-index` correcto con el
+  // manejador roto pasaría el primero y no el segundo.
+  const tapado = await mov.evaluate(() => {
+    const b = document.querySelector('button[aria-controls="menu-movil"]')
+    if (!b) return 'no hay botón de menú'
+    const c = b.getBoundingClientRect()
+    const encima = document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2)
+    if (!encima) return 'nada recibe el toque'
+    return b === encima || b.contains(encima)
+      ? ''
+      : `lo tapa ${encima.tagName.toLowerCase()}${encima.id ? '#' + encima.id : ''}`
+  })
+
+  let cierra = false
+  try {
+    await mov.click('button[aria-controls="menu-movil"]', { timeout: 4000 })
+    await mov.waitForTimeout(400)
+    cierra = (await mov.getAttribute('button[aria-controls="menu-movil"]', 'aria-expanded')) === 'false'
+  } catch {
+    cierra = false // el clic no llegó: es exactamente el fallo, no un error del gate
+  }
+
+  const okSalida = tapado === '' && cierra
+  if (!okSalida) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'menú móvil: salida'.padEnd(22)} ${okSalida ? 'OK ' : 'MAL'} ${tapado || 'el botón recibe el toque'}${cierra ? ' y cierra' : ' y NO cierra'}`,
+  )
+
   const okMov = mm.desborde === 0 && errMov.length === 0 && panel.opaco
   if (!okMov) fallos++
   console.log(
