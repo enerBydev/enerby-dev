@@ -25,3 +25,20 @@ compatibility_flags = [ "nodejs_compat" ]
 binding = "CONTACTO"
 database_name = "enerby-contacto"
 database_id = "da82be93-eb85-44aa-8299-315764ef1141"
+
+# ═══ PREVIEW TIENE SU PROPIA BASE, Y NO ES UN DETALLE ═══
+#
+# Hasta el 2026-08-28 los dos entornos compartían `database_id`. Como cada push a
+# CUALQUIER rama publica un `*.enerbydev.pages.dev` en vivo con su formulario
+# funcionando, eso significaba que una rama a medias —validación floja, un cambio de
+# esquema a prueba— escribía en el registro REAL de mensajes de clientes. Y una vez
+# dentro, una fila de prueba es indistinguible de una de verdad.
+#
+# Lo encontró una auditoría comparando los dos bindings por la API de Pages.
+#
+# El esquema de las dos bases sale del MISMO `esquema/001-mensajes.sql`, así que no
+# pueden divergir sin que alguien lo haga a propósito.
+[[env.preview.d1_databases]]
+binding = "CONTACTO"
+database_name = "enerby-contacto-preview"
+database_id = "22fd0769-0e2b-4bfb-a06a-540f76dbe486"

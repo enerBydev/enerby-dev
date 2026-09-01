@@ -12,8 +12,13 @@
 -- Se extrajo de `sqlite_master` de la base real, así que esto ES lo que hay en
 -- producción, no una reconstrucción de memoria.
 --
---   Aplicar en local:  wrangler d1 execute enerby-contacto --local --file esquema/001-mensajes.sql
---   Aplicar en remoto: wrangler d1 execute enerby-contacto --remote --file esquema/001-mensajes.sql
+--   Aplicar en local:   wrangler d1 execute enerby-contacto --local --file esquema/001-mensajes.sql
+--   Aplicar en remoto:  wrangler d1 execute enerby-contacto --remote --file esquema/001-mensajes.sql
+--   Y en preview:       wrangler d1 execute enerby-contacto-preview --remote --file esquema/001-mensajes.sql
+--
+-- Son DOS bases con el mismo esquema desde el 2026-08-28: preview dejó de escribir en
+-- la de producción. Este fichero es la única fuente de las dos, así que no pueden
+-- divergir sin que alguien lo haga a propósito.
 
 CREATE TABLE IF NOT EXISTS mensajes (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
