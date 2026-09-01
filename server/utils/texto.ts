@@ -47,33 +47,57 @@ export function unaLinea(v: unknown, max: number): string {
 }
 
 /**
- * Los caracteres que NO pueden ir en el nombre visible de una cabecera `From`.
+ * Lo que SÍ puede ir en el nombre visible de una cabecera `From`.
  *
- * Son los `specials` de RFC 5322 más las comillas y la barra invertida. Con `<` y
- * `>` sueltos se puede aparentar OTRA dirección dentro del propio nombre —
- * `From: Ana <jefe@banco.com> vía enerby.dev <formulario@enerby.dev>` — y con una
- * comilla o una coma se rompe el parseo y Resend devuelve 422, o sea que el aviso
- * no llega y el fallo llega tarde.
+ * ═══ POR QUÉ ES UNA LISTA BLANCA, Y NO LA NEGRA QUE HABÍA ═══
+ *
+ * La primera versión quitaba los trece `specials` de RFC 5322. Una revisión
+ * adversarial probó trece vectores contra ella y **los trece pasaron enteros**:
+ *
+ *   `=?utf-8?B?QW5hIDxqZWZlQGJhbmNvLmNvbT4=?=`  ni `=` ni `?` ni base64 estaban en
+ *   la lista. Es un *encoded-word* de RFC 2047, y un cliente de correo conforme lo
+ *   DECODIFICA: en la bandeja se lee `Ana <jefe@banco.com>`. O sea que reintroducía
+ *   en pantalla exactamente los `<`, `@` y `>` que la función acababa de quitar.
+ *
+ *   `Ana ＜jefe＠banco．com＞` con las variantes fullwidth U+FF1C, U+FF20, U+FF0E.
+ *   No son `<`, `@` ni `.`, así que sobrevivían, y se leen igual.
+ *
+ *   `Ana\u0000Garcia` con un NUL. RFC 5322 lo prohíbe en una cabecera, así que
+ *   Resend devuelve 422 y **el aviso no llega** — y lo dispara quien rellena el
+ *   formulario, o sea que cualquiera podía silenciar el aviso de su propio mensaje.
+ *
+ * Una lista negra tiene que acertar en TODOS los casos; una blanca, en uno. Aquí
+ * pasan letras, marcas de acento, dígitos y los pocos signos que salen en un nombre.
+ * Todo lo demás se convierte en espacio: los fullwidth son `\p{Sm}`/`\p{Po}`, el `=`
+ * y el `?` del encoded-word también, y los bidi y los de ancho cero son `\p{Cf}`.
+ *
+ * ═══ LO QUE SIGUE PASANDO, DICHO SIN ADORNOS ═══
+ *
+ * Los homoglifos cirílicos y griegos. Son `\p{L}` y TIENEN que pasar: esto es un
+ * campo de nombre y hay gente que se llama Аня. No pueden falsificar la estructura
+ * `<…>` de una dirección, solo el aspecto de unas letras. Es un límite real y
+ * aceptado, no un descuido.
  */
-const ESPECIALES_DE_CABECERA = /[<>()[\]:;@\\,."]/g
+const PERMITIDO_EN_CABECERA = /[\p{L}\p{M}\p{N} '\-&]/u
 
 /**
  * Un nombre de persona seguro para el nombre visible de una cabecera de correo.
  *
  * El aviso del formulario llega con el nombre de quien escribe en el remitente, para
  * que la bandeja diga «Ana García vía enerby.dev» en lugar de la propia dirección de
- * destino. Eso mete texto de un desconocido en una cabecera, así que va saneado:
- * primero sin saltos de línea (`unaLinea`), después sin los `specials` que dan
- * significado estructural, y por último acotado.
+ * destino. Eso mete texto de un desconocido en una cabecera, así que va saneado.
+ *
+ * Se itera por CODE POINT, no por unidad UTF-16: con `slice` a secas, 59 letras más
+ * un emoji dejaban un sustituto huérfano al final, y eso viaja hasta Resend.
  *
  * Devuelve cadena vacía si no queda nada utilizable. Quien llama decide el respaldo:
  * un nombre vacío en un `From` es un 422, no un correo feo.
  */
 export function nombreParaCabecera(v: unknown, max = 60): string {
-  return unaLinea(v, max * 2)
-    .replace(ESPECIALES_DE_CABECERA, ' ')
+  const permitido = [...unaLinea(v, max * 2)]
+    .map((c) => (PERMITIDO_EN_CABECERA.test(c) ? c : ' '))
+    .join('')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, max)
-    .trim()
+  return [...permitido].slice(0, max).join('').trim()
 }

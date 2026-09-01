@@ -218,27 +218,68 @@ anota(
 // Se comprueba AQUÍ y no solo en las pruebas de `nombreParaCabecera` porque lo que
 // falla es el CABLEADO: la función puede estar perfecta y el endpoint no llamarla.
 // Ya ha pasado en este proyecto — un arreglo entero que no estaba en el código.
-const NOMBRE_HOSTIL = 'Ana <jefe@banco.com>'
-ultimoEnvio = null
-await mandar('Un mensaje para mirar de quién parece venir el aviso.', NOMBRE_HOSTIL)
-await esperar(2500)
-const envio = ultimoEnvio
-anota('el aviso llegó al doble', Boolean(envio), envio ? 'con cuerpo JSON' : 'sin cuerpo legible')
-anota(
-  'el remitente NO es el destino',
-  Boolean(envio) && !String(envio.from).includes(String(envio.to)),
-  `from=${JSON.stringify(envio?.from)} to=${JSON.stringify(envio?.to)}`,
+//
+// LAS ASERCIONES AFIRMAN EL BUZÓN CONCRETO, no «que no sea el destino». Con la
+// versión anterior, una revisión midió CUATRO variantes del defecto que pasaban en
+// VERDE: el `from` con `<undefined>`, el `from` sin dirección ninguna, el `from`
+// apuntando a un dominio ajeno, y el saneador quitado con un ataque fullwidth. Y el
+// `!from.includes(String(to))` se volvía vacuamente cierto con DOS destinatarios,
+// porque `String(['a','b'])` es `'a,b'` y eso no aparece en ningún `from`.
+const REMITENTE = 'formulario@enerby.dev'
+
+const mirarElAviso = async (etiqueta, nombre, prohibido, debeVerse = 'Ana') => {
+  ultimoEnvio = null
+  await mandar('Un mensaje para mirar de quién parece venir el aviso.', nombre)
+  await esperar(2500)
+  const e = ultimoEnvio
+  anota(`${etiqueta}: llegó al doble`, Boolean(e), e ? 'con cuerpo JSON' : 'sin cuerpo legible')
+  anota(
+    `${etiqueta}: sale del buzón de envío`,
+    Boolean(e) && String(e.from).includes(`<${REMITENTE}>`),
+    `from=${JSON.stringify(e?.from)}`,
+  )
+  anota(
+    `${etiqueta}: NO sale del destino`,
+    Boolean(e) && Array.isArray(e.to) && !e.to.some((d) => String(e.from).includes(d)),
+    `to=${JSON.stringify(e?.to)}`,
+  )
+  if (debeVerse) {
+    anota(
+      `${etiqueta}: dice quién escribió`,
+      Boolean(e) && String(e.from).includes(debeVerse),
+      `from=${JSON.stringify(e?.from)}`,
+    )
+  }
+  for (const trozo of prohibido) {
+    anota(
+      `${etiqueta}: sin «${trozo}»`,
+      Boolean(e) && !String(e.from).includes(trozo),
+      String(e?.from).includes(trozo) ? 'SE COLÓ' : 'saneado',
+    )
+  }
+  return e
+}
+
+// El ataque textual directo.
+const envio = await mirarElAviso('From', 'Ana <jefe@banco.com>', ['jefe@banco.com'])
+// El mismo ataque en fullwidth: no son `<`, `@` ni `.`, así que una lista negra de
+// specials los deja pasar y en la bandeja se leen igual.
+await mirarElAviso('From fullwidth', 'Ana \uFF1Cjefe\uFF20banco\uFF0Ecom\uFF1E', [
+  '\uFF1C',
+  '\uFF20',
+  '\uFF0E',
+])
+// Y un encoded-word de RFC 2047, que un cliente conforme DECODIFICA: si sobrevive,
+// la bandeja vuelve a mostrar «Ana <jefe@banco.com>» con el saneado hecho.
+// Aquí no se comprueba que se lea «Ana»: en el ataque el nombre viaja en base64,
+// así que el resultado correcto es precisamente que NO se decodifique.
+await mirarElAviso(
+  'From encoded-word',
+  '=?utf-8?B?QW5hIDxqZWZlQGJhbmNvLmNvbT4=?=',
+  ['=?', '?='],
+  '',
 )
-anota(
-  'el From dice quién escribió',
-  Boolean(envio) && /Ana/.test(String(envio.from)),
-  `from=${JSON.stringify(envio?.from)}`,
-)
-anota(
-  'y NO aparenta otra dirección',
-  Boolean(envio) && !String(envio.from).includes('jefe@banco.com'),
-  String(envio?.from).includes('jefe@banco.com') ? 'SE COLÓ el banco' : 'saneado',
-)
+
 anota(
   'responder va a quien escribió',
   Boolean(envio) && String(envio.reply_to).includes('cableado@example.com'),

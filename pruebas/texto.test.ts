@@ -62,42 +62,76 @@ describe('limpiar', () => {
 })
 
 describe('nombreParaCabecera', () => {
-  it('un nombre normal pasa reconocible', () => {
+  it('un nombre normal pasa reconocible, acentos incluidos', () => {
     assert.equal(nombreParaCabecera('Ana García'), 'Ana García')
     assert.equal(nombreParaCabecera('José-María O Brien'), 'José-María O Brien')
     assert.equal(nombreParaCabecera('  Rene  Mendoza  '), 'Rene Mendoza')
+    // Nombres que no se escriben en alfabeto latino tienen que pasar enteros.
+    assert.equal(nombreParaCabecera('Аня Иванова'), 'Аня Иванова')
+    assert.equal(nombreParaCabecera('田中 太郎'), '田中 太郎')
   })
 
-  it('no deja aparentar OTRA dirección dentro del nombre', () => {
-    // El ataque concreto: que la bandeja muestre un remitente de confianza.
-    // `From: Ana <jefe@banco.com> vía enerby.dev <formulario@enerby.dev>`
-    const r = nombreParaCabecera('Ana <jefe@banco.com>')
-    assert.ok(!r.includes('<'), r)
-    assert.ok(!r.includes('>'), r)
-    assert.ok(!r.includes('@'), r)
+  // ═══ LOS CINCO VECTORES QUE DERROTARON A LA PRIMERA VERSIÓN ═══
+  //
+  // La primera versión era una lista NEGRA de trece specials de RFC 5322. Una
+  // revisión adversarial probó trece vectores y los trece pasaron enteros — y lo
+  // que es peor, los trece pasaban también la prueba que decía cubrir esto, porque
+  // aquella prueba iteraba sobre la MISMA constante que el código: no podía fallar
+  // salvo que alguien editara la constante. Estos casos son el complemento.
+
+  it('un encoded-word de RFC 2047 no puede reconstruir la dirección al mostrarse', () => {
+    // El peor de los cinco: un cliente conforme DECODIFICA esto y pinta
+    // «Ana <jefe@banco.com>» en la bandeja. Reintroduce en pantalla los mismos
+    // caracteres que el saneado acababa de quitar.
+    const r = nombreParaCabecera('=?utf-8?B?QW5hIDxqZWZlQGJhbmNvLmNvbT4=?=')
+    assert.ok(!r.includes('=?'), r)
+    assert.ok(!r.includes('?='), r)
   })
 
-  it('quita los specials que rompen el parseo de la cabecera', () => {
-    // Cada uno de estos hace que Resend devuelva 422, o sea: aviso que no llega.
-    for (const c of ['<', '>', '(', ')', '[', ']', ':', ';', '@', '\\', ',', '.', '"']) {
-      assert.ok(!nombreParaCabecera(`Ana${c}Lopez`).includes(c), `sobrevivió ${c}`)
+  it('los homoglifos fullwidth tampoco', () => {
+    // U+FF1C U+FF20 U+FF0E U+FF1E no son «<@.>», así que una lista negra los deja
+    // pasar, y en pantalla se leen igual.
+    const r = nombreParaCabecera('Ana ＜jefe＠banco．com＞')
+    for (const c of ['＜', '＠', '．', '＞']) assert.ok(!r.includes(c), `${c} en ${r}`)
+    assert.equal(r, 'Ana jefe banco com')
+  })
+
+  it('un carácter de control no puede tumbar el envío', () => {
+    // RFC 5322 prohíbe NUL en una cabecera: Resend responde 422 y el aviso NO
+    // llega. Lo dispara quien rellena el formulario, o sea que cualquiera podría
+    // silenciar el aviso de su propio mensaje.
+    for (const c of ['\u0000', '\u0001', '\u0008', '\u001f', '\u007f']) {
+      const r = nombreParaCabecera(`Ana${c}Garcia`)
+      assert.ok(!r.includes(c), `sobrevivió U+${c.codePointAt(0)!.toString(16)}`)
     }
   })
 
-  it('no deja inyectar cabeceras nuevas con saltos de línea', () => {
-    const r = nombreParaCabecera('Ana\r\nBcc: otro@ejemplo.com')
-    assert.ok(!/[\r\n]/.test(r), r)
-    assert.ok(!r.includes('@'), r)
+  it('ni los bidi ni los de ancho cero, que mienten sobre lo que se lee', () => {
+    // U+202E invierte el render del texto que le sigue.
+    assert.ok(!nombreParaCabecera('Ana\u202EnedluaG').includes('\u202E'))
+    assert.ok(!nombreParaCabecera('Ana\u200BGarcia').includes('\u200B'))
+    assert.ok(!nombreParaCabecera('Ana\u180EGarcia').includes('\u180E'))
   })
 
-  it('acota, para que un nombre kilométrico no reviente la cabecera', () => {
-    assert.ok(nombreParaCabecera('a'.repeat(500)).length <= 60)
-    assert.equal(nombreParaCabecera('ab'.repeat(500), 10).length, 10)
+  it('no deja aparentar OTRA dirección dentro del nombre', () => {
+    const r = nombreParaCabecera('Ana <jefe@banco.com>')
+    for (const c of ['<', '>', '@']) assert.ok(!r.includes(c), r)
+  })
+
+  it('acota por CODE POINT, sin partir un par sustituto', () => {
+    // Con `slice` a secas, 59 letras y un emoji dejaban medio emoji al final, y
+    // ese sustituto huérfano viaja hasta Resend.
+    const r = nombreParaCabecera(`${'a'.repeat(59)}😀`)
+    assert.ok(![...r].some((c) => c.charCodeAt(0) >= 0xd800 && c.charCodeAt(0) <= 0xdfff), r)
+    assert.ok([...r].length <= 60)
+    assert.ok([...nombreParaCabecera('a'.repeat(500))].length <= 60)
+    assert.equal([...nombreParaCabecera('ab'.repeat(500), 10)].length, 10)
   })
 
   it('devuelve vacío cuando no queda nada, para que quien llame ponga respaldo', () => {
     // Importa de verdad: un nombre visible vacío en un `From` es un 422 de Resend.
     assert.equal(nombreParaCabecera('@@@'), '')
+    assert.equal(nombreParaCabecera('=?=?=?'), '')
     assert.equal(nombreParaCabecera('   '), '')
     assert.equal(nombreParaCabecera(''), '')
     for (const v of [undefined, null, 42, {}, []]) {

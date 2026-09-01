@@ -88,11 +88,17 @@ export async function saludGithub(token: string, repo: string): Promise<EstadoIn
  * clave vale y tiene el alcance mínimo. Lo que se distingue aquí es eso de una clave
  * inválida, que es un fallo de verdad.
  */
-export async function saludResend(clave: string): Promise<EstadoIntegracion> {
+export async function saludResend(clave: string, remitente = ''): Promise<EstadoIntegracion> {
   const nombre = 'Resend'
   if (!clave) {
     return { nombre, ok: false, detalle: 'sin clave: los mensajes se guardan pero no se avisan' }
   }
+  // El dominio DEL REMITENTE, no uno cualquiera. Comprobar que «algún» dominio está
+  // verificado deja pasar el caso en que el aviso sale de otro: el panel diría
+  // «Resend OK» mientras el 100 % de los envíos se rechazan por el `from`, y el
+  // único rastro sería un `console.error` en el log del worker. Es exactamente el
+  // fallo silencioso que este archivo existe para cazar.
+  const dominioPropio = remitente.split('@')[1]?.toLowerCase() ?? ''
 
   let r: Response
   try {
@@ -111,15 +117,39 @@ export async function saludResend(clave: string): Promise<EstadoIntegracion> {
   } | null
 
   if (r.status === 401 && cuerpo?.name === 'restricted_api_key') {
-    return { nombre, ok: true, detalle: 'clave de solo envío, que es la correcta' }
+    // Una clave de solo envío no puede listar dominios, así que aquí no se puede
+    // saber si el del remitente está verificado. Se dice, en vez de dar por hecho
+    // que sí: un «OK» que no ha comprobado nada es peor que un «no lo sé».
+    return {
+      nombre,
+      ok: true,
+      detalle: `clave de solo envío, que es la correcta (no permite comprobar ${dominioPropio || 'el dominio'})`,
+    }
   }
   if (r.status === 401) return { nombre, ok: false, detalle: 'la clave no vale (401)' }
   if (!r.ok) return { nombre, ok: false, detalle: `HTTP ${r.status} ${cuerpo?.name ?? ''}`.trim() }
 
   const dominios = cuerpo?.data ?? []
+  if (dominios.length === 0) return { nombre, ok: false, detalle: 'sin dominios dados de alta' }
+
+  // Si se sabe desde dónde se envía, se comprueba ESE. Sin remitente configurado se
+  // cae al comportamiento antiguo, que es lo mejor que se puede decir sin ese dato.
+  if (dominioPropio) {
+    const suyo = dominios.find((d) => d.name?.toLowerCase() === dominioPropio)
+    if (suyo?.status === 'verified') {
+      return { nombre, ok: true, detalle: `dominio ${dominioPropio} verificado` }
+    }
+    return {
+      nombre,
+      ok: false,
+      detalle: suyo
+        ? `el dominio del remitente (${dominioPropio}) está en «${suyo.status}», no verificado`
+        : `el dominio del remitente (${dominioPropio}) NO está dado de alta en Resend`,
+    }
+  }
+
   const verificado = dominios.find((d) => d.status === 'verified')
   if (verificado) return { nombre, ok: true, detalle: `dominio ${verificado.name} verificado` }
-  if (dominios.length === 0) return { nombre, ok: false, detalle: 'sin dominios dados de alta' }
   return {
     nombre,
     ok: false,

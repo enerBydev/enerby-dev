@@ -100,6 +100,59 @@ describe('el reparto de motivos', () => {
     })
   })
 
+  it('Resend: se comprueba el dominio DEL REMITENTE, no uno cualquiera', async () => {
+    // El caso que dejaba pasar la versión anterior: hay un dominio verificado, pero
+    // NO es desde el que se envía. El panel decía «Resend OK» mientras el 100 % de
+    // los avisos se rechazaban por el `from`.
+    await conServidor(
+      200,
+      '{"data":[{"name":"otro-dominio.com","status":"verified"},{"name":"enerby.dev","status":"pending"}]}',
+      async () => {
+        const original = globalThis.fetch
+        globalThis.fetch = ((u: string, o: RequestInit) =>
+          original(`${base}/${String(u).split('/').pop()}`, o)) as typeof fetch
+        try {
+          const r = await saludResend('clave', 'formulario@enerby.dev')
+          assert.equal(r.ok, false)
+          assert.match(r.detalle, /enerby\.dev/)
+          assert.match(r.detalle, /pending/)
+        } finally {
+          globalThis.fetch = original
+        }
+      },
+    )
+  })
+
+  it('Resend: el dominio del remitente verificado sí es un OK', async () => {
+    await conServidor(200, '{"data":[{"name":"enerby.dev","status":"verified"}]}', async () => {
+      const original = globalThis.fetch
+      globalThis.fetch = ((u: string, o: RequestInit) =>
+        original(`${base}/${String(u).split('/').pop()}`, o)) as typeof fetch
+      try {
+        const r = await saludResend('clave', 'formulario@enerby.dev')
+        assert.equal(r.ok, true)
+        assert.match(r.detalle, /enerby\.dev verificado/)
+      } finally {
+        globalThis.fetch = original
+      }
+    })
+  })
+
+  it('Resend: si el remitente NO está dado de alta, se dice así', async () => {
+    await conServidor(200, '{"data":[{"name":"otro.com","status":"verified"}]}', async () => {
+      const original = globalThis.fetch
+      globalThis.fetch = ((u: string, o: RequestInit) =>
+        original(`${base}/${String(u).split('/').pop()}`, o)) as typeof fetch
+      try {
+        const r = await saludResend('clave', 'formulario@enerby.dev')
+        assert.equal(r.ok, false)
+        assert.match(r.detalle, /NO está dado de alta/)
+      } finally {
+        globalThis.fetch = original
+      }
+    })
+  })
+
   it('Resend: sin dominio verificado se dice cuál y en qué estado', async () => {
     // El caso exacto del 2026-08-27: clave puesta, dominio en `pending`, y el aviso
     // fallando con 403 sin que nadie lo supiera.

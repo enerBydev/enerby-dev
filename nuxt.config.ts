@@ -88,6 +88,16 @@ export default defineNuxtConfig({
     githubToken: '',
     turnstileSecret: '',
     resendKey: '',
+    // De DÓNDE sale el aviso, que no es lo mismo que a dónde llega. Con las dos
+    // direcciones iguales el correo aparece en la bandeja como enviado por uno
+    // mismo. Es un buzón del dominio verificado en Resend —el DKIM está en el apex,
+    // `resend._domainkey.enerby.dev`— así que no hace falta dar de alta nada.
+    //
+    // Va FUERA de `public` aposta: `public` se serializa en `window.__NUXT__.config`
+    // de todas las páginas, y esto no lo usa ni una línea del cliente. Publicarlo
+    // sería regalar una segunda dirección cosechable a cambio de nada — justo lo
+    // que hizo inútil la ofuscación de correo que se quitó de la zona.
+    correoRemitente: 'formulario@enerby.dev',
     // Vacío = la URL real de Resend. Se puede apuntar a un doble para probar el
     // CABLEADO del aviso en workerd, no solo la función suelta.
     resendUrl: '',
@@ -105,11 +115,7 @@ export default defineNuxtConfig({
       // página. La que no puede salir de aquí es el secreto, y ese vive arriba.
       turnstileSiteKey: '0x4AAAAAAEde92sO3uHJDX4Z',
       correoAviso: 'hola@enerby.dev',
-      // De DÓNDE sale el aviso, que no es lo mismo que a dónde llega. Con las dos
-      // iguales el correo aparece en la bandeja como enviado por uno mismo. Es un
-      // buzón del dominio verificado en Resend (el DKIM está en el apex), así que
-      // no hace falta dar de alta nada nuevo.
-      correoRemitente: 'formulario@enerby.dev',
+
       // El host canónico, en un solo sitio: lo usa el guardia que hace que el
       // panel no exista fuera de él.
       sitioUrl: 'https://enerby.dev',

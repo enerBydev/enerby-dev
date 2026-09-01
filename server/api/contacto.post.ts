@@ -309,7 +309,12 @@ export default defineEventHandler(async (evento) => {
   // enteraba. Medido el 2026-08-27, con la clave recién puesta y el dominio todavía
   // sin verificar en Resend, la API responde 403 `validation_error` — o sea que el
   // caso no era hipotético, era el estado real del despliegue.
-  const hayADondeAvisar = Boolean(config.resendKey && config.public.correoAviso)
+  // `correoRemitente` entra en el guardia: sin él se intentaría el envío igual, con
+  // un `from` que dice «<undefined>», y Resend lo rechazaría con un 422 que solo se
+  // ve en el log del worker.
+  const hayADondeAvisar = Boolean(
+    config.resendKey && config.public.correoAviso && config.correoRemitente,
+  )
   const tarea = hayADondeAvisar
     ? enviarAviso(
         {
@@ -330,7 +335,7 @@ export default defineEventHandler(async (evento) => {
           //
           // El respaldo no es cosmético: un nombre visible vacío es un 422 de
           // Resend, y un 422 es un aviso que no llega.
-          remitente: `${nombreParaCabecera(nombre) || 'Formulario'} vía enerby.dev <${config.public.correoRemitente}>`,
+          remitente: `${nombreParaCabecera(nombre) || 'Formulario'} vía enerby.dev <${config.correoRemitente}>`,
           destino: config.public.correoAviso,
           responderA: correo,
           asunto: `[enerby.dev] ${tipo} · ${nombre}`,
