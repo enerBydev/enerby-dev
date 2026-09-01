@@ -22,6 +22,7 @@
  */
 import type { ComputedRef } from 'vue'
 import { navegacion } from '~/data/sitio'
+import { nombreDeRuta, rutaDeVuelta } from '~/utils/volver'
 
 export interface Volver {
   /** Destino de reserva. Es el `to` real del enlace. */
@@ -30,12 +31,6 @@ export interface Volver {
   texto: ComputedRef<string>
   /** Se pasa a `@click`. Intercepta solo si hay historial interno. */
   alPulsar: (e: MouseEvent) => void
-}
-
-/** Normaliza una ruta para compararla: sin query, sin hash, sin barra final. */
-function normalizar(ruta: string): string {
-  const sinCola = ruta.split(/[?#]/)[0] ?? ''
-  return `/${sinCola.replace(/^\/+|\/+$/g, '')}`
 }
 
 export interface OpcionesVolver {
@@ -49,8 +44,7 @@ export interface OpcionesVolver {
    * `/cv` y `/cv/en` son un documento en dos idiomas, no dos páginas. Sin esto, el
    * botón hacía **ping-pong entre ellas y no salía nunca**: medido en producción,
    * entrar a /cv → English → Volver aterrizaba en /cv, y desde ahí Volver apuntaba
-   * a /cv/en. El visitante quedaba atrapado en el CV. Y encima la etiqueta decía
-   * «volver a el CV» estando ya en el CV.
+   * a /cv/en. El visitante quedaba atrapado en el CV.
    *
    * Recibe la ruta ya NORMALIZADA, porque el `back` real trae barra final
    * (`'/cv/'`): Cloudflare Pages responde 308 a `/cv`, así que comparar contra
@@ -66,8 +60,15 @@ export interface OpcionesVolver {
    * cubrir los dos caminos o no cubre nada.
    */
   verbo?: string
-  /** Cómo se llama cada destino reconocido, con su preposición ya contraída. */
-  nombres?: { proyecto: string; cv: string }
+  /**
+   * Cómo se llama cada destino, con su preposición ya contraída.
+   *
+   * Las claves `proyecto` y `cv` cubren las rutas dinámicas; las que empiezan por
+   * `/` son rutas literales y ganan sobre el texto del menú. Sin ellas, la
+   * traducción cubría dos de las TRES ramas, y la que quedaba fuera era **la única
+   * alcanzable desde el CV**: se leía «back a Portafolio».
+   */
+  nombres?: Record<string, string>
 }
 
 export function useVolver({
@@ -84,10 +85,11 @@ export function useVolver({
     // `history.state.back` es la ruta anterior DE ESTA aplicación. Si el visitante
     // llegó directo —buscador, enlace pegado, pestaña nueva—, es null, y entonces
     // el enlace de reserva es lo correcto y no hay nada que interceptar.
-    const previa = (router.options.history.state as { back?: string | null })?.back
-    const sirve =
-      typeof previa === 'string' && previa.startsWith('/') && !esLaMisma(normalizar(previa))
-    anterior.value = sirve ? previa : null
+    // La decisión vive en `~/utils/volver`, donde sí se puede probar.
+    anterior.value = rutaDeVuelta(
+      (router.options.history.state as { back?: string | null })?.back,
+      esLaMisma,
+    )
   })
 
   /**
@@ -97,14 +99,8 @@ export function useVolver({
    * **«volver a el CV»**, que además de estar mal escrito se leía absurdo. La
    * contracción es del idioma, así que se resuelve donde se elige la palabra.
    */
-  function nombreDe(ruta: string): string | null {
-    const limpia = normalizar(ruta)
-    const enMenu = navegacion.find((n) => n.a === limpia)
-    if (enMenu) return `a ${enMenu.texto}`
-    if (limpia.startsWith('/proyectos/')) return nombres.proyecto
-    if (limpia === '/cv' || limpia.startsWith('/cv/')) return nombres.cv
-    return null
-  }
+  const nombreDe = (ruta: string) =>
+    nombreDeRuta(ruta, nombres, (r) => navegacion.find((n) => n.a === r)?.texto)
 
   const destino = computed(() => anterior.value ?? reserva)
   const texto = computed(() => {

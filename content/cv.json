@@ -195,7 +195,12 @@
       "verboVolver": "volver",
       "nombresVolver": {
         "proyecto": "al proyecto",
-        "cv": "al CV"
+        "cv": "al CV",
+        "/": "al inicio",
+        "/portafolio": "al portafolio",
+        "/contratame": "a contrátame",
+        "/servicios": "a servicios",
+        "/recursos": "a recursos"
       }
     }
   },
@@ -395,7 +400,12 @@
       "verboVolver": "back",
       "nombresVolver": {
         "proyecto": "to the project",
-        "cv": "to the CV"
+        "cv": "to the CV",
+        "/": "to the home page",
+        "/portafolio": "to the portfolio",
+        "/contratame": "to hire me",
+        "/servicios": "to services",
+        "/recursos": "to resources"
       }
     }
   }

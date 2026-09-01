@@ -111,8 +111,7 @@ Hecho:
   las piezas de las que la hoja saca su contenido. Probado en el primer merge — corrió y
   publicó los PDF sin que nadie lo pidiera. Su filtro de rutas se ha ampliado **dos veces**
   desde entonces, las dos porque estaba incompleto y eso no da error: simplemente no
-  dispara, y los PDF se quedan mintiendo. Ahora hay una prueba que deriva las rutas
-  exigidas de los propios `import` de `HojaCV.vue`.
+  dispara, y los PDF se quedan mintiendo.
 - Arreglados los tres fallos reportados del CV: la descarga que llevaba a un 404, el botón
   de imprimir que no hacía nada, y el «volver» que iba siempre al portafolio.
   **El tercer arreglo introdujo otro**, y estuvo en producción hasta el 2026-09-01: al

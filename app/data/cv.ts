@@ -77,8 +77,15 @@ export interface Etiquetas {
    * menos frecuente. Una traducción a medias es una traducción rota.
    */
   verboVolver: string
-  /** Cada destino reconocible, con su preposición ya contraída. */
-  nombresVolver: { proyecto: string; cv: string }
+  /**
+   * Cada destino, con su preposición ya contraída.
+   *
+   * Las claves `proyecto` y `cv` son las rutas dinámicas; las que empiezan por `/`
+   * son rutas literales y ganan sobre el texto del menú, que está en español. Sin
+   * ellas, el CV en inglés decía «back a Portafolio» — y ése era justo el camino
+   * por el que llega un visitante de verdad.
+   */
+  nombresVolver: Record<string, string>
   otroIdioma: string
   otroIdiomaRuta: string
 }

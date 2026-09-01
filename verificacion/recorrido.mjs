@@ -427,6 +427,14 @@ for (const nombreMotor of MOTORES) {
       github: anclas.some((h) => h.includes('github.com')),
       // El repo de un destacado: el defecto exacto era que salía como <p> de texto.
       repo: anclas.some((h) => /github\.com\/enerBydev\/[a-z]/i.test(h)),
+      // Las anclas de la FILA de cada destacado, que es donde van `repo` y `demo`.
+      //
+      // Contar por `href` no vale: el `demo` del destacado `enerby-dev` es
+      // `https://enerby.dev`, idéntico al enlace del sitio de la cabecera, así que
+      // el gate daba verde con el demo devuelto a <span>. Y un umbral de «al menos
+      // N anclas» tampoco: quedaban 6 y ya pasaba. Se cuenta dónde tienen que
+      // estar.
+      enFilas: [...hoja.querySelectorAll('.entrada-sub a[href]')].length,
       correo: anclas.some((h) => h.startsWith('mailto:')),
       // Ninguno puede haber perdido el esquema: sin él, el href es inservible.
       sinEsquema: anclas.filter((h) => !/^(https?:|mailto:|\/)/.test(h)),
@@ -436,20 +444,27 @@ for (const nombreMotor of MOTORES) {
     enlacesCV.total >= 4 &&
     enlacesCV.github &&
     enlacesCV.repo &&
+    // Tres destacados: dos con repo, y `enerby-dev` que solo tiene demo.
+    enlacesCV.enFilas >= 3 &&
     enlacesCV.correo &&
     enlacesCV.sinEsquema.length === 0
   if (!okEnlaces) fallos++
   console.log(
-    `${nombreMotor.padEnd(8)} ${'CV: enlaces pulsables'.padEnd(22)} ${okEnlaces ? 'OK ' : 'MAL'} ${enlacesCV.total} anclas${enlacesCV.repo ? '' : ' · el repo NO es enlace'}${enlacesCV.sinEsquema.length ? ` · sin esquema: ${enlacesCV.sinEsquema.join(',')}` : ''}`,
+    `${nombreMotor.padEnd(8)} ${'CV: enlaces pulsables'.padEnd(22)} ${okEnlaces ? 'OK ' : 'MAL'} ${enlacesCV.total} anclas${enlacesCV.repo ? '' : ' · el repo NO es enlace'} · ${enlacesCV.enFilas} en filas de destacado${enlacesCV.sinEsquema.length ? ` · sin esquema: ${enlacesCV.sinEsquema.join(',')}` : ''}`,
   )
 
-  // La salida: se entra al CV DESDE otra página, para que haya historial real.
+  // La salida. Se llega al CV **pulsando el enlace**, no con `goto`: una carga
+  // directa no deja historial de la aplicación, así que `history.state.back` es
+  // null y `useVolver` cae a la etiqueta de reserva. Con `goto`, el gate salía
+  // verde aunque se quitaran `esLaMisma`, el verbo y los nombres — medido: no
+  // ejercitaba ninguno de los tres. Es la diferencia entre visitar la página y
+  // recorrerla como una persona.
   await mov.goto(`${BASE}/portafolio/`, { waitUntil: 'load' })
   await mov.waitForSelector('#contenido')
   await mov.waitForTimeout(400)
-  await mov.goto(`${BASE}/cv/`, { waitUntil: 'load' })
+  await mov.locator('a[href="/cv"], a[href="/cv/"]').first().click()
   await mov.waitForSelector('#hoja')
-  await mov.waitForTimeout(500)
+  await mov.waitForTimeout(600)
   // Cambiar de idioma y volver: el bucle aparecía justo aquí.
   await mov.locator('#hoja a[href*="/cv/en"], a[href*="/cv/en"]').first().click()
   await mov.waitForTimeout(700)
@@ -466,10 +481,14 @@ for (const nombreMotor of MOTORES) {
     Boolean(salida) &&
     // No puede volver al propio CV: ése era el bucle.
     !salida.href.startsWith('/cv') &&
+    // Tiene que llevar a donde se estaba de verdad, no a la reserva por defecto.
+    salida.href.startsWith('/portafolio') &&
     // Ni decir «a el», que es la contracción sin hacer.
     !/\ba el\b/.test(salida.texto) &&
-    // Ni hablar en español dentro del CV en inglés.
-    !/volver/i.test(salida.texto)
+    // Ni una sola palabra en español dentro del CV en inglés. «back a Portafolio»
+    // era el resultado real de traducir dos de las tres ramas de `nombreDe`.
+    !/\b(volver|al?|el|la|inicio|portafolio|servicios|recursos)\b/i.test(salida.texto) &&
+    /^back\b/.test(salida.texto)
   if (!okSalida) fallos++
   console.log(
     `${nombreMotor.padEnd(8)} ${'CV: salida del idioma'.padEnd(22)} ${okSalida ? 'OK ' : 'MAL'} en ${enIngles} → volver=${JSON.stringify(salida?.href)} «${salida?.texto ?? ''}»`,
