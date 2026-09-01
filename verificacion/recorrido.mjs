@@ -401,6 +401,96 @@ for (const nombreMotor of MOTORES) {
   await mov.evaluate(() => window.scrollTo(0, 0))
   await mov.waitForTimeout(300)
 
+  // ── EL CV: ENLACES PULSABLES Y UNA SALIDA DE VERDAD ────────────────────────
+  //
+  // Dos defectos medidos en producción el 2026-09-01, los dos en la misma hoja.
+  //
+  // 1) UN SOLO `<a>` en todo el CV, el del correo. GitHub, LinkedIn, el sitio y el
+  //    repo de cada proyecto destacado se pintaban como texto muerto, y el `demo`
+  //    no se pintaba en absoluto. Un CV cuyos enlaces no se pueden pulsar obliga a
+  //    copiar la URL a mano; en un PDF enviado a una candidatura, es casi como no
+  //    ponerlos.
+  //
+  // 2) Un BUCLE. /cv → English → Volver aterrizaba en /cv, y desde ahí Volver
+  //    apuntaba a /cv/en: una vez cambiado el idioma, el botón ya no salía del CV.
+  //    Y la etiqueta decía «volver a el CV» estando en el CV.
+  await mov.setViewportSize({ width: 1280, height: 900 })
+  await mov.goto(`${BASE}/cv/`, { waitUntil: 'load' })
+  await mov.waitForSelector('#hoja')
+  await mov.waitForTimeout(500)
+
+  const enlacesCV = await mov.evaluate(() => {
+    const hoja = document.getElementById('hoja')
+    const anclas = [...hoja.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'))
+    return {
+      total: anclas.length,
+      github: anclas.some((h) => h.includes('github.com')),
+      // El repo de un destacado: el defecto exacto era que salía como <p> de texto.
+      repo: anclas.some((h) => /github\.com\/enerBydev\/[a-z]/i.test(h)),
+      correo: anclas.some((h) => h.startsWith('mailto:')),
+      // Ninguno puede haber perdido el esquema: sin él, el href es inservible.
+      sinEsquema: anclas.filter((h) => !/^(https?:|mailto:|\/)/.test(h)),
+    }
+  })
+  const okEnlaces =
+    enlacesCV.total >= 4 &&
+    enlacesCV.github &&
+    enlacesCV.repo &&
+    enlacesCV.correo &&
+    enlacesCV.sinEsquema.length === 0
+  if (!okEnlaces) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'CV: enlaces pulsables'.padEnd(22)} ${okEnlaces ? 'OK ' : 'MAL'} ${enlacesCV.total} anclas${enlacesCV.repo ? '' : ' · el repo NO es enlace'}${enlacesCV.sinEsquema.length ? ` · sin esquema: ${enlacesCV.sinEsquema.join(',')}` : ''}`,
+  )
+
+  // La salida: se entra al CV DESDE otra página, para que haya historial real.
+  await mov.goto(`${BASE}/portafolio/`, { waitUntil: 'load' })
+  await mov.waitForSelector('#contenido')
+  await mov.waitForTimeout(400)
+  await mov.goto(`${BASE}/cv/`, { waitUntil: 'load' })
+  await mov.waitForSelector('#hoja')
+  await mov.waitForTimeout(500)
+  // Cambiar de idioma y volver: el bucle aparecía justo aquí.
+  await mov.locator('#hoja a[href*="/cv/en"], a[href*="/cv/en"]').first().click()
+  await mov.waitForTimeout(700)
+  const enIngles = new URL(mov.url()).pathname
+  // El botón es el primer enlace de la barra de herramientas, que no se imprime.
+  // Buscarlo por el texto «volver» no vale: en /cv/en debe estar EN INGLÉS, y ése
+  // es justamente uno de los defectos que esto vigila.
+  const salida = await mov.evaluate(() => {
+    const a = document.querySelector('.sin-impresion a')
+    return a ? { href: a.getAttribute('href'), texto: (a.textContent ?? '').trim() } : null
+  })
+  const okSalida =
+    enIngles.startsWith('/cv/en') &&
+    Boolean(salida) &&
+    // No puede volver al propio CV: ése era el bucle.
+    !salida.href.startsWith('/cv') &&
+    // Ni decir «a el», que es la contracción sin hacer.
+    !/\ba el\b/.test(salida.texto) &&
+    // Ni hablar en español dentro del CV en inglés.
+    !/volver/i.test(salida.texto)
+  if (!okSalida) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'CV: salida del idioma'.padEnd(22)} ${okSalida ? 'OK ' : 'MAL'} en ${enIngles} → volver=${JSON.stringify(salida?.href)} «${salida?.texto ?? ''}»`,
+  )
+
+  // Y el ATRÁS DEL NAVEGADOR, que es lo que justifica el `replace` del conmutador.
+  // Sin él, cambiar de idioma empuja una entrada de historial y Atrás devuelve al
+  // CV en el otro idioma en vez de salir. La comprobación de arriba NO lo distingue
+  // —el arreglo de `useVolver` la deja verde igual—, así que sin este caso el
+  // `replace` sería código sin nada que lo respalde.
+  await mov.goBack()
+  await mov.waitForTimeout(700)
+  const trasAtras = new URL(mov.url()).pathname
+  const okAtras = trasAtras.startsWith('/portafolio')
+  if (!okAtras) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'CV: atrás no rebota'.padEnd(22)} ${okAtras ? 'OK ' : 'MAL'} atrás desde /cv/en → ${trasAtras} (se esperaba /portafolio/)`,
+  )
+
+  await mov.setViewportSize({ width: 390, height: 844 })
+
   // ── TOCAR EL ENLACE DE LA PÁGINA EN LA QUE YA ESTÁS ────────────────────────
   //
   // El panel se cerraba por un `watch` sobre `ruta.fullPath`, y si la ruta no

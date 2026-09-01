@@ -191,7 +191,12 @@
       "descargar": "Descargar PDF",
       "volver": "volver al portafolio",
       "otroIdioma": "English",
-      "otroIdiomaRuta": "/cv/en"
+      "otroIdiomaRuta": "/cv/en",
+      "verboVolver": "volver",
+      "nombresVolver": {
+        "proyecto": "al proyecto",
+        "cv": "al CV"
+      }
     }
   },
   "en": {
@@ -386,7 +391,12 @@
       "descargar": "Download PDF",
       "volver": "back to portfolio",
       "otroIdioma": "Español",
-      "otroIdiomaRuta": "/cv"
+      "otroIdiomaRuta": "/cv",
+      "verboVolver": "back",
+      "nombresVolver": {
+        "proyecto": "to the project",
+        "cv": "to the CV"
+      }
     }
   }
 }

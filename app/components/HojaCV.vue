@@ -24,7 +24,17 @@ import { proyectoPorSlug } from '~/data/proyectos'
 const props = defineProps<{ cv: CV; pdf: string }>()
 
 // «Volver» a donde estabas de verdad, no a un destino fijo.
-const volver = useVolver('/portafolio', props.cv.etiquetas.volver)
+// El tercer argumento dice qué NO cuenta como «donde estabas»: las dos versiones
+// del CV son el mismo documento en dos idiomas, no dos páginas.
+const volver = useVolver({
+  reserva: '/portafolio',
+  etiquetaReserva: props.cv.etiquetas.volver,
+  // Las dos versiones del CV son el mismo documento en dos idiomas, no dos páginas.
+  esLaMisma: (r) => r === '/cv' || r.startsWith('/cv/'),
+  // El verbo, para que el botón no hable en español dentro del CV en inglés.
+  verbo: props.cv.etiquetas.verboVolver,
+  nombres: props.cv.etiquetas.nombresVolver,
+})
 
 /** Nombre, repo, año y stack salen de proyectos.ts; la prosa, del CV. */
 const destacados = computed(() =>
@@ -33,6 +43,9 @@ const destacados = computed(() =>
     .filter((d) => d.p !== undefined),
 )
 
+// Solo para el TEXTO. El `href` usa la URL entera: quitarle el esquema la deja
+// inservible como enlace, y ese fue el motivo de que el repo se pintara como texto
+// muerto durante meses.
 const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '')
 </script>
 
@@ -54,7 +67,13 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
       </NuxtLink>
 
       <div class="flex flex-wrap items-center gap-3">
-        <NuxtLink :to="cv.etiquetas.otroIdiomaRuta" class="etiqueta hover:text-aqua">
+        <!--
+          `replace` y no un push: cambiar de idioma NO es navegar a otro sitio, es
+          releer el mismo documento. Con push, vue-router escribía `back = /cv/` y
+          el botón «Volver» se quedaba atrapado entre las dos versiones. De paso, el
+          botón Atrás del navegador deja de rebotar entre idiomas.
+        -->
+        <NuxtLink :to="cv.etiquetas.otroIdiomaRuta" replace class="etiqueta hover:text-aqua">
           {{ cv.etiquetas.otroIdioma }}
         </NuxtLink>
         <Boton :a="pdf" tipo="señal" :flecha="false">{{ cv.etiquetas.descargar }}</Boton>
@@ -80,9 +99,9 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
           <span>{{ contactoCV.telefono }}</span>
         </p>
         <p class="hoja-contacto">
-          <template v-for="(e, i) in contactoCV.enlaces" :key="e">
+          <template v-for="(e, i) in contactoCV.enlaces" :key="e.href">
             <span v-if="i > 0" class="sep">|</span>
-            <span>{{ e }}</span>
+            <a :href="e.href" class="hoja-enlace">{{ e.texto }}</a>
           </template>
         </p>
       </header>
@@ -101,7 +120,16 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
             <h3>{{ d.p!.nombre }}</h3>
             <span class="entrada-meta">{{ d.p!.anio }}</span>
           </div>
-          <p v-if="d.p!.repo" class="entrada-sub">{{ limpiarRepo(d.p!.repo) }}</p>
+          <p v-if="d.p!.repo || d.p!.demo" class="entrada-sub">
+            <a v-if="d.p!.repo" :href="d.p!.repo" class="hoja-enlace">{{ limpiarRepo(d.p!.repo) }}</a>
+            <span v-if="d.p!.repo && d.p!.demo" class="sep">|</span>
+            <!--
+              `demo` NO se pintaba en absoluto. El caso peor se veía hoy mismo:
+              el destacado `enerby-dev` no tiene `repo`, así que su fila salía
+              vacía — y su `demo`, que sí existe, tampoco aparecía.
+            -->
+            <a v-if="d.p!.demo" :href="d.p!.demo" class="hoja-enlace">{{ limpiarRepo(d.p!.demo) }}</a>
+          </p>
           <ul>
             <li v-for="(l, i) in d.lineas" :key="i">{{ l }}</li>
           </ul>
@@ -299,6 +327,18 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
   font-style: italic;
   color: #3d4a4d;
   margin: 0.4mm 0 1mm;
+}
+/* Los enlaces de la hoja son PULSABLES pero no gritan: heredan el color de donde
+   están y no llevan subrayado. Un CV lleno de azul subrayado se lee peor, y el
+   objetivo aquí era que se pudieran pulsar, no que se notaran. En la cabecera hay
+   una regla más específica (`.hoja-contacto a`) que sí les da el azul del kit. */
+.hoja-enlace {
+  color: inherit;
+  text-decoration: none;
+}
+.entrada-sub .sep {
+  color: rgba(61, 74, 77, 0.45);
+  margin: 0 1.5mm;
 }
 .entrada-linea {
   font-size: 9.4pt;
