@@ -294,6 +294,14 @@ anota(
 // es que el `waitUntil` no está haciendo nada.
 retraso = 3000
 salida = ''
+// El DELTA, no el total. La aserción de más abajo era `peticionesAlDoble >= 3`, un
+// umbral absoluto, y el bloque 3.5 metió TRES envíos más por delante: el contador
+// llegaba a 5 antes de mandar el mensaje lento, así que la condición ya estaba
+// satisfecha. Si `waitUntil` perdiera el aviso lento —el defecto exacto que esta
+// sección vigila— el gate habría seguido en verde. Lo desactivó un bloque nuevo,
+// en silencio, y así es como se pudre un gate: nadie toca la línea que deja de
+// medir. Con un delta, añadir secciones no vuelve a apagarlo.
+const avisosAntesDelLento = peticionesAlDoble
 const t0 = Date.now()
 const tercero = await mandar('El tercer mensaje, con un Resend deliberadamente lento.')
 const ms = Date.now() - t0
@@ -307,8 +315,8 @@ await esperar(4000)
 retraso = 0
 anota(
   'y el aviso lento igual se intenta',
-  peticionesAlDoble >= 3,
-  `${peticionesAlDoble} intento(s) en total`,
+  peticionesAlDoble > avisosAntesDelLento,
+  `${peticionesAlDoble - avisosAntesDelLento} intento(s) nuevo(s) tras el mensaje lento`,
 )
 
 // ── 5 · un cuerpo basura NO puede costar un 500 ──────────────────────────────

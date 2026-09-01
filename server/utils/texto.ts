@@ -71,6 +71,9 @@ export function unaLinea(v: unknown, max: number): string {
  * Todo lo demás se convierte en espacio: los fullwidth son `\p{Sm}`/`\p{Po}`, el `=`
  * y el `?` del encoded-word también, y los bidi y los de ancho cero son `\p{Cf}`.
  *
+ * Y una lista blanca tampoco es gratis: `\p{L}` incluye letras que no se ven. Ver
+ * `LETRAS_INVISIBLES` justo debajo — lo cazó una re-revisión, no el diseño.
+ *
  * ═══ LO QUE SIGUE PASANDO, DICHO SIN ADORNOS ═══
  *
  * Los homoglifos cirílicos y griegos. Son `\p{L}` y TIENEN que pasar: esto es un
@@ -79,6 +82,20 @@ export function unaLinea(v: unknown, max: number): string {
  * aceptado, no un descuido.
  */
 const PERMITIDO_EN_CABECERA = /[\p{L}\p{M}\p{N} '\-&]/u
+
+/**
+ * Letras que NO SE VEN, y que por tanto no valen como nombre.
+ *
+ * Los rellenos Hangul U+115F, U+1160, U+3164 y U+FFA0 son `\p{Lo}` —letras de
+ * pleno derecho para Unicode— y se pintan en blanco. La lista blanca los dejaba
+ * pasar enteros, así que un nombre compuesto solo de ellos NO era cadena vacía: el
+ * respaldo `|| 'Formulario'` no disparaba y el `From` salía con el nombre visible en
+ * blanco. O sea, reabría a voluntad el defecto que todo esto existe para cerrar —
+ * «no dice de un vistazo quién escribió»— y encima con aspecto de estar bien.
+ *
+ * Van los dos signos jemer invisibles de propina (U+17B4, U+17B5), por lo mismo.
+ */
+const LETRAS_INVISIBLES = /[\u115F\u1160\u3164\uFFA0\u17B4\u17B5]/u
 
 /**
  * Un nombre de persona seguro para el nombre visible de una cabecera de correo.
@@ -95,7 +112,7 @@ const PERMITIDO_EN_CABECERA = /[\p{L}\p{M}\p{N} '\-&]/u
  */
 export function nombreParaCabecera(v: unknown, max = 60): string {
   const permitido = [...unaLinea(v, max * 2)]
-    .map((c) => (PERMITIDO_EN_CABECERA.test(c) ? c : ' '))
+    .map((c) => (PERMITIDO_EN_CABECERA.test(c) && !LETRAS_INVISIBLES.test(c) ? c : ' '))
     .join('')
     .replace(/\s+/g, ' ')
     .trim()

@@ -329,9 +329,11 @@ export default defineEventHandler(async (evento) => {
           //
           // Ahora sale de un buzón distinto y lleva el nombre de quien escribe.
           // Ese nombre viene de un formulario público, o sea de un desconocido, y
-          // acaba dentro de una cabecera: va por `nombreParaCabecera`, que quita
-          // los `specials` de RFC 5322. Sin eso, un nombre como
-          // `Ana <jefe@banco.com>` aparentaría otra dirección en el propio From.
+          // acaba dentro de una cabecera: va por `nombreParaCabecera`, que es una
+          // lista BLANCA —letras, marcas, dígitos y `' - &`; todo lo demás pasa a
+          // espacio—. La primera versión era una lista negra de los `specials` de
+          // RFC 5322 y la derrotaron trece vectores: el porqué está en
+          // `server/utils/texto.ts` y merece leerse antes de «simplificarla».
           //
           // El respaldo no es cosmético: un nombre visible vacío es un 422 de
           // Resend, y un 422 es un aviso que no llega.

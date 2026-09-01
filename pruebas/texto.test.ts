@@ -119,13 +119,40 @@ describe('nombreParaCabecera', () => {
   })
 
   it('acota por CODE POINT, sin partir un par sustituto', () => {
-    // Con `slice` a secas, 59 letras y un emoji dejaban medio emoji al final, y
-    // ese sustituto huérfano viaja hasta Resend.
-    const r = nombreParaCabecera(`${'a'.repeat(59)}😀`)
-    assert.ok(![...r].some((c) => c.charCodeAt(0) >= 0xd800 && c.charCodeAt(0) <= 0xdfff), r)
+    // El vector TIENE que ser una letra astral. El primero que se eligió fue un
+    // emoji, y un emoji es `\p{So}`: la lista blanca lo pasa a espacio y el `trim`
+    // se lo lleva ANTES de llegar al recorte, así que la prueba pasaba igual con el
+    // troceado por code point quitado. No ejercitaba nada.
+    //
+    // U+1D400 (A matemática) sí es `\p{L}`, sí sobrevive a la lista blanca, y sí
+    // llega al slice: con `.slice()` a secas deja un sustituto huérfano al final.
+    //
+    // Y la 'a' de delante NO es adorno: con solo letras astrales, el corte en 60
+    // unidades UTF-16 cae JUSTO entre dos pares y no parte ninguno, así que la
+    // prueba pasaba igual con el troceado quitado. Con un carácter impar delante,
+    // el corte cae DENTRO del par 30. Un vector que no ejercita el defecto es una
+    // prueba que no puede ponerse roja.
+    const r = nombreParaCabecera(`a${'\u{1D400}'.repeat(40)}`)
+    const huerfano = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+    assert.ok(!huerfano.test(r), `sustituto partido: ${JSON.stringify(r)}`)
     assert.ok([...r].length <= 60)
     assert.ok([...nombreParaCabecera('a'.repeat(500))].length <= 60)
     assert.equal([...nombreParaCabecera('ab'.repeat(500), 10)].length, 10)
+  })
+
+  it('una letra que NO SE VE no vale como nombre', () => {
+    // Los rellenos Hangul son `\p{Lo}` —letras de pleno derecho— y se pintan en
+    // blanco. La lista blanca los dejaba pasar, así que un nombre compuesto solo de
+    // ellos no era cadena vacía: el respaldo «Formulario» no disparaba y el `From`
+    // salía con el nombre visible EN BLANCO. Reabría el defecto entero.
+    for (const c of ['\u3164', '\u115F', '\u1160', '\uFFA0', '\u17B4']) {
+      assert.equal(
+        nombreParaCabecera(c.repeat(5)),
+        '',
+        `sobrevivió U+${c.codePointAt(0)?.toString(16)}`,
+      )
+      assert.ok(!nombreParaCabecera(`Ana${c}Garcia`).includes(c))
+    }
   })
 
   it('devuelve vacío cuando no queda nada, para que quien llame ponga respaldo', () => {
