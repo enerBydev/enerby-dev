@@ -331,11 +331,15 @@ como tarea con nombre, no como sorpresa para el siguiente.
 
 Pendiente, y por qué no está:
 
-- [ ] **BLOQUEANTE — reemitir el token de GitHub con `Contents: Read and write`.** El actual
+- [x] ~~**Reemitir el token de GitHub.**~~ Hecho y **verificado el 2026-08-28** llamando a
+      `/panel/api/salud` en producción: «GitHub: puede publicar». El anterior era de solo
+      lectura y, además, había quedado expuesto en un chat.
+
       solo tiene lectura: publicar desde el panel devuelve 403 («Resource not accessible by
       personal access token»). Se comprobó llamando a la API de árboles directamente. Y hay
       que reemitirlo de todas formas, porque el valor actual quedó expuesto en un chat.
-- [ ] **Decidir la dirección pública del correo.** `admin@` es una dirección de operación;
+- [x] ~~**Decidir la dirección pública del correo.**~~ Hecho: `hola@enerby.dev`.
+
       para un portafolio conviene una humana. Ver la propuesta.
 
 - [x] ~~Crear el buzón público.~~ Hecho: la dirección es **`hola@enerby.dev`**, activa en
@@ -356,7 +360,10 @@ Pendiente, y por qué no está:
       proyectos no se hace sin pedirlo.
 - [ ] **Contenido para Recursos.** El interruptor está listo; faltan las piezas. Se enciende
       cuando haya algo medido que contar, no antes.
-- [ ] **Encender `just typecheck` de verdad.** Hoy compila un programa vacío y no caza nada.
+- [x] ~~**Encender `just typecheck` de verdad.**~~ Hecho: pasa a `vue-tsc --build --force` y
+      está probado en rojo. Al encenderlo apareció que el botón «Volver a entrar» del panel
+      no hacía nada — `location` no resuelve en el scope de una plantilla de Vue.
+
       Pasar a `vue-tsc --build --force` y triar los ~29 diagnósticos que salen sobre código
       prístino (los de `D1Database` y `setHeader` son artefactos, no defectos: el
       `retry-after` funciona en runtime, medido).
