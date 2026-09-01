@@ -52,8 +52,13 @@ CREATE INDEX IF NOT EXISTS idx_mensajes_creado ON mensajes (creado DESC);
 -- construye, así que empujar una rama que no declare `[env.preview]` devuelve
 -- preview a la base de producción. Pasó dieciséis minutos después del arreglo.
 --
--- Por eso cada base dice quién es, y el código lo comprueba antes de escribir
--- (`server/utils/entorno.ts`). Es la única defensa que ningún push puede deshacer.
+-- Por eso cada base dice quién es, y el código lo comprueba antes de escribir. La
+-- comprobación es una PUERTA, `baseParaEscribir` en `server/utils/entorno.ts`: para
+-- escribir hay que pedirle la base, así que una escritura nueva no puede olvidarse
+-- de ella. La primera versión sí se olvidó — el `UPDATE` del panel escribía por
+-- fuera— y eso es la mitad de las escrituras del proyecto.
+--
+-- Es la única defensa que ningún push puede deshacer.
 --
 -- La tabla se crea vacía a propósito: el VALOR no puede vivir en un fichero
 -- compartido por las dos bases. Se pone una vez, por base:

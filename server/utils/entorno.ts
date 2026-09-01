@@ -33,20 +33,27 @@
  * caso inequívoco —la base dice ser de `preview`—, porque ahí los mensajes de
  * clientes estarían cayendo en una base de usar y tirar.
  */
-import type { D1Database } from './d1'
+
+import { crearAvisador } from './aviso.ts'
+import type { D1Database } from './d1.ts'
+import { HOSTS_PROPIOS } from './turnstile.ts'
 
 /**
  * Los hosts que sirven el despliegue de PRODUCCIÓN.
  *
  * `enerbydev.pages.dev` sin subdominio también lo es: Pages sirve ahí el build de
  * producción. Los previews llevan siempre un prefijo (`<hash>.` o `<rama>.`).
+ *
+ * SALE DE `turnstile.ts` A PROPÓSITO, en vez de repetirse aquí. Eran dos copias
+ * literales de la misma lista, y añadir un dominio a Pages actualizando solo una
+ * de las dos da exactamente el fallo que este archivo existe para evitar: el
+ * dominio nuevo no se reconoce como producción, `motivoParaNoEscribir` devuelve
+ * motivo, y TODO visitante real recibe un 503.
  */
-const HOSTS_DE_PRODUCCION = ['enerby.dev', 'www.enerby.dev', 'enerbydev.pages.dev']
-
 export function esHostDeProduccion(host: string | undefined): boolean {
   if (!host) return false
   // `getRequestHost` incluye el puerto, y en desarrollo siempre lo hay.
-  return HOSTS_DE_PRODUCCION.includes(host.split(':')[0]!.toLowerCase())
+  return HOSTS_PROPIOS.includes(host.split(':')[0]!.toLowerCase())
 }
 
 /** Lo que la propia base dice ser, o `null` si no lo dice. */
@@ -77,4 +84,47 @@ export function motivoParaNoEscribir(esProduccion: boolean, entornoBase: string 
   return entornoBase
     ? `un despliegue de preview está apuntado a la base «${entornoBase}»`
     : 'un despliegue de preview está apuntado a una base que no se declara de preview'
+}
+
+/**
+ * La base a la que ESTE despliegue puede escribir, o un 503.
+ *
+ * ═══ POR QUÉ ES UNA PUERTA Y NO DOS LÍNEAS COPIADAS ═══
+ *
+ * Porque ya se olvidó una vez. La primera versión del centinela comprobaba el
+ * entorno dentro de `contacto.post.ts`, y `panel/api/leido.post.ts` —el otro
+ * escritor a D1 del proyecto— seguía haciendo su `UPDATE` sin pasar por él.
+ * Medido en la misma corrida: `/api/contacto` daba 503 y `/panel/api/leido`
+ * devolvía 200 marcando como leída una fila de un cliente real.
+ *
+ * Con una puerta que DEVUELVE el binding, una escritura nueva no puede olvidarse
+ * del centinela: para escribir hay que pedirle la base a esto.
+ */
+// Propio, no el del endpoint de contacto: este mensaje es de otra clase y no debe
+// consumir la ventana del otro. Un endpoint público sin límite de tasa no puede ser
+// amplificación de logs gratis, y esto se dispara en cada intento de escritura.
+const avisarUnaVez = crearAvisador()
+
+export async function baseParaEscribir(
+  evento: Parameters<typeof getRequestHost>[0],
+  bd: D1Database | undefined,
+): Promise<D1Database> {
+  if (!bd) {
+    throw createError({
+      statusCode: 503,
+      message: 'El formulario no está disponible ahora mismo. Escríbeme por correo.',
+    })
+  }
+  const motivo = motivoParaNoEscribir(
+    esHostDeProduccion(getRequestHost(evento)),
+    await entornoDeLaBase(bd),
+  )
+  if (motivo) {
+    avisarUnaVez(`[base] NO se escribió: ${motivo}`)
+    throw createError({
+      statusCode: 503,
+      message: 'El formulario no está disponible ahora mismo. Escríbeme por correo.',
+    })
+  }
+  return bd
 }

@@ -129,11 +129,15 @@ puso `NUXT_HOSTS_TURNSTILE` con `type: "plain_text"`, la API respondió
 `success: true`, y la variable **no aparecía** al releer. Con `secret_text` se guardó
 a la primera.
 
-No es un bug de la API: es que el fichero de configuración manda. Cuando el proyecto
-tiene uno, Pages lo trata como fuente de verdad para los campos que ese fichero
-declara —`vars` entre ellos— y descarta lo que se escriba por fuera. Los secretos
-**no** están en el fichero, y por eso sí se guardan. Es la misma regla que hizo que
-el binding de D1 se revirtiera solo (ver abajo).
+No es un bug de la API: es que el fichero de configuración manda. Y la regla es de
+**categoría, no de campo declarado**: con un fichero presente, Pages congela toda la
+clase de campos que ese fichero *puede* declarar —`vars` entre ellos—, los declare o
+no. Por eso la escritura se descartó **aunque este `wrangler.toml` no tenga ninguna
+sección `[vars]`**. Los secretos no son de esa clase, y por eso sí se guardan.
+
+Decirlo como «los campos que el fichero declara» sonaba razonable y predecía justo lo
+contrario de lo medido dos párrafos antes. Es la misma regla que hizo que el binding
+de D1 se revirtiera solo (ver arriba).
 
 **La consecuencia práctica:** una variable NO secreta va en `[vars]` y
 `[env.preview.vars]` del `wrangler.toml`, no por API. Meterla como `secret_text` para

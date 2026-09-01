@@ -181,7 +181,16 @@ export function debeCerrarSinSecreto(secreto: string, esDesarrollo: boolean): bo
  * devolviera `hostname`, se acepta. Un cambio de la API de un tercero no puede
  * convertirse en un formulario que rechaza a todo el mundo.
  */
-const HOSTS_PROPIOS = ['enerby.dev', 'www.enerby.dev', 'enerbydev.pages.dev']
+/**
+ * Los hosts que sirven el despliegue de producción.
+ *
+ * Se EXPORTA porque `entorno.ts` necesita la misma lista para decidir si un
+ * despliegue es producción. Eran dos copias literales, y añadir un dominio a Pages
+ * actualizando solo una de las dos deja el dominio nuevo sin reconocer como
+ * producción: el centinela de escritura lo trataría como preview y devolvería un
+ * 503 a todo visitante real. Una lista, un sitio.
+ */
+export const HOSTS_PROPIOS = ['enerby.dev', 'www.enerby.dev', 'enerbydev.pages.dev']
 
 /**
  * @param extra hosts adicionales aceptados, separados por comas. Existe porque el
