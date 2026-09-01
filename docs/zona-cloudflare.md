@@ -85,6 +85,38 @@ lo medible desde fuera es que 1.2 y 1.3 responden 200 y que se negocia 1.3.
 
 ---
 
+## Preview tiene su propia base (2026-09-01)
+
+Hasta ese día, preview y producción compartían el `database_id` de D1. Como cada push
+a **cualquier** rama publica un `*.enerbydev.pages.dev` en vivo con el formulario
+funcionando, una rama a medias escribía en el registro real de mensajes de clientes —
+y una vez dentro, una fila de prueba es indistinguible de una de verdad.
+
+Ahora hay `enerby-contacto-preview` (`22fd0769-…`), con el esquema aplicado desde el
+mismo `esquema/001-mensajes.sql`, y el binding del entorno preview apuntado a ella.
+Declarado en `wrangler.toml`, no solo en la consola.
+
+**Verificado por escritura, no por configuración:** con el secreto de prueba de
+Turnstile puesto temporalmente en preview, un POST al host de preview devolvió 200 y
+la fila apareció en la base de preview (0 → 1) mientras producción se quedaba en 3.
+Después se restauró el secreto real.
+
+### Dos cosas que cuestan una hora si no están escritas
+
+**El PATCH de `env_vars` de Pages ignora `plain_text` en silencio.** Se puso
+`NUXT_HOSTS_TURNSTILE` con `type: "plain_text"`, la API respondió `success: true`, y
+la variable **no aparecía** al releer. Con `secret_text` se guardó a la primera. Si
+una variable «no llega» al worker, mirar esto antes que nada — y **releer siempre
+después de escribir**, porque el `success` no lo garantiza.
+
+**Para probar el formulario en un preview hacen falta DOS variables, no una.** Con el
+secreto de prueba de Turnstile, `siteverify` responde `hostname: "example.com"`, y la
+comprobación de host del endpoint lo rechaza con razón. Hay que poner también
+`NUXT_HOSTS_TURNSTILE=example.com`. Las dos se quitan al terminar: el secreto de
+prueba deja el endpoint sin antibot en un host público.
+
+---
+
 ## Lo que estaba puesto antes y sigue igual
 
 | | |
