@@ -67,10 +67,7 @@ export async function entornoDeLaBase(bd: D1Database): Promise<string | null> {
  * Devuelve texto y no un booleano porque el motivo va al log, y un centinela que
  * solo dice «no» obliga a adivinar cuál de los dos casos es.
  */
-export function motivoParaNoEscribir(
-  esProduccion: boolean,
-  entornoBase: string | null,
-): string {
+export function motivoParaNoEscribir(esProduccion: boolean, entornoBase: string | null): string {
   if (esProduccion) {
     return entornoBase === 'preview'
       ? 'el despliegue de producción está apuntado a la base de PREVIEW'

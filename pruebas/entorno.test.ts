@@ -72,6 +72,9 @@ describe('motivoParaNoEscribir', () => {
 
   it('el motivo DICE cuál de los dos casos es', () => {
     // Un centinela que solo dice «no» obliga a adivinar, y esto acaba en un log.
-    assert.notEqual(motivoParaNoEscribir(true, 'preview'), motivoParaNoEscribir(false, 'produccion'))
+    assert.notEqual(
+      motivoParaNoEscribir(true, 'preview'),
+      motivoParaNoEscribir(false, 'produccion'),
+    )
   })
 })

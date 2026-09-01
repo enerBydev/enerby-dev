@@ -524,7 +524,13 @@ const marcar = (valor) =>
   spawnSync(
     'pnpm',
     [
-      'exec', 'wrangler', 'd1', 'execute', 'enerby-contacto', '--local', '--command',
+      'exec',
+      'wrangler',
+      'd1',
+      'execute',
+      'enerby-contacto',
+      '--local',
+      '--command',
       `INSERT INTO meta (clave,valor) VALUES ('entorno','${valor}') ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor`,
     ],
     { encoding: 'utf8' },

@@ -181,7 +181,12 @@ cableado: build
     node verificacion/cableado.mjs
 
 # Construye, sirve y recorre en un solo comando. Lo que se ejecuta antes de subir.
-antes-de-subir: build cableado
+# `ci` va DELANTE, y no es cosmético: sin él este verbo construía y recorría sin
+# haber pasado lint, tipos ni pruebas. Dos PR salieron con el lint roto y el CI murió
+# en su primer verbo, así que typecheck, probar, secretos y build no llegaron a
+# correr NUNCA en ellos — y el local había dicho «TODO OK». Un verbo que se llama
+# «antes de subir» y no corre el gate es una promesa falsa.
+antes-de-subir: ci cableado
     #!/usr/bin/env bash
     set -euo pipefail
     fuser -k 8099/tcp 2>/dev/null || true
