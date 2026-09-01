@@ -21,6 +21,8 @@
  * «te enteras tarde», no «se perdió».
  */
 
+import { servicios } from '../../app/data/servicios'
+
 interface Cuerpo {
   nombre?: string
   correo?: string
@@ -34,7 +36,28 @@ interface Cuerpo {
   sitioWeb?: string
 }
 
-const TIPOS = ['sitio', 'app', 'api', 'automatizacion', 'rendimiento', 'infra', 'otro']
+/**
+ * Los tipos válidos SE DERIVAN del catálogo de servicios, no se escriben aparte.
+ *
+ * ═══ EL DEFECTO QUE ESTO CIERRA ═══
+ *
+ * Había dos listas y no coincidían. El `<select>` del formulario se pinta desde
+ * `app/data/servicios.ts` —claves `web`, `app`, `api`, `auto`, `perf`, `infra`— y
+ * aquí estaba escrita a mano otra distinta: `sitio`, `automatizacion`,
+ * `rendimiento`. Tres de las seis opciones no casaban, así que quien elegía «Sitio
+ * web a medida», «Automatización de procesos» o «Rendimiento y rescate» acababa
+ * guardado como **«otro»**, en la base y en el aviso por correo, sin que nada
+ * fallara.
+ *
+ * Es el peor tipo de fallo: silencioso, en el dato, y con las dos mitades
+ * pareciendo correctas por separado. Lo reportó Rene mirando un mensaje real, y se
+ * confirmó comparando las dos listas: `tipo: "otro"` con seis opciones disponibles.
+ *
+ * Derivarlo elimina la clase entera. Si mañana se añade un servicio, el endpoint lo
+ * acepta el mismo día — y si alguien cambia una clave, no hay una segunda lista que
+ * se quede atrás en silencio.
+ */
+const TIPOS = [...servicios.map((s) => s.clave), 'otro']
 const LARGO_MAX = 4000
 
 /**
