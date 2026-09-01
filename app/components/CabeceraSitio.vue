@@ -20,7 +20,9 @@
   cerrar TOCÁNDOLO. El panel se pintaba encima de su propio botón de cerrar, así
   que en un móvil —donde no hay tecla Escape— el menú no tenía salida ninguna.
   Lo que lo impide ahora es el `relative z-50` de la barra, y hay un gate en
-  `verificacion/recorrido.mjs` que lo comprueba tocando de verdad.
+  `verificacion/recorrido.mjs` que lo comprueba tocando de verdad. Ese gate lo corre
+  `just antes-de-subir`, NO el CI de GitHub: levanta dos navegadores y el gate barato
+  tiene que seguir siéndolo. O sea que protege el despliegue, no el merge.
 
   Su fondo es OPACO, no translúcido. Con transparencia se veía el titular de la
   portada por detrás de los enlaces del menú y los dos textos competían: ninguno
@@ -47,14 +49,30 @@ function cerrar() {
   botonMenu.value?.focus()
 }
 
+// Girar el móvil a horizontal cruza el breakpoint, y ahí el panel y su botón son
+// `md:hidden`: desaparecen los dos y el scroll se queda bloqueado. La página queda
+// muerta, sin nada visible que lo explique. Medido a 844 px —el ancho horizontal de
+// un iPhone 14— con `abierto` en `true`: panel `none`, botón `none`,
+// `html.overflow` en `hidden` y la rueda sin efecto.
+//
+// El umbral sale de `matchMedia` con las mismas 48rem que usa Tailwind, no de un
+// 768 escrito a mano en un segundo sitio que luego se desincroniza.
+const yaNoEsMovil = ref<MediaQueryList | null>(null)
+function alCambiarAncho(e: MediaQueryListEvent) {
+  if (e.matches) abierto.value = false
+}
+
 onMounted(() => {
   alScroll()
   window.addEventListener('scroll', alScroll, { passive: true })
   window.addEventListener('keydown', alTeclado)
+  yaNoEsMovil.value = window.matchMedia('(min-width: 48rem)')
+  yaNoEsMovil.value.addEventListener('change', alCambiarAncho)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', alScroll)
   window.removeEventListener('keydown', alTeclado)
+  yaNoEsMovil.value?.removeEventListener('change', alCambiarAncho)
   document.documentElement.style.removeProperty('overflow')
 })
 
@@ -143,10 +161,18 @@ const activa = (a: string) => (a === '/' ? ruta.path === '/' : ruta.path.startsW
       <nav aria-label="Principal, móvil">
         <ul class="flex flex-col">
           <li v-for="(e, i) in navegacion" :key="e.a" class="border-b border-filete-suave">
+            <!--
+              Cierra en el propio clic y no solo por el `watch` de la ruta: tocar el
+              enlace de la página en la que YA estás no cambia `fullPath`, así que el
+              watcher no dispara y el panel se queda abierto sin que pase nada. Un
+              elemento de menú que al tocarlo no hace nada lee como una web rota.
+              El watcher sigue, como red para las navegaciones de atrás/adelante.
+            -->
             <NuxtLink
               :to="e.a"
               class="flex items-baseline justify-between gap-4 py-5"
               :aria-current="activa(e.a) ? 'page' : undefined"
+              @click="abierto = false"
             >
               <span
                 class="text-2xl font-light tracking-tight"
@@ -157,7 +183,7 @@ const activa = (a: string) => (a === '/' ? ruta.path === '/' : ruta.path.startsW
           </li>
         </ul>
       </nav>
-      <div class="mt-10">
+      <div class="mt-10" @click="abierto = false">
         <Boton a="/contratame#escribir" tipo="señal">Hablemos</Boton>
       </div>
       <p class="etiqueta mt-auto pt-10">{{ perfil.ubicacion }}</p>
