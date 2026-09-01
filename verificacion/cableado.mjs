@@ -44,10 +44,19 @@ let peticionesAlDoble = 0
 /** Milisegundos que el doble tarda en contestar. Para medir si el visitante espera. */
 let retraso = 0
 
+/** Lo último que el worker le mandó a Resend. Sirve para mirar el `from` de verdad. */
+let ultimoEnvio = null
+
 const doble = createServer((peticion, respuesta) => {
   peticionesAlDoble++
-  peticion.resume()
+  const trozos = []
+  peticion.on('data', (t) => trozos.push(t))
   peticion.on('end', async () => {
+    try {
+      ultimoEnvio = JSON.parse(Buffer.concat(trozos).toString())
+    } catch {
+      ultimoEnvio = null
+    }
     if (retraso) await esperar(retraso)
     if (fallar) {
       respuesta.writeHead(403, { 'content-type': 'application/json' })
@@ -133,12 +142,12 @@ const anota = (etiqueta, bien, detalle) => {
   console.log(`${'cable'.padEnd(8)} ${etiqueta.padEnd(28)} ${bien ? 'OK ' : 'MAL'} ${detalle}`)
 }
 
-const mandar = async (mensaje) => {
+const mandar = async (mensaje, nombre = 'Cableado') => {
   const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/api/contacto`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      nombre: 'Cableado',
+      nombre,
       correo: 'cableado@example.com',
       mensaje,
       turnstile: 'lo-que-sea-el-secreto-de-prueba-acepta',
@@ -193,6 +202,90 @@ anota(
   /el aviso por correo NO salió/.test(salida) ? 'gritó sin motivo' : 'silencio correcto',
 )
 
+// ── 3.5 · DE QUIÉN parece venir el aviso ─────────────────────────────────────
+//
+// Dos defectos distintos, y los dos solo se ven mirando lo que llega a Resend.
+//
+// El primero es de bandeja: el remitente y el destino eran la MISMA dirección, así
+// que el aviso aparecía como enviado por uno mismo. Ni remitente reconocible, ni
+// forma de ver de un vistazo quién había escrito.
+//
+// El segundo es de seguridad, y lo abre el arreglo del primero: para que la bandeja
+// diga quién escribe hay que meter en la cabecera `From` un nombre que viene de un
+// formulario público. Con `Ana <jefe@banco.com>` sin sanear, el aviso llegaría
+// aparentando venir de un banco.
+//
+// Se comprueba AQUÍ y no solo en las pruebas de `nombreParaCabecera` porque lo que
+// falla es el CABLEADO: la función puede estar perfecta y el endpoint no llamarla.
+// Ya ha pasado en este proyecto — un arreglo entero que no estaba en el código.
+//
+// LAS ASERCIONES AFIRMAN EL BUZÓN CONCRETO, no «que no sea el destino». Con la
+// versión anterior, una revisión midió CUATRO variantes del defecto que pasaban en
+// VERDE: el `from` con `<undefined>`, el `from` sin dirección ninguna, el `from`
+// apuntando a un dominio ajeno, y el saneador quitado con un ataque fullwidth. Y el
+// `!from.includes(String(to))` se volvía vacuamente cierto con DOS destinatarios,
+// porque `String(['a','b'])` es `'a,b'` y eso no aparece en ningún `from`.
+const REMITENTE = 'formulario@enerby.dev'
+
+const mirarElAviso = async (etiqueta, nombre, prohibido, debeVerse = 'Ana') => {
+  ultimoEnvio = null
+  await mandar('Un mensaje para mirar de quién parece venir el aviso.', nombre)
+  await esperar(2500)
+  const e = ultimoEnvio
+  anota(`${etiqueta}: llegó al doble`, Boolean(e), e ? 'con cuerpo JSON' : 'sin cuerpo legible')
+  anota(
+    `${etiqueta}: sale del buzón de envío`,
+    Boolean(e) && String(e.from).includes(`<${REMITENTE}>`),
+    `from=${JSON.stringify(e?.from)}`,
+  )
+  anota(
+    `${etiqueta}: NO sale del destino`,
+    Boolean(e) && Array.isArray(e.to) && !e.to.some((d) => String(e.from).includes(d)),
+    `to=${JSON.stringify(e?.to)}`,
+  )
+  if (debeVerse) {
+    anota(
+      `${etiqueta}: dice quién escribió`,
+      Boolean(e) && String(e.from).includes(debeVerse),
+      `from=${JSON.stringify(e?.from)}`,
+    )
+  }
+  for (const trozo of prohibido) {
+    anota(
+      `${etiqueta}: sin «${trozo}»`,
+      Boolean(e) && !String(e.from).includes(trozo),
+      String(e?.from).includes(trozo) ? 'SE COLÓ' : 'saneado',
+    )
+  }
+  return e
+}
+
+// El ataque textual directo.
+const envio = await mirarElAviso('From', 'Ana <jefe@banco.com>', ['jefe@banco.com'])
+// El mismo ataque en fullwidth: no son `<`, `@` ni `.`, así que una lista negra de
+// specials los deja pasar y en la bandeja se leen igual.
+await mirarElAviso('From fullwidth', 'Ana \uFF1Cjefe\uFF20banco\uFF0Ecom\uFF1E', [
+  '\uFF1C',
+  '\uFF20',
+  '\uFF0E',
+])
+// Y un encoded-word de RFC 2047, que un cliente conforme DECODIFICA: si sobrevive,
+// la bandeja vuelve a mostrar «Ana <jefe@banco.com>» con el saneado hecho.
+// Aquí no se comprueba que se lea «Ana»: en el ataque el nombre viaja en base64,
+// así que el resultado correcto es precisamente que NO se decodifique.
+await mirarElAviso(
+  'From encoded-word',
+  '=?utf-8?B?QW5hIDxqZWZlQGJhbmNvLmNvbT4=?=',
+  ['=?', '?='],
+  '',
+)
+
+anota(
+  'responder va a quien escribió',
+  Boolean(envio) && String(envio.reply_to).includes('cableado@example.com'),
+  `reply_to=${JSON.stringify(envio?.reply_to)}`,
+)
+
 // ── 4 · el visitante NO espera al correo ─────────────────────────────────────
 //
 // Medido, no afirmado. Con `await` la respuesta tardaba exactamente lo que tardara
@@ -201,6 +294,14 @@ anota(
 // es que el `waitUntil` no está haciendo nada.
 retraso = 3000
 salida = ''
+// El DELTA, no el total. La aserción de más abajo era `peticionesAlDoble >= 3`, un
+// umbral absoluto, y el bloque 3.5 metió TRES envíos más por delante: el contador
+// llegaba a 5 antes de mandar el mensaje lento, así que la condición ya estaba
+// satisfecha. Si `waitUntil` perdiera el aviso lento —el defecto exacto que esta
+// sección vigila— el gate habría seguido en verde. Lo desactivó un bloque nuevo,
+// en silencio, y así es como se pudre un gate: nadie toca la línea que deja de
+// medir. Con un delta, añadir secciones no vuelve a apagarlo.
+const avisosAntesDelLento = peticionesAlDoble
 const t0 = Date.now()
 const tercero = await mandar('El tercer mensaje, con un Resend deliberadamente lento.')
 const ms = Date.now() - t0
@@ -214,8 +315,8 @@ await esperar(4000)
 retraso = 0
 anota(
   'y el aviso lento igual se intenta',
-  peticionesAlDoble >= 3,
-  `${peticionesAlDoble} intento(s) en total`,
+  peticionesAlDoble > avisosAntesDelLento,
+  `${peticionesAlDoble - avisosAntesDelLento} intento(s) nuevo(s) tras el mensaje lento`,
 )
 
 // ── 5 · un cuerpo basura NO puede costar un 500 ──────────────────────────────

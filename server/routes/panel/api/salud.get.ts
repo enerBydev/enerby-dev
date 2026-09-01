@@ -18,7 +18,7 @@ export default defineEventHandler(async (evento) => {
   // En paralelo: son dos llamadas a terceros y no dependen una de otra.
   const [github, resend] = await Promise.all([
     saludGithub(config.githubToken ?? '', config.public.githubRepo ?? ''),
-    saludResend(config.resendKey ?? ''),
+    saludResend(config.resendKey ?? '', config.correoRemitente ?? ''),
   ])
 
   return {

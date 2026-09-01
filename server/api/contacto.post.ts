@@ -309,14 +309,35 @@ export default defineEventHandler(async (evento) => {
   // enteraba. Medido el 2026-08-27, con la clave recién puesta y el dominio todavía
   // sin verificar en Resend, la API responde 403 `validation_error` — o sea que el
   // caso no era hipotético, era el estado real del despliegue.
-  const hayADondeAvisar = Boolean(config.resendKey && config.public.correoAviso)
+  // `correoRemitente` entra en el guardia: sin él se intentaría el envío igual, con
+  // un `from` que dice «<undefined>», y Resend lo rechazaría con un 422 que solo se
+  // ve en el log del worker.
+  const hayADondeAvisar = Boolean(
+    config.resendKey && config.public.correoAviso && config.correoRemitente,
+  )
   const tarea = hayADondeAvisar
     ? enviarAviso(
         {
           clave: config.resendKey,
           // La URL sale de la configuración para poder apuntarla a un doble y probar
           // el CABLEADO en workerd, no solo la función suelta.
-          remitente: `enerby.dev <${config.public.correoAviso}>`,
+          // ── DE QUIÉN PARECE VENIR ────────────────────────────────────────
+          //
+          // Antes el remitente y el destino eran la MISMA dirección, así que el
+          // aviso aparecía en la bandeja como un correo enviado por uno mismo: sin
+          // remitente reconocible, y sin decir de un vistazo quién escribió.
+          //
+          // Ahora sale de un buzón distinto y lleva el nombre de quien escribe.
+          // Ese nombre viene de un formulario público, o sea de un desconocido, y
+          // acaba dentro de una cabecera: va por `nombreParaCabecera`, que es una
+          // lista BLANCA —letras, marcas, dígitos y `' - &`; todo lo demás pasa a
+          // espacio—. La primera versión era una lista negra de los `specials` de
+          // RFC 5322 y la derrotaron trece vectores: el porqué está en
+          // `server/utils/texto.ts` y merece leerse antes de «simplificarla».
+          //
+          // El respaldo no es cosmético: un nombre visible vacío es un 422 de
+          // Resend, y un 422 es un aviso que no llega.
+          remitente: `${nombreParaCabecera(nombre) || 'Formulario'} vía enerby.dev <${config.correoRemitente}>`,
           destino: config.public.correoAviso,
           responderA: correo,
           asunto: `[enerby.dev] ${tipo} · ${nombre}`,

@@ -30,3 +30,22 @@ jobs:
         with:
           fetch-depth: 0
       - uses: enerBydev/methodOS/.github/actions/gate@main
+
+  # ── El cableado, en su propio job y a proposito ─────────────────────────────
+  #
+  # `just ci` NO lo incluye, y eso esta bien: el gate barato tiene que seguir siendo
+  # barato para que se ejecute antes de cada commit. Pero hasta ahora el cableado
+  # solo corria desde `just antes-de-subir`, que es manual — o sea que la unica
+  # comprobacion extremo a extremo del endpoint (Turnstile, el aviso, las cabeceras,
+  # el remitente, el centinela de base) no la ejecutaba NINGUNA PR. Lo midio una
+  # revision adversarial: el PR se apoyaba en un gate que la automatizacion no corria.
+  #
+  # Aqui va como job aparte, en paralelo con el gate, para no encarecer el camino
+  # rapido y que aun asi ninguna PR pueda entrar sin haberlo pasado.
+  cableado:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@main
+      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - run: nix develop -c just cableado
