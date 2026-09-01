@@ -467,6 +467,47 @@ for (const [nombre, jwt] of [
   anota('salud: no es pública', sinAcceso.status !== 200, `HTTP ${sinAcceso.status} sin Access`)
 }
 
+// ── 15 · el tipo elegido llega TAL CUAL a la base ──────────────────────────
+//
+// Había dos listas de tipos que no coincidían: el `<select>` manda `web`, `auto` y
+// `perf`, y el endpoint aceptaba `sitio`, `automatizacion` y `rendimiento`. Tres de
+// las seis opciones caían en «otro» sin que nada fallara, en la base y en el aviso.
+// Se comprueba EN LA BASE porque ahí es donde el dato se perdía.
+{
+  await fetch(`http://127.0.0.1:${PUERTO_WORKER}/api/contacto`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      nombre: 'Cableado',
+      correo: 'c@example.com',
+      tipo: 'web',
+      mensaje: 'Comprobacion de que el tipo elegido llega tal cual a la base.',
+      turnstile: 'lo-que-sea',
+    }),
+  })
+  const consulta = spawnSync(
+    'pnpm',
+    [
+      'exec',
+      'wrangler',
+      'd1',
+      'execute',
+      'enerby-contacto',
+      '--local',
+      '--json',
+      '--command',
+      'SELECT tipo FROM mensajes ORDER BY id DESC LIMIT 1',
+    ],
+    { encoding: 'utf8' },
+  )
+  const guardado = (consulta.stdout.match(/"tipo":\s*"([^"]+)"/) ?? [])[1] ?? '?'
+  anota(
+    'el tipo elegido no se pierde',
+    guardado === 'web',
+    `se guardó «${guardado}» (se eligió «web»)`,
+  )
+}
+
 limpiar()
 console.log(fallos === 0 ? '\nCABLEADO: TODO OK' : `\nCABLEADO: ${fallos} PROBLEMAS`)
 process.exit(fallos === 0 ? 0 : 1)
