@@ -93,6 +93,19 @@ const datos = datosCV as { es: CV; en: CV }
 export const cvEs: CV = datos.es
 export const cvEn: CV = datos.en
 
+/**
+ * El archivo del CV TAL CUAL, para que el panel lo edite sin recortarlo.
+ *
+ * Es la misma razón que `proyectosCrudos`: el panel republica lo que carga, así
+ * que servirle un objeto RECONSTRUIDO —`{ es, en }`— borra cualquier clave de
+ * primer nivel que no esté en esa lista. Hoy el archivo solo tiene `es` y `en`,
+ * así que no se pierde nada; el día que alguien añada un tercer idioma, un
+ * `$schema` o metadatos, el siguiente «Publicar» los borraría en silencio.
+ *
+ * Se arregla antes de que ocurra porque el defecto gemelo ya ocurrió una vez.
+ */
+export const cvCrudo: unknown = datosCV
+
 /** Datos de contacto de la cabecera del CV. Salen de `perfil`, no se repiten. */
 export const contactoCV = {
   nombre: perfil.nombreCompleto,

@@ -18,14 +18,32 @@ on:
   push:
     branches: [main]
     paths:
-      # Todo lo que compone la hoja. `perfil.ts` y `cv.ts` estaban FUERA de esta
-      # lista y sí alimentan la cabecera del CV —nombre, correo, teléfono—: cambiar
-      # la dirección de contacto habría dejado los PDF con la vieja, sin que nada
-      # avisara. Un filtro incompleto no da error: simplemente no dispara.
+      # Todo lo que compone la hoja. Un filtro incompleto no da error: simplemente
+      # no dispara, y los PDF se quedan mintiendo para siempre.
+      #
+      # Ya pasó dos veces. La primera con `perfil.ts` y `cv.ts`, que alimentan la
+      # cabecera: cambiar la dirección de contacto dejaba los PDF con la vieja.
+      # La segunda con los PROYECTOS, y esa la dejó abierta el arreglo de la
+      # primera: la hoja saca nombre, año, repo y stack de los destacados desde
+      # `content/proyectos.json` (HojaCV.vue:101-108), y ese archivo no estaba
+      # aquí. Medido: el commit 1e54214 tocó solo ese JSON y este workflow NO se
+      # disparó. Editar un proyecto desde el panel actualizaba /cv y dejaba los
+      # PDF viejos, que es justo el archivo que se manda en una candidatura.
       - "content/cv.json"
+      - "content/proyectos.json"
       - "app/data/perfil.ts"
       - "app/data/cv.ts"
+      - "app/data/proyectos.ts"
+      - "app/data/contrato-proyecto.ts"
       - "app/components/HojaCV.vue"
+      # Y lo que decide CÓMO se imprime, que no se alcanza desde los imports de la
+      # hoja y sin embargo cambia el PDF: el layout esconde del papel lo que no se
+      # imprime, `main.css` trae el `@media print` sin el cual el CV salía con un
+      # marco negro, y las dos páginas son literalmente lo que se imprime.
+      - "app/layouts/hoja.vue"
+      - "app/assets/css/main.css"
+      - "app/pages/cv/index.vue"
+      - "app/pages/cv/en.vue"
       - "verificacion/cv.mjs"
   # También a mano, para regenerar tras un cambio de maquetación.
   workflow_dispatch:

@@ -47,6 +47,20 @@ const errorAcceso = ref('')
 
 // ── contenido ─────────────────────────────────────────────────────────────────
 const proyectos = ref<Proyecto[]>([])
+/**
+ * Entradas del archivo que ni siquiera son fichas — un `null`, un número, una
+ * cadena suelta.
+ *
+ * Se guardan aparte en vez de tirarlas. Tirarlas sería repetir el defecto que este
+ * panel acaba de dejar de tener: publicar borraba en silencio lo que no entendía.
+ * Y dejarlas pasar al formulario tumba la página entera — medido: una entrada
+ * `null` daba «Cannot read properties of null (reading 'nombre')» y el panel no
+ * cargaba, ni para editar el CV, ni para ver los mensajes.
+ *
+ * Mientras haya alguna, no se puede publicar: hay que arreglar el archivo. Es la
+ * única salida que no pierde nada.
+ */
+const noSonFichas = ref<unknown[]>([])
 const cv = ref<{ es: CV; en: CV } | null>(null)
 const cargado = ref(false)
 
@@ -113,11 +127,20 @@ function autorizacion(t: string): Record<string, string> {
 }
 
 async function cargar(t: string) {
-  const datos = await $fetch<{ proyectos: Proyecto[]; cv: { es: CV; en: CV } }>(
+  // `unknown[]`, y no `Proyecto[]`: el endpoint sirve el archivo TAL CUAL para que
+  // una ficha que no cumpla el contrato se pueda ver y arreglar en vez de
+  // desaparecer al publicar. Declararlo `Proyecto[]` sería una afirmación, no una
+  // comprobación — `vue-tsc` la aceptaría y todo el formulario operaría sobre una
+  // garantía que ya no existe.
+  const datos = await $fetch<{ proyectos: unknown[]; cv: { es: CV; en: CV } }>(
     '/panel/api/contenido',
     { headers: autorizacion(t) },
   )
-  proyectos.value = datos.proyectos
+  // El reparto vive en `~/utils/fichas` y no aquí: dentro del componente no se
+  // puede probar sin levantar un navegador, y lo que no se prueba se afirma.
+  const reparto = repartirFichas<Proyecto>(datos.proyectos, proyectoNuevo)
+  proyectos.value = reparto.editables
+  noSonFichas.value = reparto.noSonFichas
   cv.value = datos.cv
   cargado.value = true
   await cargarMensajes(t)
@@ -276,6 +299,17 @@ function moverPuesto(i: number, delta: number) {
 async function publicar() {
   errorPublicar.value = ''
   resultado.value = null
+  // Con entradas que no son fichas, publicar las perdería: el formulario no las
+  // puede representar, así que no viajarían en el cuerpo. Se para AQUÍ y se dice
+  // qué pasa, en vez de dejar que el servidor lo rechace con un mensaje sobre un
+  // índice que en esta pantalla no existe.
+  if (noSonFichas.value.length > 0) {
+    errorPublicar.value =
+      `Hay ${noSonFichas.value.length} entrada(s) en content/proyectos.json que no son ` +
+      `fichas (un null, un número o una cadena suelta). Publicar ahora las perdería. ` +
+      `Arregla el archivo en el repositorio y vuelve a entrar.`
+    return
+  }
   publicando.value = true
   try {
     const r = await $fetch<{ sha: string; url: string }>('/panel/api/publicar', {
@@ -426,6 +460,27 @@ function recargar() {
           <button type="button" class="btn-linea shrink-0" @click="anadirProyecto">
             + Proyecto
           </button>
+        </div>
+
+        <!--
+          Lo que el archivo trae y este formulario no puede representar. Se enseña
+          en vez de tirarlo: tirarlo sería repetir el defecto que este panel acaba
+          de dejar de tener. Y mientras esté aquí, publicar está bloqueado, porque
+          esas entradas no viajarían en el cuerpo y se perderían.
+        -->
+        <div
+          v-if="noSonFichas.length"
+          class="panel mb-4 border-l-2 border-[#E8A33D] p-5 text-[0.9rem] leading-relaxed"
+        >
+          <p class="mb-2 font-mono text-[0.72rem] uppercase tracking-[0.12em] text-[#E8A33D]">
+            {{ noSonFichas.length }} entrada(s) que no son fichas
+          </p>
+          <p class="text-muted">
+            <code>content/proyectos.json</code> trae {{ noSonFichas.length }} entrada(s) que no son
+            objetos —un <code>null</code>, un número o una cadena suelta—. No se pueden editar aquí
+            y <strong>publicar las perdería</strong>, así que está bloqueado hasta que arregles el
+            archivo en el repositorio.
+          </p>
         </div>
 
         <article v-for="(p, i) in proyectos" :key="`p-${i}`" class="panel">

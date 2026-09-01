@@ -26,6 +26,7 @@
  * secreto de prueba lo resuelve Cloudflare sin red—.
  */
 import { spawn, spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { createServer, request as peticionHttp } from 'node:http'
 import { setTimeout as esperar } from 'node:timers/promises'
 
@@ -766,6 +767,181 @@ anota(
   'y con su propia base el panel sí escribe',
   panelContraLaSuya.status === 200,
   `HTTP ${panelContraLaSuya.status}`,
+)
+
+// ── EL PANEL CARGA TODO LO QUE HAY, NO SOLO LO QUE ENTIENDE ─────────────────
+//
+// `/panel/api/contenido` servía la lista ya filtrada por el contrato, y el panel
+// republica lo que carga: una ficha que no validara desaparecía del repositorio en
+// el siguiente «Publicar», en silencio.
+//
+// Se comprueba POR COMPORTAMIENTO y no leyendo el fuente. Había una prueba que
+// afirmaba sobre el texto del archivo, y una revisión la rodeó cambiando UNA
+// palabra: `import { proyectos as proyectosCrudos }` seguía casando el patrón y
+// devolvía la lista filtrada otra vez. Un gate que se esquiva con un alias no es
+// un gate, es un comentario que se ejecuta.
+const contenido = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/panel/api/contenido`, {
+  headers: { authorization: `Bearer ${TOKEN_DE_PANEL}` },
+})
+const servido = contenido.ok ? await contenido.json() : null
+const enDisco = JSON.parse(readFileSync('content/proyectos.json', 'utf8'))
+anota(
+  'el panel carga TODAS las fichas del archivo',
+  Boolean(servido) &&
+    Array.isArray(servido.proyectos) &&
+    servido.proyectos.length === enDisco.length,
+  `sirve ${servido?.proyectos?.length ?? '?'} de ${enDisco.length} que hay en el archivo`,
+)
+// Y el CV entero, no un objeto reconstruido: publicar borraría las claves que
+// faltaran.
+const clavesDisco = Object.keys(JSON.parse(readFileSync('content/cv.json', 'utf8')))
+anota(
+  'y el CV con todas sus claves',
+  Boolean(servido?.cv) && clavesDisco.every((k) => k in servido.cv),
+  `sirve [${Object.keys(servido?.cv ?? {}).join(', ')}] de [${clavesDisco.join(', ')}]`,
+)
+
+// ── PUBLICAR NO PUEDE BORRAR UN BLOQUE DEL CV EN SILENCIO ───────────────────
+//
+// El CV declara qué destaca POR SLUG, y la hoja resuelve cada uno contra los
+// proyectos con un `.filter((d) => d.p !== undefined)`: el destacado cuyo proyecto
+// ya no existe desaparece SIN RUIDO. Publicar salía verde, el CI salía verde, y el
+// CV publicado perdía una sección entera hasta que alguien abría el PDF.
+//
+// El camino no es hipotético: el commit 1e54214 («se elimino Pikando y
+// VideoGeniusAI») es esa operación hecha desde el panel. Se salvó por suerte,
+// porque ninguno de esos dos slugs estaba en `destacados`.
+const publicar = (cuerpo) =>
+  fetch(`http://127.0.0.1:${PUERTO_WORKER}/panel/api/publicar`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${TOKEN_DE_PANEL}`,
+    },
+    body: JSON.stringify(cuerpo),
+  })
+
+const cvCon = (slug) => {
+  const idioma = {
+    titular: 't',
+    resumen: 'r',
+    experiencia: [],
+    formacion: [],
+    destacados: [{ slug, lineas: ['x'] }],
+  }
+  return { es: idioma, en: idioma }
+}
+
+// ── UN SOLO CONTRATO: lo que publica es lo que se pinta ─────────────────────
+//
+// `validarProyectos` daba mensajes por campo pero era MÁS FLOJO que `esProyecto`,
+// que es quien decide si un proyecto existe para el resto del sitio. Una revisión
+// midió seis formas de colarse —`stack: []`, `aporte: []`, `aporte: ['']`,
+// `aporte: [123]`, `repo: 123`, `demo: null`— que pasaban la validación, llegaban
+// al commit, y luego DESAPARECÍAN del sitio y del CV con el build en verde. Y todas
+// alcanzables desde la UI: el «×» de una lista la deja vacía.
+const fichaBase = {
+  slug: 'prueba-de-contrato',
+  nombre: 'Prueba',
+  resumen: 'r',
+  problema: 'p',
+  aporte: ['algo'],
+  stack: ['algo'],
+  estado: 'activo',
+  anio: '2026',
+  clave: 'x/y',
+}
+// El CV va SIN destacados en todos estos casos, para que el único motivo posible de
+// un 400 sea el contrato de la ficha. Sin eso, publicar una lista de proyectos que
+// no incluye los que el CV destaca da 400 por el OTRO guardia — correcto, pero
+// entonces el gate no mediría lo que dice medir. Lo cazó su propio caso de control.
+const cvSinDestacados = {
+  es: { titular: 't', resumen: 'r', experiencia: [], formacion: [], destacados: [] },
+  en: { titular: 't', resumen: 'r', experiencia: [], formacion: [], destacados: [] },
+}
+for (const [comoRompe, parche] of [
+  ['stack vacío', { stack: [] }],
+  ['aporte vacío', { aporte: [] }],
+  ['aporte con línea en blanco', { aporte: [''] }],
+  ['aporte no textual', { aporte: [123] }],
+  ['repo no textual', { repo: 123 }],
+  ['demo nulo', { demo: null }],
+]) {
+  const r = await publicar({ proyectos: [{ ...fichaBase, ...parche }], cv: cvSinDestacados })
+  anota(
+    `contrato: ${comoRompe}`,
+    r.status === 400,
+    `HTTP ${r.status} (400 esperado; un 503 significa que llegó al commit)`,
+  )
+}
+// El control: la misma ficha SIN romper pasa la validación y falla después, en el
+// commit, por no haber token de GitHub. Sin esto, un validador que rechazara todo
+// pasaría las seis comprobaciones de arriba.
+const fichaSana = await publicar({ proyectos: [fichaBase], cv: cvSinDestacados })
+anota(
+  'contrato: una ficha sana SÍ pasa',
+  fichaSana.status !== 400,
+  `HTTP ${fichaSana.status} (cualquier cosa menos 400)`,
+)
+
+// Ni una ficha que no es una ficha: `[null]` entraba al bucle de validación y
+// reventaba con un 500, en el mismo endpoint que acaba de recibir el tratamiento
+// «400 esperado, NUNCA 500» para los destacados.
+for (const [comoEs, lista] of [
+  ['nulo', [null]],
+  ['número', [7]],
+  ['cadena', ['x']],
+  ['lista anidada', [[]]],
+]) {
+  const r = await publicar({ proyectos: lista, cv: cvSinDestacados })
+  anota(`ficha basura: ${comoEs}`, r.status === 400, `HTTP ${r.status} (400 esperado, NUNCA 500)`)
+}
+
+// Y el cuerpo basura no puede costar un 500, igual que en el formulario público.
+for (const [comoEs, destacados] of [
+  ['objeto', {}],
+  ['número', 7],
+  ['lista con nulos', [null]],
+  ['cadena', 'abc'],
+]) {
+  const r = await publicar({
+    cv: {
+      es: { titular: 't', resumen: 'r', experiencia: [], formacion: [], destacados },
+      en: { titular: 't', resumen: 'r', experiencia: [], formacion: [], destacados: [] },
+    },
+  })
+  anota(
+    `destacados basura: ${comoEs}`,
+    r.status === 400,
+    `HTTP ${r.status} (400 esperado, NUNCA 500)`,
+  )
+}
+
+const conSlugFantasma = await publicar({ cv: cvCon('proyecto-que-no-existe') })
+const textoFantasma = await conSlugFantasma.text()
+anota(
+  'un destacado sin proyecto se RECHAZA',
+  conSlugFantasma.status === 400,
+  `HTTP ${conSlugFantasma.status} (400 esperado, NUNCA un commit)`,
+)
+anota(
+  'y el error dice cuál y qué hay',
+  // Debe decir CUÁL falla, QUÉ pasaría si se publicara, y qué hacer al respecto.
+  // Un «no válido» a secas obliga a adivinar cuál de los destacados es.
+  /proyecto-que-no-existe/.test(textoFantasma) &&
+    /isponibles/.test(textoFantasma) &&
+    /desaparecer/.test(textoFantasma),
+  textoFantasma.slice(0, 110),
+)
+
+// El control que le da dientes: con un slug que SÍ existe, la validación pasa y el
+// fallo llega más tarde y por otro motivo (no hay token de GitHub en el cableado).
+// Sin este caso, una validación que rechazara todo pasaría la prueba de arriba.
+const conSlugReal = await publicar({ cv: cvCon('enerby-dev') })
+anota(
+  'y un destacado real SÍ pasa la validación',
+  conSlugReal.status !== 400,
+  `HTTP ${conSlugReal.status} (cualquier cosa menos 400: llegó hasta el commit)`,
 )
 
 limpiar()
