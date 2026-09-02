@@ -65,5 +65,9 @@ useHead({
     </main>
 
     <PieSitio />
+
+    <!-- Se monta en cliente y solo si el navegador puede traducir: en el HTML
+         que se indexa no deja ni un byte. Ver su cabecera. -->
+    <Cortesia />
   </div>
 </template>

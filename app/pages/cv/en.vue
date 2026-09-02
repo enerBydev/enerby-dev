@@ -32,6 +32,11 @@ useHead({
     { rel: 'canonical', href: urlCanonica('/cv/en') },
     { rel: 'alternate', hreflang: 'es', href: urlCanonica('/cv') },
     { rel: 'alternate', hreflang: 'en', href: urlCanonica('/cv/en') },
+    // `x-default` es la respuesta a «¿y si el visitante no habla ninguno de
+    // los dos?». Sin él, Google elige por su cuenta cuál servir. Apunta al
+    // español porque es el original y el único que se escribe una vez: el
+    // inglés es una traducción humana de él, no un documento paralelo.
+    { rel: 'alternate', hreflang: 'x-default', href: urlCanonica('/cv') },
   ],
 })
 </script>

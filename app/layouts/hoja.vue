@@ -49,6 +49,10 @@ useHead({
       <Fondo />
     </div>
     <slot />
+
+    <!-- Lleva `sin-impresion` en su propia raíz: el CV se imprime y un selector
+         de idioma en el papel no significa nada. -->
+    <Cortesia />
   </div>
 </template>
 

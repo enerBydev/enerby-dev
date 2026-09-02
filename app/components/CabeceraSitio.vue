@@ -178,7 +178,7 @@ const activa = (a: string) => (a === '/' ? ruta.path === '/' : ruta.path.startsW
                 class="text-2xl font-light tracking-tight"
                 :class="activa(e.a) ? 'text-aqua' : 'text-light'"
               >{{ e.texto }}</span>
-              <span class="etiqueta">{{ String(i + 1).padStart(2, '0') }} · {{ e.clave }}</span>
+              <span translate="no" class="etiqueta">{{ String(i + 1).padStart(2, '0') }} · {{ e.clave }}</span>
             </NuxtLink>
           </li>
         </ul>
