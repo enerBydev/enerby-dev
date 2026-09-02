@@ -1,0 +1,79 @@
+# Recaptura el home de los proyectos con demo, y commitea lo que cambie.
+#
+# ═══ POR QUÉ AQUÍ Y NO EN EL BUILD DE CLOUDFLARE ═══
+#
+# Lo mismo que el CV: capturar necesita un navegador, y la imagen de build de Pages
+# no trae uno. Y aunque lo trajera, Pages no puede commitear el resultado, así que
+# la captura se rehría en cada despliegue para tirarla al terminar.
+#
+# ═══ POR QUÉ TAMPOCO ESTÁ EN `just ci` ═══
+#
+# Porque saldría a internet en cada push. El gate dejaría de medir el repositorio y
+# pasaría a medir si el demo de un tercero está de pie hoy — una prueba inestable
+# que se acaba ignorando, y un gate ignorado no protege nada.
+#
+# ═══ POR QUÉ NO SE MUERDE LA COLA ═══
+#
+# Escribe en `public/miniaturas/` y en `content/miniaturas.json`, y ninguno de los
+# dos está en su propio filtro de `paths`. Sin ese cuidado sería un bucle infinito.
+name: Miniaturas
+
+on:
+  push:
+    branches: [main]
+    paths:
+      # El origen de la lista de demos: si cambia una URL, la foto es de otra web.
+      - "content/proyectos.json"
+      # Y el generador. Sin esto, arreglarlo no regenera nada y la corrección
+      # se queda esperando a que alguien edite un proyecto por casualidad.
+      - "verificacion/miniaturas.mjs"
+  # A mano, que es como se refresca una captura cuando el demo cambia de aspecto
+  # sin que cambie su URL — el caso más frecuente, y el que ningún filtro detecta.
+  workflow_dispatch:
+  # Y cada lunes. Un portafolio que enseña la captura de hace ocho meses miente
+  # con la misma cara que uno que no la enseña.
+  schedule:
+    - cron: "0 6 * * 1"
+
+concurrency:
+  group: miniaturas-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  capturar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Solo Chromium. Instalar los tres navegadores para hacer una captura es
+      # minuto y medio de descarga por nada.
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - run: node verificacion/miniaturas.mjs
+
+      # `git add` de las dos cosas a la vez, y en un solo commit: las imágenes y su
+      # índice son un mismo artefacto. Commitearlas por separado abre una ventana
+      # en la que el índice nombra un fichero que aún no está, y el portafolio
+      # pediría una imagen inexistente.
+      - name: Commitear si cambió
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/miniaturas content/miniaturas.json
+          if git diff --cached --quiet; then
+            echo "Las capturas no cambiaron. Nada que commitear."
+            exit 0
+          fi
+          git commit -m "chore: recapturar miniaturas de los proyectos con demo"
+          git push

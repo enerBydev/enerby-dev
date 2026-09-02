@@ -149,6 +149,26 @@ recorrido *ARGS:
 # cuando cambian los datos del CV, y los archivos resultantes SÍ se versionan:
 # son un artefacto reproducible, y tenerlos en git evita que una URL que alguien
 # puso en una candidatura deje de existir.
+# Recaptura el home de cada proyecto que tiene demo.
+#
+# NO está en `just ci` ni en el build de Pages, y las dos ausencias son a
+# propósito. En `ci` porque saldría a internet en cada push: el gate dejaría de
+# medir el repositorio y pasaría a medir si el demo de un tercero está de pie hoy,
+# que es la definición de una prueba inestable. En Pages porque su imagen de build
+# no trae navegador — y aunque lo trajera, no puede commitear el resultado.
+#
+# Corre en su propio workflow (`miniaturas.yml`), como los PDF del CV.
+#
+#   just miniaturas                    todos los que tengan demo
+#   SOLO=oc-diagdoc just miniaturas    uno solo
+miniaturas:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PLAYWRIGHT_BROWSERS_PATH="$(nix build --no-link --print-out-paths nixpkgs#playwright-driver.browsers)"
+    export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1
+    node verificacion/miniaturas.mjs
+    ls -la public/miniaturas/ 2>/dev/null || true
+
 cv:
     #!/usr/bin/env bash
     set -euo pipefail
