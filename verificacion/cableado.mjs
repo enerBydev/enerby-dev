@@ -650,9 +650,20 @@ const marcar = (valor) =>
 anota('se pudo marcar la base', marcar('produccion'), 'meta.entorno = produccion')
 salida = ''
 const contraProduccion = await mandar('Un preview intentando escribir en la base real.')
-// `wrangler pages dev` vuelca el log del worker con retraso: sin esperar, la
-// comprobación de abajo mide el buffer vacío y no el silencio del código.
-await esperar(2000)
+// ═══ SE ESPERA A QUE APAREZCA, NO UN RATO FIJO ═══
+//
+// `wrangler pages dev` vuelca el log del worker con retraso, así que sin esperar
+// la comprobación de abajo mide el buffer vacío y no el silencio del código.
+//
+// Pero esperar 2 s FIJOS convertía este gate en una moneda al aire: pasaba en
+// local siempre y falló en un runner de GitHub —«y el log DICE cuál de los dos
+// casos es MAL calló»— con el código exactamente igual y correcto. Un gate que
+// falla por la velocidad de la máquina se acaba re-lanzando por costumbre, y a
+// partir de ahí ya no informa de nada.
+//
+// Se sondea hasta 15 s y se sale en cuanto la línea está: en local termina en el
+// primer sondeo, y en un runner lento espera lo que haga falta en vez de mentir.
+for (let i = 0; i < 150 && !/NO se escribió/.test(salida); i++) await esperar(100)
 anota(
   'un preview NO escribe en producción',
   contraProduccion.estado === 503,

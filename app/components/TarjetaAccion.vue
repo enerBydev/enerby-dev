@@ -16,7 +16,7 @@ defineProps<{ icono: string; clave: string; titulo: string; a: string; para?: st
   <article class="grupo-icono panel flex h-full flex-col gap-5 p-7 sm:p-8">
     <div class="flex items-start justify-between gap-4">
       <Icono :nombre="icono" class="w-14 text-azul transition-colors duration-300 sm:w-16" />
-      <span class="etiqueta">{{ clave }}</span>
+      <span translate="no" class="etiqueta">{{ clave }}</span>
     </div>
 
     <div>

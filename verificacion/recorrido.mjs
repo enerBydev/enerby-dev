@@ -601,6 +601,58 @@ for (const nombreMotor of MOTORES) {
     `${nombreMotor.padEnd(8)} ${'miniaturas'.padEnd(22)} ${okMiniaturas ? 'OK ' : 'MAL'} ${cajas.conCaja}/${cajas.tarjetas} tarjetas con caja · ${cajas.imagenes.length} imagen(es) de ${esperadas} en el índice${rotas.length ? ` · NO CARGAN ${rotas.map((r) => r.src).join(',')}` : ''}`,
   )
 
+  // ── LA TRADUCCIÓN DE CORTESÍA NO SE COBRA EN QUIEN NO LA USA ───────────────
+  //
+  // Lo que se afirma es lo contrario de lo habitual: que el control NO esté.
+  //
+  // Firefox no tiene la API `Translator`, así que este motor mide exactamente el
+  // caso que importa —la inmensa mayoría de las visitas—: si en Firefox apareciera
+  // el selector de idioma, sería un botón que promete y no cumple, que es peor que
+  // no tenerlo. Y como el componente se monta en cliente, tampoco puede haber ni
+  // un byte suyo en el HTML que descarga un rastreador.
+  //
+  // Chromium hace la otra mitad: ahí el control SÍ puede existir, y lo que se mide
+  // es que su presencia coincida con la de la API en vez de con nada.
+  const tieneApi = await mov.evaluate(() => 'Translator' in self)
+  const hayControl = (await mov.locator('[data-cortesia]').count()) > 0
+  // Del HTML SERVIDO, no del DOM ya hidratado: es lo único que ve un buscador.
+  const servido = await (await request.newContext()).get(`${BASE}/portafolio/`)
+  const enElHtml = /data-cortesia/.test(await servido.text())
+  const okCortesia = hayControl === tieneApi && !enElHtml
+  if (!okCortesia) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'traducción de cortesía'.padEnd(22)} ${okCortesia ? 'OK ' : 'MAL'} API=${tieneApi ? 'sí' : 'no'} control=${hayControl ? 'sí' : 'no'} · en el HTML servido=${enElHtml ? 'SÍ (mal)' : 'no'}`,
+  )
+
+  // La regla que separa esto de un widget de traducción cualquiera: pedir inglés
+  // en `/cv/` lleva al documento que Rene ESCRIBIÓ en inglés, no al traductor.
+  //
+  // `queOfrecer` ya está probado en frío, y aun así esto hace falta: lo que falla
+  // en este repo una y otra vez no es la función, es el CABLE. Una `ruta.path` con
+  // barra final, un `navigateTo` que no se espera, un botón que no llama a lo que
+  // dice — nada de eso lo ve una prueba unitaria, y todo deja al visitante leyendo
+  // una traducción automática de un texto que existe escrito a mano.
+  //
+  // Solo donde hay control, que es donde la afirmación tiene sentido.
+  if (hayControl) {
+    let destino = '(no se intentó)'
+    let okEscrita = false
+    try {
+      await irA('/cv/', '#hoja', 'CV: inglés va al escrito')
+      await mov.locator('[data-cortesia] button').last().click()
+      await mov.locator('[data-cortesia] button', { hasText: 'English' }).click()
+      await mov.waitForURL(/\/cv\/en\/?$/, { timeout: 8000 })
+      destino = new URL(mov.url()).pathname
+      okEscrita = /\/cv\/en\/?$/.test(destino)
+    } catch {
+      destino = new URL(mov.url()).pathname
+    }
+    if (!okEscrita) fallos++
+    console.log(
+      `${nombreMotor.padEnd(8)} ${'CV: inglés → escrito'.padEnd(22)} ${okEscrita ? 'OK ' : 'MAL'} pedir English en /cv/ → ${destino} (se esperaba /cv/en)`,
+    )
+  }
+
   // ── EL CV: ENLACES PULSABLES Y UNA SALIDA DE VERDAD ────────────────────────
   //
   // Dos defectos medidos en producción el 2026-09-01, los dos en la misma hoja.
