@@ -203,12 +203,23 @@ export const HOSTS_PROPIOS = ['enerby.dev', 'www.enerby.dev', 'enerbydev.pages.d
  *     cliente, y producción la sirve con 200. Rechazarla era rechazar tráfico
  *     legítimo del propio dominio.
  *
- * Vive aquí y lo usan las dos funciones que comparan hosts, porque normalizar de
- * dos maneras distintas es tener dos definiciones de «el mismo sitio».
+ * Vive aquí y lo usan las TRES funciones que comparan hosts, porque normalizar de
+ * tres maneras distintas es tener tres definiciones de «el mismo sitio». Antes eran
+ * tres de verdad: `hostAceptable` no quitaba el punto final, `esHostDeProduccion` sí
+ * pero de otra forma, y el guardia del panel solo quitaba el puerto — así que
+ * `Host: localhost.` daba 404 en `/panel` mientras el formulario lo aceptaba.
  */
 export function normalizarHost(host: string | undefined): string {
   if (!host) return ''
-  return (host.split(':')[0] ?? '').replace(/\.$/, '').toLowerCase()
+  // IPv6 va entre corchetes y lleva dos puntos DENTRO: `[::1]:8788`. Con un
+  // `split(':')` a secas eso se convierte en `"["`, y el guardia del panel depende
+  // de reconocer `[::1]` en desarrollo. Hoy ninguna lista lo acepta, así que no
+  // rompía nada — pero este docstring invita a reutilizar la función, y la próxima
+  // vez sí rompería.
+  const sinPuerto = host.startsWith('[')
+    ? (host.match(/^\[[^\]]*\]/)?.[0] ?? host)
+    : (host.split(':')[0] ?? '')
+  return sinPuerto.replace(/\.$/, '').toLowerCase()
 }
 
 /**

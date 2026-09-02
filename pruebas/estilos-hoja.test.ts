@@ -39,14 +39,22 @@ describe('.cristal', () => {
     assert.match(regla, /background:/, '.cristal dejó de pintar fondo')
   })
 
-  it('NO lleva backdrop-filter, ni con prefijo ni sin él', () => {
+  it('NO hay backdrop-filter en NINGÚN sitio de la hoja de estilos', () => {
     // Los dos casos rompen algo distinto: sin prefijo hunde el menú móvil, y con
     // prefijo no hace nada en chromium ni firefox mientras lo hunde en Safari.
-    const regla = reglaCristal(css)
+    //
+    // Se busca en TODO el archivo, no dentro de `.cristal`. Mirar solo esa regla se
+    // rodeaba de tres maneras, las tres medidas y las tres realistas: una segunda
+    // regla `.cristal` más abajo, la propiedad en `header { … }`, y un comentario
+    // con una llave dentro que cortaba el trozo analizado antes de tiempo.
+    //
+    // Y esta prueba pesa más de lo que parece: el recorrido —que sí cazaría el
+    // colapso midiendo la caja— NO corre en el CI. Es la única defensa automática.
+    const sinComentarios = css.replace(/\/\*[\s\S]*?\*\//g, '')
     assert.doesNotMatch(
-      regla,
-      /backdrop-filter/,
-      'el backdrop-filter volvió a .cristal: hunde el panel del menú móvil de 844px a 136px',
+      sinComentarios,
+      /backdrop-filter\s*:/,
+      'volvió el backdrop-filter: hunde el panel del menú móvil de 844px a 136px',
     )
   })
 

@@ -47,17 +47,37 @@ function cspDelMiddleware(fuente: string): string {
     .join('; ')
 }
 
-/** La CSP de `_headers`, tal cual la lee Cloudflare Pages. */
-function cspDeHeaders(fuente: string): string {
-  // Los indicadores van al final, no como `(?im)` dentro del patrón: eso es sintaxis
-  // de otros lenguajes y en JavaScript lanza un SyntaxError al cargar el módulo —
-  // que es exactamente lo que hacía esta prueba fallar entera sin llegar a comparar.
-  const m = fuente.match(/^\s*Content-Security-Policy:\s*(.+)$/im)
-  return (m?.[1] ?? '').trim()
+/**
+ * Las CSP de `_headers`, con el bloque de rutas al que pertenece cada una.
+ *
+ * El formato es por bloques: una línea sin sangrar abre uno («/*», «/_nuxt/*»…) y
+ * las sangradas son sus cabeceras. La versión anterior buscaba la PRIMERA línea con
+ * la cabecera en todo el fichero, sin mirar bajo qué bloque estaba, y eso se rodeaba
+ * de dos maneras medidas: moviendo la CSP de `/*` a `/icons/*` (el sitio entero se
+ * queda sin política y la prueba en verde), o añadiendo una segunda línea laxa bajo
+ * `/_nuxt/*`.
+ *
+ * Y no es teórico: `dist/_routes.json` excluye del worker casi todo el HTML, así que
+ * el bloque `/*` de este fichero ES la política del sitio.
+ */
+function cspsDeHeaders(fuente: string): { bloque: string; csp: string }[] {
+  const salida: { bloque: string; csp: string }[] = []
+  let bloque = ''
+  for (const linea of fuente.split('\n')) {
+    if (!linea.trim() || linea.trim().startsWith('#')) continue
+    if (!/^\s/.test(linea)) {
+      bloque = linea.trim()
+      continue
+    }
+    const m = linea.match(/^\s*Content-Security-Policy:\s*(.+)$/i)
+    if (m) salida.push({ bloque, csp: (m[1] ?? '').trim() })
+  }
+  return salida
 }
 
 const enWorker = cspDelMiddleware(middleware)
-const enEstaticos = cspDeHeaders(headers)
+const todasLasCsp = cspsDeHeaders(headers)
+const enEstaticos = todasLasCsp.find((c) => c.bloque === '/*')?.csp ?? ''
 
 /** Las directivas de una CSP, como conjunto, para comparar sin depender del orden. */
 const directivas = (csp: string) =>
@@ -71,7 +91,18 @@ const directivas = (csp: string) =>
 describe('la política de seguridad', () => {
   it('se encuentra en los dos sitios', () => {
     assert.ok(enWorker, 'no se encontró la CSP en el middleware del worker')
-    assert.ok(enEstaticos, 'no se encontró la CSP en public/_headers')
+    assert.ok(enEstaticos, 'no se encontró la CSP en el bloque «/*» de public/_headers')
+  })
+
+  it('y hay EXACTAMENTE una en todo _headers, en el bloque «/*»', () => {
+    // Dos rodeos medidos sobre la versión anterior: mover la CSP a `/icons/*`
+    // —el sitio entero sin política, prueba en verde— y añadir una segunda línea
+    // laxa bajo `/_nuxt/*`. Las dos pasaban.
+    assert.deepEqual(
+      todasLasCsp.map((c) => c.bloque),
+      ['/*'],
+      'la CSP no está exactamente una vez en el bloque «/*»',
+    )
   })
 
   it('es LA MISMA en el worker y en los estáticos', () => {

@@ -256,6 +256,30 @@ for (const nombreMotor of MOTORES) {
    * Devuelve `false` si no se pudo llegar, para que quien llama se salte lo que
    * dependía de esa página en vez de encadenar fallos sin sentido.
    */
+  /**
+   * Pulsar algo y esperar lo que produce, sin llevarse el recorrido por delante.
+   *
+   * Hermano de `irA`, y hace falta por lo mismo: proteger solo las navegaciones
+   * dejaba el recorrido muriendo por los CLICS. Medido: con `irA` puesto pero los
+   * clics crudos, borrar `dist/portafolio/index.html` seguía matando el proceso a
+   * las 20 comprobaciones de 80, y chromium no llegaba a arrancar.
+   *
+   * Proteger a medias no protege.
+   */
+  const pulsar = async (selector, espera, etiqueta) => {
+    try {
+      await mov.locator(selector).first().click({ timeout: 6000 })
+      if (espera) await mov.waitForSelector(espera, { timeout: 8000 })
+      return true
+    } catch (e) {
+      fallos++
+      console.log(
+        `${nombreMotor.padEnd(8)} ${etiqueta.padEnd(22)} MAL no se pudo pulsar «${selector}» (${e.name})`,
+      )
+      return false
+    }
+  }
+
   const irA = async (ruta, ancla, etiqueta) => {
     try {
       await mov.goto(`${BASE}${ruta}`, { waitUntil: 'load' })
@@ -287,27 +311,32 @@ for (const nombreMotor of MOTORES) {
   }))
   await mov.screenshot({ path: `${DIR}/${nombreMotor}-movil.png` })
 
-  await mov.click('button[aria-controls="menu-movil"]')
+  // Este era el único clic de apertura sin proteger, pese a que el comentario de
+  // más abajo afirmaba que «los clics que ABREN el menú también van protegidos».
+  const menuAbierto = await pulsar('button[aria-controls="menu-movil"]', null, 'móvil')
   await mov.waitForTimeout(400)
-  const panel = await mov.evaluate(() => {
-    const p = document.getElementById('menu-movil')
-    const c = getComputedStyle(p)
-    // Un panel de navegación translúcido deja competir dos textos y no se lee ninguno.
-    const alfa = c.backgroundColor.match(/[\d.]+\)$/)
-    const caja = p.getBoundingClientRect()
-    return {
-      opaco: !c.backgroundColor.startsWith('rgba') || Number(alfa?.[0].slice(0, -1)) >= 0.99,
-      // Que sea opaco NO basta: lo que tapa es la CAJA, y la caja puede encogerse
-      // sin que el color cambie. Un `backdrop-filter` en el header —hoy inerte
-      // porque el build tira la declaración sin prefijo, mañana quizá no— lo
-      // convierte en containing block de sus descendientes `fixed`, y el panel
-      // colapsa de 844 px a 136 en los dos motores. Los enlaces se dibujan
-      // entonces FUERA de su propio fondo, encima del contenido de la página:
-      // exactamente lo que el fondo opaco existe para impedir.
-      cubre: Math.round(caja.height) >= innerHeight - 4 && Math.round(caja.width) >= innerWidth - 4,
-      alto: `${Math.round(caja.height)}/${innerHeight}`,
-    }
-  })
+  const panel = !menuAbierto
+    ? { opaco: false, cubre: false, alto: '—' }
+    : await mov.evaluate(() => {
+        const p = document.getElementById('menu-movil')
+        const c = getComputedStyle(p)
+        // Un panel de navegación translúcido deja competir dos textos y no se lee ninguno.
+        const alfa = c.backgroundColor.match(/[\d.]+\)$/)
+        const caja = p.getBoundingClientRect()
+        return {
+          opaco: !c.backgroundColor.startsWith('rgba') || Number(alfa?.[0].slice(0, -1)) >= 0.99,
+          // Que sea opaco NO basta: lo que tapa es la CAJA, y la caja puede encogerse
+          // sin que el color cambie. Un `backdrop-filter` en el header —hoy inerte
+          // porque el build tira la declaración sin prefijo, mañana quizá no— lo
+          // convierte en containing block de sus descendientes `fixed`, y el panel
+          // colapsa de 844 px a 136 en los dos motores. Los enlaces se dibujan
+          // entonces FUERA de su propio fondo, encima del contenido de la página:
+          // exactamente lo que el fondo opaco existe para impedir.
+          cubre:
+            Math.round(caja.height) >= innerHeight - 4 && Math.round(caja.width) >= innerWidth - 4,
+          alto: `${Math.round(caja.height)}/${innerHeight}`,
+        }
+      })
   await mov.screenshot({ path: `${DIR}/${nombreMotor}-movil-menu.png` })
 
   // ── ¿SE PUEDE CERRAR TOCÁNDOLO? ────────────────────────────────────────────
@@ -589,8 +618,12 @@ for (const nombreMotor of MOTORES) {
   // es el desajuste exacto que un preload existe para evitar.
   //
   // Nada lo miraba: no había una sola mención de fuentes en este archivo.
+  // `document.fonts.ready` antes de leer los estados: con `font-display: swap` se
+  // leen en carrera, y hoy pasaba solo porque hay dos `evaluate` por delante. Es un
+  // rojo intermitente esperando a ocurrir en una máquina más lenta.
+  if (hayCV) await mov.evaluate(() => document.fonts.ready)
   const fuentes = !hayCV
-    ? { precargadas: [], usadas: [] }
+    ? { precargadas: [], usadas: [], sinUsar: [] }
     : await mov.evaluate(() => ({
         precargadas: [...document.querySelectorAll('link[rel="preload"][as="font"]')].map((l) =>
           (l.getAttribute('href') ?? '').split('/').pop(),
@@ -599,14 +632,25 @@ for (const nombreMotor of MOTORES) {
         usadas: [...document.fonts]
           .filter((f) => f.status === 'loaded')
           .map((f) => `${f.family}-${f.weight}`),
+        // La otra mitad del defecto: lo que se pide por adelantado y NO se pinta.
+        // El docstring decía que el fallo era doble y el gate solo miraba una mitad.
+        sinUsar: [...document.fonts]
+          .filter((f) => f.status === 'unloaded')
+          .map((f) => `${f.family}-${f.weight}`),
       }))
   // La 500 es la del nombre: si se precarga y se usa, el desajuste está cerrado.
   const precargaLa500 = fuentes.precargadas.some((f) => f?.includes('jost-500'))
   const usaLa500 = fuentes.usadas.some((f) => f.includes('500'))
-  const okFuentes = !hayCV || (precargaLa500 && usaLa500)
-  if (!okFuentes) fallos++
+  // Y que NINGUNA de las precargadas se quede sin pintar: ése era el defecto
+  // completo, y con la mitad medida seguía costando 8,5 KB en la ruta crítica.
+  const precargaDeMas = fuentes.precargadas.filter((f) => {
+    const peso = (f ?? '').match(/-(\d{3})\./)?.[1]
+    return peso && fuentes.sinUsar.some((u) => u.includes(peso))
+  })
+  const okFuentes = !hayCV || (precargaLa500 && usaLa500 && precargaDeMas.length === 0)
+  if (hayCV && !okFuentes) fallos++
   console.log(
-    `${nombreMotor.padEnd(8)} ${'CV: precarga lo que pinta'.padEnd(22)} ${okFuentes ? 'OK ' : 'MAL'} precarga [${fuentes.precargadas.join(' ')}] · usa [${fuentes.usadas.join(' ')}]`,
+    `${nombreMotor.padEnd(8)} ${'CV: precarga lo que pinta'.padEnd(22)} ${!hayCV ? '—  omitido' : okFuentes ? 'OK ' : 'MAL'} precarga [${fuentes.precargadas.join(' ')}]${precargaDeMas.length ? ` · SOBRA ${precargaDeMas.join(' ')}` : ''}${precargaLa500 ? '' : ' · FALTA jost-500'}`,
   )
 
   // Lado a lado de verdad: misma línea, sin solaparse, y con anchos parecidos. Con
@@ -635,14 +679,14 @@ for (const nombreMotor of MOTORES) {
   // verde aunque se quitaran `esLaMisma`, el verbo y los nombres — medido: no
   // ejercitaba ninguno de los tres. Es la diferencia entre visitar la página y
   // recorrerla como una persona.
-  await mov.goto(`${BASE}/portafolio/`, { waitUntil: 'load' })
-  await mov.waitForSelector('#contenido')
-  await mov.waitForTimeout(400)
-  await mov.locator('a[href="/cv"], a[href="/cv/"]').first().click()
-  await mov.waitForSelector('#hoja')
+  const puedeSalida =
+    (await irA('/portafolio/', '#contenido', 'CV: salida del idioma')) &&
+    (await pulsar('a[href="/cv"], a[href="/cv/"]', '#hoja', 'CV: salida del idioma'))
   await mov.waitForTimeout(600)
   // Cambiar de idioma y volver: el bucle aparecía justo aquí.
-  await mov.locator('#hoja a[href*="/cv/en"], a[href*="/cv/en"]').first().click()
+  if (puedeSalida) {
+    await pulsar('#hoja a[href*="/cv/en"], a[href*="/cv/en"]', null, 'CV: salida del idioma')
+  }
   await mov.waitForTimeout(700)
   const enIngles = new URL(mov.url()).pathname
   // El botón es el primer enlace de la barra de herramientas, que no se imprime.
@@ -675,7 +719,7 @@ for (const nombreMotor of MOTORES) {
   // CV en el otro idioma en vez de salir. La comprobación de arriba NO lo distingue
   // —el arreglo de `useVolver` la deja verde igual—, así que sin este caso el
   // `replace` sería código sin nada que lo respalde.
-  await mov.goBack()
+  await mov.goBack().catch(() => undefined)
   await mov.waitForTimeout(700)
   const trasAtras = new URL(mov.url()).pathname
   const okAtras = trasAtras.startsWith('/portafolio')
@@ -692,14 +736,13 @@ for (const nombreMotor of MOTORES) {
   // cambia el watcher no dispara: el menú se quedaba abierto sin que pasara nada.
   // Ya no es una trampa sin salida, pero un elemento de menú que al tocarlo no
   // produce ningún efecto lee como una web rota.
-  await mov.goto(`${BASE}/portafolio/`, { waitUntil: 'load' })
-  await mov.waitForSelector('#contenido')
-  await mov.waitForTimeout(600)
-  await abrirMenu('enlace de la actual')
-  await mov.locator('#menu-movil a[aria-current="page"]').click()
+  const puedeActual =
+    (await irA('/portafolio/', '#contenido', 'enlace de la actual')) &&
+    (await abrirMenu('enlace de la actual')) &&
+    (await pulsar('#menu-movil a[aria-current="page"]', null, 'enlace de la actual'))
   await mov.waitForTimeout(500)
-  const cerroEnLaMisma = await mov.locator('#menu-movil').isHidden()
-  if (!cerroEnLaMisma) fallos++
+  const cerroEnLaMisma = puedeActual && (await mov.locator('#menu-movil').isHidden())
+  if (puedeActual && !cerroEnLaMisma) fallos++
   console.log(
     `${nombreMotor.padEnd(8)} ${'enlace de la actual'.padEnd(22)} ${cerroEnLaMisma ? 'OK ' : 'MAL'} ${cerroEnLaMisma ? 'cierra igual' : 'el panel se queda abierto'}`,
   )
@@ -712,13 +755,19 @@ for (const nombreMotor of MOTORES) {
   // SÍ cambia el `fullPath` (le añade `#escribir`), así que el watcher dispara y el
   // gate pasaría verde sin el `@click`. El defecto solo aparece estando ya en
   // `/contratame/#escribir`, que es exactamente donde ese botón te deja.
-  await mov.goto(`${BASE}/contratame/#escribir`, { waitUntil: 'load' })
-  await mov.waitForSelector('#contenido')
+  const hayContratame = await irA('/contratame/#escribir', '#contenido', 'botón Hablemos')
   await mov.waitForTimeout(600)
-  if (await abrirMenu('botón Hablemos')) {
-    await mov.locator('#menu-movil a[href*="contratame"]').last().click()
+  if (hayContratame && (await abrirMenu('botón Hablemos'))) {
+    // `.last()` y no `.first()`: el panel lleva el enlace de navegación a
+    // /contratame Y el botón «Hablemos», y el que se quiere es el segundo.
+    const pulso = await mov
+      .locator('#menu-movil a[href*="contratame"]')
+      .last()
+      .click({ timeout: 6000 })
+      .then(() => true)
+      .catch(() => false)
     await mov.waitForTimeout(500)
-    const cerroHablemos = await mov.locator('#menu-movil').isHidden()
+    const cerroHablemos = pulso && (await mov.locator('#menu-movil').isHidden())
     if (!cerroHablemos) fallos++
     console.log(
       `${nombreMotor.padEnd(8)} ${'botón Hablemos'.padEnd(22)} ${cerroHablemos ? 'OK ' : 'MAL'} ${cerroHablemos ? 'cierra igual' : 'el panel se queda abierto'}`,

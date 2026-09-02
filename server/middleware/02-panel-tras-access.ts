@@ -1,3 +1,5 @@
+import { normalizarHost } from '../utils/turnstile'
+
 /**
  * El panel solo existe donde Cloudflare Access está delante.
  *
@@ -63,7 +65,12 @@ export default defineEventHandler((evento) => {
 
   // En desarrollo no hay Access delante. Sin esta salida, el panel sería
   // imposible de trabajar en local.
-  const host = getRequestHost(evento).replace(/:\d+$/, '')
+  // La MISMA normalización que usan la comprobación antibot y el centinela de base.
+  // Aquí se quitaba solo el puerto, así que `Host: localhost.` —con el punto final
+  // del DNS absoluto— daba 404 en el panel mientras el formulario sí lo aceptaba.
+  // Tres funciones comparando hosts de tres maneras son tres definiciones de «el
+  // mismo sitio», y ésta era la que faltaba por unificar.
+  const host = normalizarHost(getRequestHost(evento))
   if (LOCALES.has(host)) return
 
   throw createError({ statusCode: 404, message: 'Página no encontrada' })
