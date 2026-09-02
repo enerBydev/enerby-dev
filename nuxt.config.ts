@@ -47,31 +47,15 @@ export default defineNuxtConfig({
       link: [
         { rel: 'icon', href: '/favicon.ico', sizes: 'any' },
         { rel: 'apple-touch-icon', href: '/icons/icon-180.png' },
-        // Las fuentes se autoalojan y son críticas para el primer pintado. Se
-        // precargan las DOS que aparecen en la primera pantalla: la ligera compone
-        // todos los titulares y la mono, las etiquetas. La 500 no se precarga
-        // porque no aparece hasta bien entrada la página.
-        {
-          rel: 'preload',
-          as: 'font',
-          type: 'font/woff2',
-          href: '/fonts/jost-300.woff2',
-          crossorigin: '',
-        },
-        {
-          rel: 'preload',
-          as: 'font',
-          type: 'font/woff2',
-          href: '/fonts/jost-400.woff2',
-          crossorigin: '',
-        },
-        {
-          rel: 'preload',
-          as: 'font',
-          type: 'font/woff2',
-          href: '/fonts/jbmono-400.woff2',
-          crossorigin: '',
-        },
+        // Las fuentes NO se precargan aquí, y eso es el arreglo.
+        //
+        // Una lista global no puede acertar en dos documentos distintos: lo que es
+        // «primera pantalla» en el sitio no lo es en el CV. Medido: `/cv/` precargaba
+        // `jost-300` —cuya `@font-face` acababa en estado `unloaded`, 8,5 KB en la
+        // ruta crítica— y no `jost-500`, la que compone el nombre a 256 px del borde.
+        //
+        // Ahora cada layout precarga lo suyo: `default.vue` las tres del sitio,
+        // `hoja.vue` la del CV. El `head` global se queda con lo que sí es de todos.
       ],
       meta: [
         { name: 'theme-color', content: '#04070b' },

@@ -16,6 +16,7 @@ import {
   codigosDeRespuesta,
   debeCerrarSinSecreto,
   hostAceptable,
+  normalizarHost,
   SIN_RESPUESTA,
 } from '../server/utils/turnstile.ts'
 
@@ -178,6 +179,40 @@ describe('debeCerrarSinSecreto', () => {
 })
 
 describe('hostAceptable · dónde se resolvió el reto', () => {
+  it('la forma absoluta del DNS también es nuestra', () => {
+    // `enerby.dev.` con punto final. La escribe algún cliente, producción la sirve
+    // con 200, y esta función la rechazaba: un token legítimo del propio dominio
+    // tratado como ajeno. Lo cazó una revisión probando 17 variantes.
+    assert.equal(hostAceptable('enerby.dev.', false), true)
+    assert.equal(hostAceptable('ENERBY.DEV', false), true)
+    assert.equal(hostAceptable('abc123.enerbydev.pages.dev.', false), true)
+    // Y lo ajeno sigue siendo ajeno con las mismas variaciones: normalizar no puede
+    // convertirse en aceptar de más.
+    assert.equal(hostAceptable('enerby.dev.evil.com', false), false)
+    assert.equal(hostAceptable('otro.com.', false), false)
+    assert.equal(hostAceptable('ENERBYDEV.PAGES.DEV.EVIL.COM', false), false)
+  })
+
+  it('y los bordes que ahora son el único cuello de botella de dos controles', () => {
+    // `normalizarHost` la usan la comprobación antibot, el centinela de base y el
+    // guardia del panel. Sus bordes merecen estar clavados aquí.
+    //
+    // Se quita UN punto final, no todos: `enerby.dev..` no es un host válido y
+    // fallar cerrado es lo correcto.
+    assert.equal(hostAceptable('enerby.dev..', false), false)
+    // Los dos puntos de un IPv6 van DENTRO de los corchetes: un `split(':')` a
+    // secas devolvía «[» y perdía el host entero.
+    assert.equal(normalizarHost('[::1]:8788'), '[::1]')
+    assert.equal(normalizarHost('[::1]'), '[::1]')
+    // Y lo de siempre: puerto fuera, minúsculas, punto final fuera.
+    assert.equal(normalizarHost('ENERBY.DEV.:443'), 'enerby.dev')
+    assert.equal(normalizarHost(undefined), '')
+    // Sin `trim`: un espacio no es un host, y aceptarlo sería normalizar de más.
+    assert.equal(hostAceptable('enerby.dev ', false), false)
+    // Un host que solo se PARECE al nuestro sigue siendo ajeno.
+    assert.equal(hostAceptable('evil.com:enerby.dev', false), false)
+  })
+
   it('acepta los hosts que sirven el sitio', () => {
     for (const h of ['enerby.dev', 'www.enerby.dev', 'enerbydev.pages.dev']) {
       assert.equal(hostAceptable(h, false), true, h)

@@ -36,7 +36,7 @@
 
 import { crearAvisador } from './aviso.ts'
 import type { D1Database } from './d1.ts'
-import { HOSTS_PROPIOS } from './turnstile.ts'
+import { HOSTS_PROPIOS, normalizarHost } from './turnstile.ts'
 
 /**
  * Los hosts que sirven el despliegue de PRODUCCIÓN.
@@ -53,8 +53,11 @@ import { HOSTS_PROPIOS } from './turnstile.ts'
 export function esHostDeProduccion(host: string | undefined): boolean {
   if (!host) return false
   // `getRequestHost` incluye el puerto, y en desarrollo siempre lo hay.
-  const sinPuerto = host.split(':')[0] ?? host
-  return HOSTS_PROPIOS.includes(sinPuerto.toLowerCase())
+  // La MISMA normalización que `hostAceptable`, y por eso sale de un sitio: dos
+  // funciones que comparan hosts normalizando distinto son dos definiciones de «el
+  // mismo sitio». Medido antes de unificar: ésta aceptaba `enerby.dev.` con punto
+  // final y la otra lo rechazaba, sobre el mismo tráfico.
+  return HOSTS_PROPIOS.includes(normalizarHost(host))
 }
 
 /** Lo que la propia base dice ser, o `null` si no lo dice. */

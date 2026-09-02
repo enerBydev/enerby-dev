@@ -243,6 +243,56 @@ for (const nombreMotor of MOTORES) {
 
   // Móvil: sin desbordamiento horizontal y con el menú abierto y opaco.
   const mov = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+
+  /**
+   * Ir a una página y esperar su ancla, SIN llevarse el recorrido por delante.
+   *
+   * Medido: borrando `dist/cv/index.html` —el escenario de «falta una página» que
+   * este archivo documenta más arriba— el recorrido pasaba de 74 comprobaciones a
+   * 15. La excepción mataba el proceso: el CI se ponía rojo, sí, pero por UNA cosa,
+   * y todo lo demás quedaba sin mirar. Un gate que se rinde a la primera cubre
+   * menos de lo que dice cubrir.
+   *
+   * Devuelve `false` si no se pudo llegar, para que quien llama se salte lo que
+   * dependía de esa página en vez de encadenar fallos sin sentido.
+   */
+  /**
+   * Pulsar algo y esperar lo que produce, sin llevarse el recorrido por delante.
+   *
+   * Hermano de `irA`, y hace falta por lo mismo: proteger solo las navegaciones
+   * dejaba el recorrido muriendo por los CLICS. Medido: con `irA` puesto pero los
+   * clics crudos, borrar `dist/portafolio/index.html` seguía matando el proceso a
+   * las 20 comprobaciones de 80, y chromium no llegaba a arrancar.
+   *
+   * Proteger a medias no protege.
+   */
+  const pulsar = async (selector, espera, etiqueta) => {
+    try {
+      await mov.locator(selector).first().click({ timeout: 6000 })
+      if (espera) await mov.waitForSelector(espera, { timeout: 8000 })
+      return true
+    } catch (e) {
+      fallos++
+      console.log(
+        `${nombreMotor.padEnd(8)} ${etiqueta.padEnd(22)} MAL no se pudo pulsar «${selector}» (${e.name})`,
+      )
+      return false
+    }
+  }
+
+  const irA = async (ruta, ancla, etiqueta) => {
+    try {
+      await mov.goto(`${BASE}${ruta}`, { waitUntil: 'load' })
+      await mov.waitForSelector(ancla, { timeout: 8000 })
+      return true
+    } catch (e) {
+      fallos++
+      console.log(
+        `${nombreMotor.padEnd(8)} ${etiqueta.padEnd(22)} MAL no se pudo llegar a ${ruta} (${e.name})`,
+      )
+      return false
+    }
+  }
   const errMov = []
   const ajenosMov = []
   mov.on('console', (c) => {
@@ -251,35 +301,42 @@ for (const nombreMotor of MOTORES) {
     ;(esAjeno(c.location()?.url ?? '', t) ? ajenosMov : errMov).push(t)
   })
   mov.on('pageerror', (e) => errMov.push(String(e)))
-  await mov.goto(`${BASE}/`, { waitUntil: 'load' })
-  await mov.waitForSelector('#contenido')
+  if (!(await irA('/', '#contenido', 'móvil'))) {
+    await browser.close()
+    continue
+  }
   await mov.waitForTimeout(1400)
   const mm = await mov.evaluate(() => ({
     desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   }))
   await mov.screenshot({ path: `${DIR}/${nombreMotor}-movil.png` })
 
-  await mov.click('button[aria-controls="menu-movil"]')
+  // Este era el único clic de apertura sin proteger, pese a que el comentario de
+  // más abajo afirmaba que «los clics que ABREN el menú también van protegidos».
+  const menuAbierto = await pulsar('button[aria-controls="menu-movil"]', null, 'móvil')
   await mov.waitForTimeout(400)
-  const panel = await mov.evaluate(() => {
-    const p = document.getElementById('menu-movil')
-    const c = getComputedStyle(p)
-    // Un panel de navegación translúcido deja competir dos textos y no se lee ninguno.
-    const alfa = c.backgroundColor.match(/[\d.]+\)$/)
-    const caja = p.getBoundingClientRect()
-    return {
-      opaco: !c.backgroundColor.startsWith('rgba') || Number(alfa?.[0].slice(0, -1)) >= 0.99,
-      // Que sea opaco NO basta: lo que tapa es la CAJA, y la caja puede encogerse
-      // sin que el color cambie. Un `backdrop-filter` en el header —hoy inerte
-      // porque el build tira la declaración sin prefijo, mañana quizá no— lo
-      // convierte en containing block de sus descendientes `fixed`, y el panel
-      // colapsa de 844 px a 136 en los dos motores. Los enlaces se dibujan
-      // entonces FUERA de su propio fondo, encima del contenido de la página:
-      // exactamente lo que el fondo opaco existe para impedir.
-      cubre: Math.round(caja.height) >= innerHeight - 4 && Math.round(caja.width) >= innerWidth - 4,
-      alto: `${Math.round(caja.height)}/${innerHeight}`,
-    }
-  })
+  const panel = !menuAbierto
+    ? { opaco: false, cubre: false, alto: '—' }
+    : await mov.evaluate(() => {
+        const p = document.getElementById('menu-movil')
+        const c = getComputedStyle(p)
+        // Un panel de navegación translúcido deja competir dos textos y no se lee ninguno.
+        const alfa = c.backgroundColor.match(/[\d.]+\)$/)
+        const caja = p.getBoundingClientRect()
+        return {
+          opaco: !c.backgroundColor.startsWith('rgba') || Number(alfa?.[0].slice(0, -1)) >= 0.99,
+          // Que sea opaco NO basta: lo que tapa es la CAJA, y la caja puede encogerse
+          // sin que el color cambie. Un `backdrop-filter` en el header —hoy inerte
+          // porque el build tira la declaración sin prefijo, mañana quizá no— lo
+          // convierte en containing block de sus descendientes `fixed`, y el panel
+          // colapsa de 844 px a 136 en los dos motores. Los enlaces se dibujan
+          // entonces FUERA de su propio fondo, encima del contenido de la página:
+          // exactamente lo que el fondo opaco existe para impedir.
+          cubre:
+            Math.round(caja.height) >= innerHeight - 4 && Math.round(caja.width) >= innerWidth - 4,
+          alto: `${Math.round(caja.height)}/${innerHeight}`,
+        }
+      })
   await mov.screenshot({ path: `${DIR}/${nombreMotor}-movil-menu.png` })
 
   // ── ¿SE PUEDE CERRAR TOCÁNDOLO? ────────────────────────────────────────────
@@ -411,8 +468,7 @@ for (const nombreMotor of MOTORES) {
   // Se afirma también que NO hay grupos vacíos: una cabecera sobre una lista sin
   // piezas anuncia algo que no está, y es peor que no dividir.
   await mov.setViewportSize({ width: 1280, height: 900 })
-  await mov.goto(`${BASE}/portafolio/`, { waitUntil: 'load' })
-  await mov.waitForSelector('#contenido')
+  const hayPortafolio = await irA('/portafolio/', '#contenido', 'portafolio agrupado')
   await mov.waitForTimeout(500)
   // Se compara contra los DATOS, no contra la página consigo misma.
   //
@@ -429,18 +485,20 @@ for (const nombreMotor of MOTORES) {
   // —que además estaba al revés: olvidar un grupo dejaba verde, y añadir uno bien
   // ponía rojo hasta que alguien editara este archivo.
   const esperados = new Set(listaProyectos.map((p) => `/proyectos/${p.slug}`))
-  const grupos = await mov.evaluate(() =>
-    [...document.querySelectorAll('section[id]')]
-      .map((s) => ({
-        id: s.id,
-        titulo: (s.querySelector('h2')?.textContent ?? '').trim(),
-        // Solo los enlaces: cada tarjeta es un <article> QUE CONTIENE un enlace.
-        piezas: [...s.querySelectorAll('a[href^="/proyectos/"]')].map((a) =>
-          (a.getAttribute('href') ?? '').replace(/\/$/, ''),
-        ),
-      }))
-      .filter((s) => s.piezas.length > 0),
-  )
+  const grupos = !hayPortafolio
+    ? []
+    : await mov.evaluate(() =>
+        [...document.querySelectorAll('section[id]')]
+          .map((s) => ({
+            id: s.id,
+            titulo: (s.querySelector('h2')?.textContent ?? '').trim(),
+            // Solo los enlaces: cada tarjeta es un <article> QUE CONTIENE un enlace.
+            piezas: [...s.querySelectorAll('a[href^="/proyectos/"]')].map((a) =>
+              (a.getAttribute('href') ?? '').replace(/\/$/, ''),
+            ),
+          }))
+          .filter((s) => s.piezas.length > 0),
+      )
   const pintados = grupos.flatMap((g) => g.piezas)
   const sobran = pintados.filter((h) => !esperados.has(h))
   const faltan = [...esperados].filter((h) => !pintados.includes(h))
@@ -470,31 +528,32 @@ for (const nombreMotor of MOTORES) {
   //    apuntaba a /cv/en: una vez cambiado el idioma, el botón ya no salía del CV.
   //    Y la etiqueta decía «volver a el CV» estando en el CV.
   await mov.setViewportSize({ width: 1280, height: 900 })
-  await mov.goto(`${BASE}/cv/`, { waitUntil: 'load' })
-  await mov.waitForSelector('#hoja')
+  const hayCV = await irA('/cv/', '#hoja', 'CV: enlaces pulsables')
   await mov.waitForTimeout(500)
 
-  const enlacesCV = await mov.evaluate(() => {
-    const hoja = document.getElementById('hoja')
-    const anclas = [...hoja.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'))
-    return {
-      total: anclas.length,
-      github: anclas.some((h) => h.includes('github.com')),
-      // El repo de un destacado: el defecto exacto era que salía como <p> de texto.
-      repo: anclas.some((h) => /github\.com\/enerBydev\/[a-z]/i.test(h)),
-      // Las anclas de la FILA de cada destacado, que es donde van `repo` y `demo`.
-      //
-      // Contar por `href` no vale: el `demo` del destacado `enerby-dev` es
-      // `https://enerby.dev`, idéntico al enlace del sitio de la cabecera, así que
-      // el gate daba verde con el demo devuelto a <span>. Y un umbral de «al menos
-      // N anclas» tampoco: quedaban 6 y ya pasaba. Se cuenta dónde tienen que
-      // estar.
-      enFilas: [...hoja.querySelectorAll('.entrada-sub a[href]')].length,
-      correo: anclas.some((h) => h.startsWith('mailto:')),
-      // Ninguno puede haber perdido el esquema: sin él, el href es inservible.
-      sinEsquema: anclas.filter((h) => !/^(https?:|mailto:|\/)/.test(h)),
-    }
-  })
+  const enlacesCV = !hayCV
+    ? { total: 0, github: false, repo: false, correo: false, enFilas: 0, sinEsquema: [] }
+    : await mov.evaluate(() => {
+        const hoja = document.getElementById('hoja')
+        const anclas = [...hoja.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'))
+        return {
+          total: anclas.length,
+          github: anclas.some((h) => h.includes('github.com')),
+          // El repo de un destacado: el defecto exacto era que salía como <p> de texto.
+          repo: anclas.some((h) => /github\.com\/enerBydev\/[a-z]/i.test(h)),
+          // Las anclas de la FILA de cada destacado, que es donde van `repo` y `demo`.
+          //
+          // Contar por `href` no vale: el `demo` del destacado `enerby-dev` es
+          // `https://enerby.dev`, idéntico al enlace del sitio de la cabecera, así que
+          // el gate daba verde con el demo devuelto a <span>. Y un umbral de «al menos
+          // N anclas» tampoco: quedaban 6 y ya pasaba. Se cuenta dónde tienen que
+          // estar.
+          enFilas: [...hoja.querySelectorAll('.entrada-sub a[href]')].length,
+          correo: anclas.some((h) => h.startsWith('mailto:')),
+          // Ninguno puede haber perdido el esquema: sin él, el href es inservible.
+          sinEsquema: anclas.filter((h) => !/^(https?:|mailto:|\/)/.test(h)),
+        }
+      })
   const okEnlaces =
     enlacesCV.total >= 4 &&
     enlacesCV.github &&
@@ -520,18 +579,26 @@ for (const nombreMotor of MOTORES) {
   // gastan el doble de alto del necesario.
   const cvJson = JSON.parse(readFileSync('./content/cv.json', 'utf8'))
   const hayCursos = (cvJson.es?.cursos ?? []).length > 0
-  const secciones = await mov.evaluate(() => {
-    const hoja = document.getElementById('hoja')
-    const titulos = [...hoja.querySelectorAll('h2')].map((h) => (h.textContent ?? '').trim())
-    const caja = (texto) => {
-      const h = [...hoja.querySelectorAll('h2')].find((x) => (x.textContent ?? '').trim() === texto)
-      const s = h?.closest('section')
-      if (!s) return null
-      const r = s.getBoundingClientRect()
-      return { x: Math.round(r.x), y: Math.round(r.y), ancho: Math.round(r.width) }
-    }
-    return { titulos, idiomas: caja('Idiomas'), adicional: caja('Información adicional') }
-  })
+  // El `?? { … }` no es paranoia: si no se llegó al CV, `#hoja` no existe y el
+  // `evaluate` reventaba con «Cannot read properties of null». Es el mismo defecto
+  // que `irA` acaba de cerrar un nivel más arriba — protegerlo a medias no protege.
+  const secciones = !hayCV
+    ? { titulos: [], idiomas: null, adicional: null }
+    : await mov.evaluate(() => {
+        const hoja = document.getElementById('hoja')
+        if (!hoja) return { titulos: [], idiomas: null, adicional: null }
+        const titulos = [...hoja.querySelectorAll('h2')].map((h) => (h.textContent ?? '').trim())
+        const caja = (texto) => {
+          const h = [...hoja.querySelectorAll('h2')].find(
+            (x) => (x.textContent ?? '').trim() === texto,
+          )
+          const s = h?.closest('section')
+          if (!s) return null
+          const r = s.getBoundingClientRect()
+          return { x: Math.round(r.x), y: Math.round(r.y), ancho: Math.round(r.width) }
+        }
+        return { titulos, idiomas: caja('Idiomas'), adicional: caja('Información adicional') }
+      })
   const cursosVisible = secciones.titulos.some((t) => /Cursos y certificaciones/i.test(t))
   const okCursos = cursosVisible === hayCursos
   if (!okCursos) fallos++
@@ -542,6 +609,50 @@ for (const nombreMotor of MOTORES) {
   // Lado a lado = misma línea vertical y columnas distintas. Comparar solo la `y`
   // dejaría pasar dos bloques apilados con margen negativo; comparar solo la `x`,
   // dos que estuvieran en columnas distintas de páginas distintas.
+  // ── LO QUE SE PRECARGA ES LO QUE SE PINTA ──────────────────────────────────
+  //
+  // Medido contra producción: el CV precargaba `jost-300`, que no pinta en ningún
+  // elemento de esas páginas —la `@font-face` acababa en estado `unloaded`—, y NO
+  // precargaba `jost-500`, la que compone el nombre a 256 px del borde superior.
+  // Pedir por adelantado lo que no se usa y dejar para después lo único que se ve
+  // es el desajuste exacto que un preload existe para evitar.
+  //
+  // Nada lo miraba: no había una sola mención de fuentes en este archivo.
+  // `document.fonts.ready` antes de leer los estados: con `font-display: swap` se
+  // leen en carrera, y hoy pasaba solo porque hay dos `evaluate` por delante. Es un
+  // rojo intermitente esperando a ocurrir en una máquina más lenta.
+  if (hayCV) await mov.evaluate(() => document.fonts.ready)
+  const fuentes = !hayCV
+    ? { precargadas: [], usadas: [], sinUsar: [] }
+    : await mov.evaluate(() => ({
+        precargadas: [...document.querySelectorAll('link[rel="preload"][as="font"]')].map((l) =>
+          (l.getAttribute('href') ?? '').split('/').pop(),
+        ),
+        // Las que el navegador dice haber cargado DE VERDAD para pintar esta página.
+        usadas: [...document.fonts]
+          .filter((f) => f.status === 'loaded')
+          .map((f) => `${f.family}-${f.weight}`),
+        // La otra mitad del defecto: lo que se pide por adelantado y NO se pinta.
+        // El docstring decía que el fallo era doble y el gate solo miraba una mitad.
+        sinUsar: [...document.fonts]
+          .filter((f) => f.status === 'unloaded')
+          .map((f) => `${f.family}-${f.weight}`),
+      }))
+  // La 500 es la del nombre: si se precarga y se usa, el desajuste está cerrado.
+  const precargaLa500 = fuentes.precargadas.some((f) => f?.includes('jost-500'))
+  const usaLa500 = fuentes.usadas.some((f) => f.includes('500'))
+  // Y que NINGUNA de las precargadas se quede sin pintar: ése era el defecto
+  // completo, y con la mitad medida seguía costando 8,5 KB en la ruta crítica.
+  const precargaDeMas = fuentes.precargadas.filter((f) => {
+    const peso = (f ?? '').match(/-(\d{3})\./)?.[1]
+    return peso && fuentes.sinUsar.some((u) => u.includes(peso))
+  })
+  const okFuentes = !hayCV || (precargaLa500 && usaLa500 && precargaDeMas.length === 0)
+  if (hayCV && !okFuentes) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'CV: precarga lo que pinta'.padEnd(22)} ${!hayCV ? '—  omitido' : okFuentes ? 'OK ' : 'MAL'} precarga [${fuentes.precargadas.join(' ')}]${precargaDeMas.length ? ` · SOBRA ${precargaDeMas.join(' ')}` : ''}${precargaLa500 ? '' : ' · FALTA jost-500'}`,
+  )
+
   // Lado a lado de verdad: misma línea, sin solaparse, y con anchos parecidos. Con
   // solo «misma y» y «x mayor» pasaban verde dos columnas superpuestas 10 mm y una
   // de ancho absurdo — medido por una revisión.
@@ -568,14 +679,14 @@ for (const nombreMotor of MOTORES) {
   // verde aunque se quitaran `esLaMisma`, el verbo y los nombres — medido: no
   // ejercitaba ninguno de los tres. Es la diferencia entre visitar la página y
   // recorrerla como una persona.
-  await mov.goto(`${BASE}/portafolio/`, { waitUntil: 'load' })
-  await mov.waitForSelector('#contenido')
-  await mov.waitForTimeout(400)
-  await mov.locator('a[href="/cv"], a[href="/cv/"]').first().click()
-  await mov.waitForSelector('#hoja')
+  const puedeSalida =
+    (await irA('/portafolio/', '#contenido', 'CV: salida del idioma')) &&
+    (await pulsar('a[href="/cv"], a[href="/cv/"]', '#hoja', 'CV: salida del idioma'))
   await mov.waitForTimeout(600)
   // Cambiar de idioma y volver: el bucle aparecía justo aquí.
-  await mov.locator('#hoja a[href*="/cv/en"], a[href*="/cv/en"]').first().click()
+  if (puedeSalida) {
+    await pulsar('#hoja a[href*="/cv/en"], a[href*="/cv/en"]', null, 'CV: salida del idioma')
+  }
   await mov.waitForTimeout(700)
   const enIngles = new URL(mov.url()).pathname
   // El botón es el primer enlace de la barra de herramientas, que no se imprime.
@@ -608,7 +719,7 @@ for (const nombreMotor of MOTORES) {
   // CV en el otro idioma en vez de salir. La comprobación de arriba NO lo distingue
   // —el arreglo de `useVolver` la deja verde igual—, así que sin este caso el
   // `replace` sería código sin nada que lo respalde.
-  await mov.goBack()
+  await mov.goBack().catch(() => undefined)
   await mov.waitForTimeout(700)
   const trasAtras = new URL(mov.url()).pathname
   const okAtras = trasAtras.startsWith('/portafolio')
@@ -625,14 +736,13 @@ for (const nombreMotor of MOTORES) {
   // cambia el watcher no dispara: el menú se quedaba abierto sin que pasara nada.
   // Ya no es una trampa sin salida, pero un elemento de menú que al tocarlo no
   // produce ningún efecto lee como una web rota.
-  await mov.goto(`${BASE}/portafolio/`, { waitUntil: 'load' })
-  await mov.waitForSelector('#contenido')
-  await mov.waitForTimeout(600)
-  await abrirMenu('enlace de la actual')
-  await mov.locator('#menu-movil a[aria-current="page"]').click()
+  const puedeActual =
+    (await irA('/portafolio/', '#contenido', 'enlace de la actual')) &&
+    (await abrirMenu('enlace de la actual')) &&
+    (await pulsar('#menu-movil a[aria-current="page"]', null, 'enlace de la actual'))
   await mov.waitForTimeout(500)
-  const cerroEnLaMisma = await mov.locator('#menu-movil').isHidden()
-  if (!cerroEnLaMisma) fallos++
+  const cerroEnLaMisma = puedeActual && (await mov.locator('#menu-movil').isHidden())
+  if (puedeActual && !cerroEnLaMisma) fallos++
   console.log(
     `${nombreMotor.padEnd(8)} ${'enlace de la actual'.padEnd(22)} ${cerroEnLaMisma ? 'OK ' : 'MAL'} ${cerroEnLaMisma ? 'cierra igual' : 'el panel se queda abierto'}`,
   )
@@ -645,13 +755,19 @@ for (const nombreMotor of MOTORES) {
   // SÍ cambia el `fullPath` (le añade `#escribir`), así que el watcher dispara y el
   // gate pasaría verde sin el `@click`. El defecto solo aparece estando ya en
   // `/contratame/#escribir`, que es exactamente donde ese botón te deja.
-  await mov.goto(`${BASE}/contratame/#escribir`, { waitUntil: 'load' })
-  await mov.waitForSelector('#contenido')
+  const hayContratame = await irA('/contratame/#escribir', '#contenido', 'botón Hablemos')
   await mov.waitForTimeout(600)
-  if (await abrirMenu('botón Hablemos')) {
-    await mov.locator('#menu-movil a[href*="contratame"]').last().click()
+  if (hayContratame && (await abrirMenu('botón Hablemos'))) {
+    // `.last()` y no `.first()`: el panel lleva el enlace de navegación a
+    // /contratame Y el botón «Hablemos», y el que se quiere es el segundo.
+    const pulso = await mov
+      .locator('#menu-movil a[href*="contratame"]')
+      .last()
+      .click({ timeout: 6000 })
+      .then(() => true)
+      .catch(() => false)
     await mov.waitForTimeout(500)
-    const cerroHablemos = await mov.locator('#menu-movil').isHidden()
+    const cerroHablemos = pulso && (await mov.locator('#menu-movil').isHidden())
     if (!cerroHablemos) fallos++
     console.log(
       `${nombreMotor.padEnd(8)} ${'botón Hablemos'.padEnd(22)} ${cerroHablemos ? 'OK ' : 'MAL'} ${cerroHablemos ? 'cierra igual' : 'el panel se queda abierto'}`,

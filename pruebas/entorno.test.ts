@@ -26,6 +26,15 @@ describe('esHostDeProduccion', () => {
     assert.equal(esHostDeProduccion('menu-movil.enerbydev.pages.dev'), false)
   })
 
+  it('ni el punto final, que es la forma absoluta del DNS', () => {
+    // `enerby.dev.` la escribe algún cliente y producción la sirve con 200.
+    // Rechazarla era rechazar tráfico legítimo del propio dominio — y las dos
+    // funciones que comparan hosts discrepaban: una lo aceptaba y la otra no.
+    assert.equal(esHostDeProduccion('enerby.dev.'), true)
+    assert.equal(esHostDeProduccion('www.enerby.dev.:443'), true)
+    assert.equal(esHostDeProduccion('otro.com.'), false)
+  })
+
   it('el puerto no cuenta, y las mayúsculas tampoco', () => {
     // `getRequestHost` lo incluye, y en desarrollo siempre lo hay.
     assert.equal(esHostDeProduccion('enerby.dev:443'), true)
