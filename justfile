@@ -12,7 +12,7 @@ default:
     @just --list --unsorted
 
 # ── El gate ──────────────────────────────────────────────────────────────────────
-ci: instalar lint estilos typecheck probar secretos build audit
+ci: instalar lint estilos typecheck probar secretos build telefono audit
 
 # ── Los verbos del gate ──────────────────────────────────────────────────────────
 
@@ -99,6 +99,14 @@ build:
     # silencio» que su propio comentario decía estar previniendo, exactamente.
     pnpm run build
 
+# Que el teléfono no esté en el HTML que se indexa.
+#
+# DESPUÉS de `build` y no en `probar`, y la diferencia no es de estilo: `ci` corre
+# `probar` antes que `build`, así que una prueba que lea `dist/` mira una carpeta
+# que aún no existe. En local pasaba —había un `dist/` de antes— y en CI salió
+# «solo 0 páginas en dist/. ¿Falta construir?». Ver la cabecera del script.
+telefono:
+    node verificacion/telefono.mjs
 
 # Vulnerabilidades de dependencias. Advisory a propósito: el '-' ignora el exit
 # code, así que una CVE nueva AVISA en el log en vez de tumbar el gate a las 3 AM.

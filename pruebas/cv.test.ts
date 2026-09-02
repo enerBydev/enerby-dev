@@ -50,13 +50,23 @@ describe('el CV en dos idiomas', () => {
     )
   })
 
-  it('ninguna etiqueta está vacía', () => {
+  it('ninguna etiqueta está vacía, tampoco las anidadas', () => {
     // Una etiqueta vacía no rompe nada: pinta un encabezado en blanco.
-    for (const i of IDIOMAS) {
-      for (const [k, v] of Object.entries(cv[i].etiquetas)) {
-        if (typeof v === 'string') assert.ok(v.trim(), `cv.${i}.etiquetas.${k} está vacía`)
+    //
+    // Y se recorre en profundidad porque la versión anterior solo miraba las
+    // cadenas de PRIMER NIVEL, así que `categorias` —que es un objeto— se saltaba
+    // entera. Medido: con los dos rótulos en blanco, `typecheck`, `probar` y `build`
+    // pasaban, y el CV salía con dos encabezados vacíos. También en el PDF.
+    const recorrer = (valor: unknown, ruta: string) => {
+      if (typeof valor === 'string') {
+        assert.ok(valor.trim(), `${ruta} está vacía`)
+        return
+      }
+      if (valor && typeof valor === 'object') {
+        for (const [k, v] of Object.entries(valor)) recorrer(v, `${ruta}.${k}`)
       }
     }
+    for (const i of IDIOMAS) recorrer(cv[i].etiquetas, `cv.${i}.etiquetas`)
   })
 
   it('la hoja no pide ninguna etiqueta que no exista', () => {

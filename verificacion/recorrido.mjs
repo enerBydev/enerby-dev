@@ -609,6 +609,76 @@ for (const nombreMotor of MOTORES) {
   // Lado a lado = misma línea vertical y columnas distintas. Comparar solo la `y`
   // dejaría pasar dos bloques apilados con margen negativo; comparar solo la `x`,
   // dos que estuvieran en columnas distintas de páginas distintas.
+  // ── EL TELÉFONO NO ESTÁ EN LA PÁGINA INDEXADA ──────────────────────────────
+  //
+  // `/cv/` y `/cv/en/` están en el sitemap y sin `noindex` a propósito: que Google
+  // encuentre este CV cuando alguien busque el nombre es una ventaja. Pero un
+  // número en texto plano dentro de una página indexada es el dato que recogen los
+  // bots que arman listas para robocalls y SMS. Vive en el PDF, donde el paso de
+  // descargarlo ya filtra a casi todo el rascado automático.
+  //
+  // Se comprueba en las DOS direcciones: que no esté sin la query, y que SÍ esté
+  // con ella. Sin la segunda mitad, borrar el teléfono del todo pasaría verde y el
+  // PDF saldría sin él.
+  const TELEFONO = /\+?52[\s.-]?867[\s.-]?272[\s.-]?8017|8672728017/
+  const enLaPagina = !hayCV
+    ? { sinQuery: false, conQuery: false }
+    : await (async () => {
+        const sinQuery = TELEFONO.test(await mov.evaluate(() => document.body.innerText))
+        await mov.goto(`${BASE}/cv/?imprimir=1`, { waitUntil: 'load' }).catch(() => undefined)
+        await mov.waitForTimeout(600)
+        const conQuery = TELEFONO.test(await mov.evaluate(() => document.body.innerText))
+        await mov.goto(`${BASE}/cv/`, { waitUntil: 'load' }).catch(() => undefined)
+        await mov.waitForTimeout(400)
+        return { sinQuery, conQuery }
+      })()
+  const okTelefono = !hayCV || (!enLaPagina.sinQuery && enLaPagina.conQuery)
+  if (hayCV && !okTelefono) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'CV: teléfono solo al imprimir'.padEnd(22)} ${!hayCV ? '—  omitido' : okTelefono ? 'OK ' : 'MAL'} en la página ${enLaPagina.sinQuery ? 'SÍ (mal)' : 'no'} · al imprimir ${enLaPagina.conQuery ? 'sí' : 'NO (mal)'}`,
+  )
+
+  // ── LOS DESTACADOS DEL CV VAN AGRUPADOS, COMO EL PORTAFOLIO ────────────────
+  //
+  // Dos documentos del mismo trabajo contando la misma historia de dos formas
+  // distintas se lee como descuido. Y en un CV el orden ES el argumento: agrupado
+  // dice «hago las dos cosas», en lista dice «hice cinco cosas».
+  //
+  // Se cuenta contra los DATOS, no contra un umbral. «Al menos un grupo» no puede
+  // ver que falte un grupo ni que falte una pieza: una revisión quitó una categoría
+  // del bucle y el CV perdió `enerby-dev` —el destacado que ES este sitio— con el
+  // gate en verde. Y con una categoría NUEVA, el portafolio la enseñaba y el CV la
+  // perdía en silencio, junto con el PDF que se manda a una candidatura.
+  const esperadosCV = (cvJson.es?.destacados ?? []).length
+  const cv2 = !hayCV
+    ? { rotulos: [], piezas: 0 }
+    : await mov.evaluate(() => {
+        const hoja = document.getElementById('hoja')
+        if (!hoja) return { rotulos: [], piezas: 0 }
+        const seccion = [...hoja.querySelectorAll('section')].find((s) =>
+          s.querySelector('.grupo-categoria'),
+        )
+        return {
+          rotulos: [...hoja.querySelectorAll('.grupo-categoria')].map((h) =>
+            (h.textContent ?? '').trim(),
+          ),
+          piezas: seccion ? seccion.querySelectorAll('.entrada').length : 0,
+        }
+      })
+  const okGruposCV =
+    !hayCV ||
+    (cv2.rotulos.length >= 1 &&
+      // Ningún rótulo en blanco: `categorias` es un objeto y la prueba de
+      // etiquetas vacías solo miraba las de primer nivel, así que dos cadenas
+      // vacías pintaban dos encabezados en blanco en el CV y en el PDF.
+      cv2.rotulos.every((r) => r.length > 0) &&
+      // Y ninguna pieza perdida entre los grupos.
+      cv2.piezas === esperadosCV)
+  if (hayCV && !okGruposCV) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'CV: destacados agrupados'.padEnd(22)} ${!hayCV ? '—  omitido' : okGruposCV ? 'OK ' : 'MAL'} [${cv2.rotulos.map((r) => r || '(en blanco)').join(' · ') || 'sin grupos'}] ${cv2.piezas}/${esperadosCV} piezas`,
+  )
+
   // ── LO QUE SE PRECARGA ES LO QUE SE PINTA ──────────────────────────────────
   //
   // Medido contra producción: el CV precargaba `jost-300`, que no pinta en ningún

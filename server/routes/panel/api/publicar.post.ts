@@ -121,6 +121,24 @@ function validarCV(cv: unknown): asserts cv is { es: CV; en: CV } {
     // `cursos` es opcional, pero si viene tiene que ser utilizable: la hoja lo
     // recorre y pinta título, emisor y periodo. Un elemento a medias pintaría una
     // fila con huecos en un documento que se manda a una candidatura.
+    // `etiquetas.categorias` es lo que rotula los grupos de destacados. Sin ella el
+    // prerender se cae con un 500 y Cloudflare Pages no publica — medido: cuatro
+    // errores y `dist/cv/index.html` sin generar. La hoja tiene un respaldo para
+    // que un `cv.json` viejo no tumbe el despliegue, y esto impide que uno nuevo
+    // salga a medias: son las dos mitades de que el esquema pueda cambiar en fases.
+    const cat = (v.etiquetas as { categorias?: Record<string, unknown> } | undefined)?.categorias
+    if (
+      cat !== undefined &&
+      (typeof cat !== 'object' ||
+        cat === null ||
+        !['software', 'web'].every((k) => typeof cat[k] === 'string' && (cat[k] as string).trim()))
+    ) {
+      throw createError({
+        statusCode: 400,
+        message: `cv.${idioma}.etiquetas.categorias: hacen falta «software» y «web», con texto`,
+      })
+    }
+
     if (v.cursos !== undefined) {
       const incompleto = (c: unknown) => {
         if (!c || typeof c !== 'object') return true
