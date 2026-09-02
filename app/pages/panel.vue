@@ -28,7 +28,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { esProyecto } from '~/data/contrato-proyecto'
-import type { CV, Puesto } from '~/data/cv'
+import type { CV, DestacadoCV, Puesto } from '~/data/cv'
 import type { Proyecto } from '~/data/proyectos'
 
 definePageMeta({ layout: 'hoja' })
@@ -269,6 +269,63 @@ function moverProyecto(i: number, delta: number) {
   const [x] = copia.splice(i, 1)
   copia.splice(j, 0, x as Proyecto)
   proyectos.value = copia
+}
+
+// ── destacados del CV ─────────────────────────────────────────────────────────
+//
+// El CV declara QUÉ proyectos destaca, por slug, y escribe su propia prosa. Hasta
+// ahora el panel no los tocaba: añadir un proyecto en la pestaña «Proyectos» no lo
+// metía en el CV nunca, y no había forma de arreglarlo desde aquí. Resultado
+// medido: 5 fichas en el panel, 3 en el CV, y `oc-diagdoc` y
+// `affinity-legacy-bridge` fuera sin que nada lo dijera.
+
+/** Los proyectos que el CV NO destaca. Sirve para verlo, no para decidir por nadie. */
+const sinDestacar = computed(() => {
+  if (!cvActual.value) return []
+  const yaEstan = new Set(cvActual.value.destacados.map((d) => d.slug))
+  return proyectos.value.filter((p) => p.slug && !yaEstan.has(p.slug))
+})
+
+/** El nombre de un proyecto por su slug, para no enseñar solo el identificador. */
+const nombreDeSlug = (slug: string) =>
+  proyectos.value.find((p) => p.slug === slug)?.nombre ?? '(no existe)'
+
+function anadirDestacado() {
+  if (!cvActual.value) return
+  // Se propone el primero que falte: es lo que casi siempre se quiere y evita
+  // empezar por un slug vacío, que `publicar` rechazaría.
+  const sugerido = sinDestacar.value[0]?.slug ?? ''
+  cvActual.value.destacados = [...cvActual.value.destacados, { slug: sugerido, lineas: [''] }]
+}
+
+function quitarDestacado(i: number) {
+  if (!cvActual.value) return
+  cvActual.value.destacados = cvActual.value.destacados.filter((_, k) => k !== i)
+}
+
+function moverDestacado(i: number, delta: number) {
+  if (!cvActual.value) return
+  const j = i + delta
+  const lista = cvActual.value.destacados
+  if (j < 0 || j >= lista.length) return
+  const copia = [...lista]
+  const [x] = copia.splice(i, 1)
+  copia.splice(j, 0, x as DestacadoCV)
+  cvActual.value.destacados = copia
+}
+
+// ── cursos y certificaciones ──────────────────────────────────────────────────
+function anadirCurso() {
+  if (!cvActual.value) return
+  cvActual.value.cursos = [
+    ...(cvActual.value.cursos ?? []),
+    { titulo: '', emisor: '', periodo: '' },
+  ]
+}
+
+function quitarCurso(i: number) {
+  if (!cvActual.value) return
+  cvActual.value.cursos = (cvActual.value.cursos ?? []).filter((_, k) => k !== i)
 }
 
 // ── experiencia del CV ────────────────────────────────────────────────────────
@@ -600,6 +657,68 @@ function recargar() {
             <PanelCampo v-model="cvActual.resumen" etiqueta="perfil profesional" area :filas="6" />
           </div>
 
+          <!--
+            ── Proyectos destacados ──
+            El CV elige CUÁLES enseña, y esa elección no estaba en ninguna parte
+            editable: había 5 fichas en la pestaña «Proyectos» y 3 en el CV, sin
+            forma de cuadrarlas. Un CV no lleva todo el portafolio a propósito —es
+            una página—, pero la selección tiene que poder hacerse.
+          -->
+          <div class="flex items-center justify-between gap-4">
+            <h2 class="text-lg font-light">
+              Proyectos destacados ({{ cvActual.destacados.length }} de {{ proyectos.length }})
+            </h2>
+            <button type="button" class="btn-linea" @click="anadirDestacado">+ Destacado</button>
+          </div>
+
+          <p v-if="sinDestacar.length" class="text-[0.85rem] leading-relaxed text-muted">
+            Fuera del CV:
+            <span v-for="(p, i) in sinDestacar" :key="p.slug">
+              <span v-if="i > 0">, </span>
+              <span class="font-mono text-[0.8rem]">{{ p.slug }}</span>
+            </span>
+            — el portafolio los enseña, este CV no.
+          </p>
+
+          <article v-for="(d, i) in cvActual.destacados" :key="`d-${idioma}-${i}`" class="panel">
+            <header class="flex flex-wrap items-center justify-between gap-3 p-5">
+              <button
+                type="button"
+                class="flex flex-1 items-baseline gap-3 text-left"
+                :aria-expanded="abierto === `d-${i}`"
+                @click="abierto = abierto === `d-${i}` ? null : `d-${i}`"
+              >
+                <span class="text-[0.98rem] font-light">{{ nombreDeSlug(d.slug) }}</span>
+                <span class="font-mono text-[0.7rem] text-muted">{{ d.slug || 'sin-slug' }}</span>
+              </button>
+              <div class="flex shrink-0 gap-1">
+                <button type="button" class="mini" :disabled="i === 0" aria-label="Subir" @click="moverDestacado(i, -1)">↑</button>
+                <button type="button" class="mini" :disabled="i === cvActual.destacados.length - 1" aria-label="Bajar" @click="moverDestacado(i, 1)">↓</button>
+                <button type="button" class="mini mini-quitar" aria-label="Quitar" @click="quitarDestacado(i)">×</button>
+              </div>
+            </header>
+            <div v-show="abierto === `d-${i}`" class="flex flex-col gap-5 border-t border-filete-suave p-5 sm:p-6">
+              <!--
+                Un desplegable y no un campo de texto: el slug tiene que existir
+                entre los proyectos o `publicar` lo rechaza, y escribirlo a mano
+                convierte una errata en un error al final del proceso.
+              -->
+              <div class="flex flex-col gap-1.5">
+                <span class="etiqueta">proyecto</span>
+                <select v-model="d.slug" class="control">
+                  <option v-for="p in proyectos" :key="p.slug" :value="p.slug">
+                    {{ p.nombre || p.slug }} — {{ p.slug }}
+                  </option>
+                </select>
+                <span class="text-[0.78rem] text-muted">
+                  El nombre, el año, el repositorio y el stack salen de la ficha del proyecto:
+                  aquí solo se elige cuál y se escribe su prosa.
+                </span>
+              </div>
+              <PanelListaTexto v-model="d.lineas" etiqueta="líneas del CV" area />
+            </div>
+          </article>
+
           <div class="flex items-center justify-between gap-4">
             <h2 class="text-lg font-light">Experiencia ({{ cvActual.experiencia.length }})</h2>
             <button type="button" class="btn-linea" @click="anadirPuesto">+ Puesto</button>
@@ -642,6 +761,34 @@ function recargar() {
           <div v-for="(g, i) in cvActual.habilidades" :key="`h-${idioma}-${i}`" class="panel flex flex-col gap-5 p-5 sm:p-6">
             <PanelCampo v-model="g.titulo" etiqueta="grupo de habilidades" />
             <PanelListaTexto v-model="g.lineas" etiqueta="líneas" mono />
+          </div>
+
+          <!--
+            ── Cursos y certificaciones ──
+            La sección del CV se oculta sola si esto queda vacío: una sección vacía
+            dice más de ti que no tenerla, y lo que dice no es bueno.
+          -->
+          <div class="flex items-center justify-between gap-4">
+            <h2 class="text-lg font-light">
+              Cursos y certificaciones ({{ cvActual.cursos?.length ?? 0 }})
+            </h2>
+            <button type="button" class="btn-linea" @click="anadirCurso">+ Curso</button>
+          </div>
+
+          <p v-if="!cvActual.cursos?.length" class="text-[0.85rem] leading-relaxed text-muted">
+            Sin ninguno, la sección no aparece en el CV ni en el PDF.
+          </p>
+
+          <div v-for="(c, i) in cvActual.cursos ?? []" :key="`c-${idioma}-${i}`" class="panel flex flex-col gap-5 p-5 sm:p-6">
+            <div class="flex items-start justify-between gap-3">
+              <div class="grid flex-1 gap-5 sm:grid-cols-2">
+                <PanelCampo v-model="c.titulo" etiqueta="título" />
+                <PanelCampo v-model="c.periodo" etiqueta="periodo" mono />
+                <PanelCampo v-model="c.emisor" etiqueta="quién lo emite" />
+                <PanelCampo v-model="c.credencial as string" etiqueta="credencial (opcional)" mono placeholder="https://…" />
+              </div>
+              <button type="button" class="mini mini-quitar" aria-label="Quitar" @click="quitarCurso(i)">×</button>
+            </div>
           </div>
 
           <div v-for="(f, i) in cvActual.formacion" :key="`f-${idioma}-${i}`" class="panel flex flex-col gap-5 p-5 sm:p-6">

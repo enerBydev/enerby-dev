@@ -508,6 +508,50 @@ for (const nombreMotor of MOTORES) {
     `${nombreMotor.padEnd(8)} ${'CV: enlaces pulsables'.padEnd(22)} ${okEnlaces ? 'OK ' : 'MAL'} ${enlacesCV.total} anclas${enlacesCV.repo ? '' : ' · el repo NO es enlace'} · ${enlacesCV.enFilas} en filas de destacado${enlacesCV.sinEsquema.length ? ` · sin esquema: ${enlacesCV.sinEsquema.join(',')}` : ''}`,
   )
 
+  // ── LAS DOS SECCIONES NUEVAS DEL CV ────────────────────────────────────────
+  //
+  // «Cursos y certificaciones» se oculta SOLA cuando no hay ninguno: una sección
+  // vacía dice más de ti que no tenerla. Se comprueba la COHERENCIA con los datos
+  // en las dos direcciones —si el archivo tiene cursos la sección está, y si no,
+  // no— porque un gate que solo mira la ausencia pasaría verde con la sección rota.
+  //
+  // Y «Idiomas» e «Información adicional» van EN PARALELO, no apiladas: en una hoja
+  // que se imprime a una página, dos bloques de tres líneas uno debajo del otro
+  // gastan el doble de alto del necesario.
+  const cvJson = JSON.parse(readFileSync('./content/cv.json', 'utf8'))
+  const hayCursos = (cvJson.es?.cursos ?? []).length > 0
+  const secciones = await mov.evaluate(() => {
+    const hoja = document.getElementById('hoja')
+    const titulos = [...hoja.querySelectorAll('h2')].map((h) => (h.textContent ?? '').trim())
+    const caja = (texto) => {
+      const h = [...hoja.querySelectorAll('h2')].find((x) => (x.textContent ?? '').trim() === texto)
+      const s = h?.closest('section')
+      if (!s) return null
+      const r = s.getBoundingClientRect()
+      return { x: Math.round(r.x), y: Math.round(r.y), ancho: Math.round(r.width) }
+    }
+    return { titulos, idiomas: caja('Idiomas'), adicional: caja('Información adicional') }
+  })
+  const cursosVisible = secciones.titulos.some((t) => /Cursos y certificaciones/i.test(t))
+  const okCursos = cursosVisible === hayCursos
+  if (!okCursos) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'CV: cursos coherente'.padEnd(22)} ${okCursos ? 'OK ' : 'MAL'} el archivo tiene ${hayCursos ? 'cursos' : 'ninguno'} y la sección ${cursosVisible ? 'SÍ' : 'no'} está`,
+  )
+
+  // Lado a lado = misma línea vertical y columnas distintas. Comparar solo la `y`
+  // dejaría pasar dos bloques apilados con margen negativo; comparar solo la `x`,
+  // dos que estuvieran en columnas distintas de páginas distintas.
+  const enParalelo =
+    secciones.idiomas &&
+    secciones.adicional &&
+    Math.abs(secciones.idiomas.y - secciones.adicional.y) < 12 &&
+    secciones.adicional.x > secciones.idiomas.x + secciones.idiomas.ancho - 12
+  if (!enParalelo) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'CV: idiomas en paralelo'.padEnd(22)} ${enParalelo ? 'OK ' : 'MAL'} idiomas@${secciones.idiomas?.x},${secciones.idiomas?.y} adicional@${secciones.adicional?.x},${secciones.adicional?.y}`,
+  )
+
   // La salida. Se llega al CV **pulsando el enlace**, no con `goto`: una carga
   // directa no deja historial de la aplicación, así que `history.state.back` es
   // null y `useVolver` cae a la etiqueta de reserva. Con `goto`, el gate salía

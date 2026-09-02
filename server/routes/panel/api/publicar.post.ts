@@ -118,6 +118,29 @@ function validarCV(cv: unknown): asserts cv is { es: CV; en: CV } {
     // daba 500 en vez de 400 — medido con `{}`, `7` y `[null]`. Este repo tiene
     // siete comprobaciones de cableado tituladas «400 esperado, NUNCA 500» para el
     // formulario público; el panel tiene que llegar al mismo listón.
+    // `cursos` es opcional, pero si viene tiene que ser utilizable: la hoja lo
+    // recorre y pinta título, emisor y periodo. Un elemento a medias pintaría una
+    // fila con huecos en un documento que se manda a una candidatura.
+    if (v.cursos !== undefined) {
+      const incompleto = (c: unknown) => {
+        if (!c || typeof c !== 'object') return true
+        const campos = c as Record<string, unknown>
+        return !['titulo', 'emisor', 'periodo'].every(
+          (k) => typeof campos[k] === 'string' && (campos[k] as string).trim(),
+        )
+      }
+      const malos = !Array.isArray(v.cursos)
+        ? 'no es una lista'
+        : v.cursos.some(incompleto)
+          ? 'tiene alguno sin título, emisor o periodo'
+          : ''
+      if (malos) {
+        throw createError({
+          statusCode: 400,
+          message: `cv.${idioma}.cursos: ${malos}`,
+        })
+      }
+    }
     if (
       !Array.isArray(v.destacados) ||
       !v.destacados.every(

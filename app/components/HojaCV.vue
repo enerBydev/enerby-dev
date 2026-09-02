@@ -186,21 +186,61 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
         </div>
       </section>
 
-      <!-- ═══ idiomas e información adicional ═══ -->
-      <section class="sin-corte">
-        <h2>{{ cv.etiquetas.idiomas }}</h2>
-        <p v-for="i in cv.idiomas" :key="i" class="entrada-linea">{{ i }}</p>
+      <!--
+        ═══ cursos y certificaciones ═══
+
+        `v-if` sobre la longitud, que cubre a la vez «la clave no está» y «la lista
+        está vacía». Un CV sin cursos NO enseña la sección: una sección vacía dice
+        más de ti que no tenerla, y lo que dice no es bueno. Es la misma doctrina
+        del interruptor de Recursos en `sitio.ts`.
+
+        Y por eso el campo es opcional en el tipo: declararlo requerido no compraría
+        ninguna garantía —el compilador no ve una clave ausente en un JSON
+        aseverado— y a cambio obligaría a que existiera aunque estuviese vacía.
+      -->
+      <section v-if="cv.cursos?.length">
+        <h2>{{ cv.etiquetas.cursos }}</h2>
+        <div v-for="c in cv.cursos" :key="c.titulo" class="entrada entrada-compacta">
+          <div class="entrada-fila">
+            <h3>{{ c.titulo }}</h3>
+            <span class="entrada-meta">{{ c.periodo }}</span>
+          </div>
+          <p class="entrada-sub">
+            <span>{{ c.emisor }}</span>
+            <template v-if="c.credencial">
+              <span class="sep">|</span>
+              <a :href="c.credencial" class="hoja-enlace">{{ limpiarRepo(c.credencial) }}</a>
+            </template>
+          </p>
+        </div>
       </section>
 
-      <section class="sin-corte">
-        <h2>{{ cv.etiquetas.adicional }}</h2>
-        <dl class="adicional">
-          <template v-for="a in cv.adicional" :key="a.k">
-            <dt>{{ a.k }}</dt>
-            <dd>{{ a.v }}</dd>
-          </template>
-        </dl>
-      </section>
+      <!--
+        ═══ idiomas e información adicional, en paralelo ═══
+
+        Iban apiladas, y las dos son listas cortas: en una hoja que se imprime a una
+        página, dos bloques de tres líneas uno debajo del otro gastan el doble de
+        alto del que necesitan. Lado a lado caben en el mismo hueco.
+
+        En pantallas estrechas vuelven a apilarse, porque dos columnas de 4 cm no se
+        leen. Al imprimir siempre van a dos: el papel es A4 y no cambia de ancho.
+      -->
+      <div class="pareja sin-corte">
+        <section>
+          <h2>{{ cv.etiquetas.idiomas }}</h2>
+          <p v-for="i in cv.idiomas" :key="i" class="entrada-linea">{{ i }}</p>
+        </section>
+
+        <section>
+          <h2>{{ cv.etiquetas.adicional }}</h2>
+          <dl class="adicional">
+            <template v-for="a in cv.adicional" :key="a.k">
+              <dt>{{ a.k }}</dt>
+              <dd>{{ a.v }}</dd>
+            </template>
+          </dl>
+        </section>
+      </div>
     </article>
   </div>
 </template>
@@ -373,6 +413,26 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
 .dos-columnas {
   columns: 2;
   column-gap: 8mm;
+}
+/* Dos secciones hermanas en paralelo. `grid` y no `columns`: con `columns` el
+   navegador reparte el CONTENIDO entre las dos, y podría partir una sección por la
+   mitad; aquí lo que va en paralelo son los dos bloques enteros. */
+.pareja {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 8mm;
+  align-items: start;
+}
+.pareja > section {
+  margin-bottom: 0;
+}
+/* En pantalla estrecha se apilan: dos columnas de 4 cm no se leen. Al imprimir
+   siempre van a dos, porque el papel no cambia de ancho. */
+@media screen and (max-width: 560px) {
+  .pareja {
+    grid-template-columns: 1fr;
+    gap: 5mm;
+  }
 }
 .dos-columnas li {
   break-inside: avoid;

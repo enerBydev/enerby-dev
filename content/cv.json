@@ -201,8 +201,10 @@
         "/contratame": "a contrátame",
         "/servicios": "a servicios",
         "/recursos": "a recursos"
-      }
-    }
+      },
+      "cursos": "Cursos y certificaciones"
+    },
+    "cursos": []
   },
   "en": {
     "codigo": "en",
@@ -406,7 +408,9 @@
         "/contratame": "to hire me",
         "/servicios": "to services",
         "/recursos": "to resources"
-      }
-    }
+      },
+      "cursos": "Courses and certifications"
+    },
+    "cursos": []
   }
 }
