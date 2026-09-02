@@ -13,6 +13,7 @@
 -->
 <script setup lang="ts">
 import { busco, evidencias, preguntas } from '~/data/contratame'
+import { metaSocial } from '~/data/og'
 import { perfil } from '~/data/perfil'
 import { urlCanonica } from '~/data/rutas'
 import { stack } from '~/data/stack'
@@ -20,34 +21,21 @@ import { stack } from '~/data/stack'
 const descripcion =
   'Rene Mendoza, desarrollador de software fullstack con el peso en backend. Disponible para remoto a jornada completa. Cómo trabajo dentro de un equipo, qué busco y qué no encaja.'
 
-useSeoMeta({
-  title: 'Contrátame',
-  description: descripcion,
-  ogTitle: `Contrátame · ${perfil.alias}`,
-  ogDescription: descripcion,
-  ogType: 'profile',
-  ogUrl: urlCanonica('/contratame'),
-  ogImage: `${perfil.sitio}/og.png`,
-  twitterCard: 'summary_large_image',
-})
+useHead({ title: 'Contrátame' })
+useSeoMeta(
+  metaSocial({
+    titulo: 'Contrátame · ' + perfil.alias,
+    descripcion,
+    ruta: '/contratame',
+    tipo: 'profile',
+  }),
+)
 useHead({
   link: [{ rel: 'canonical', href: urlCanonica('/contratame') }],
-  script: [
-    {
-      type: 'application/ld+json',
-      innerHTML: JSON.stringify({
-        '@context': 'https://schema.org',
-        '@type': 'Person',
-        name: perfil.nombre,
-        jobTitle: perfil.titular,
-        email: `mailto:${perfil.email}`,
-        url: urlCanonica('/contratame'),
-        seeks: { '@type': 'Demand', name: busco.modalidad },
-        knowsLanguage: ['es', 'en'],
-        knowsAbout: stack.flatMap((g) => g.items),
-      }),
-    },
-  ],
+  // SIN JSON-LD de `Person`: el nodo único vive en la portada. Tener uno aquí
+  // significaba declarar que la persona «está» en /contratame, y además el nodo
+  // había divergido del de la raíz. Lo que esta página aportaba —qué busca y de
+  // qué sabe— se movió allí, que es donde describe a la persona y no a la página.
 })
 
 const ficha = [

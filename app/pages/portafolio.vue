@@ -6,6 +6,7 @@
   como si no supiera lo que ha venido a hacer.
 -->
 <script setup lang="ts">
+import { metaSocial } from '~/data/og'
 import { perfil } from '~/data/perfil'
 import type { CategoriaProyecto } from '~/data/proyectos'
 import { proyectos } from '~/data/proyectos'
@@ -14,16 +15,15 @@ import { urlCanonica } from '~/data/rutas'
 const descripcion =
   'Proyectos de Rene Mendoza: servicios y herramientas de sistemas en Rust, aplicaciones web en Nuxt e infraestructura en Cloudflare, Google Cloud y Railway. Cada uno con el problema que resolvía.'
 
-useSeoMeta({
-  title: 'Portafolio',
-  description: descripcion,
-  ogTitle: `Portafolio · ${perfil.alias}`,
-  ogDescription: descripcion,
-  ogType: 'website',
-  ogUrl: urlCanonica('/portafolio'),
-  ogImage: `${perfil.sitio}/og.png`,
-  twitterCard: 'summary_large_image',
-})
+useHead({ title: 'Portafolio' })
+useSeoMeta(
+  metaSocial({
+    titulo: 'Portafolio · ' + perfil.alias,
+    descripcion,
+    ruta: '/portafolio',
+    tipo: 'website',
+  }),
+)
 useHead({ link: [{ rel: 'canonical', href: urlCanonica('/portafolio') }] })
 
 // Un índice de lo que hay, contado de los datos y no escrito a mano: una cifra

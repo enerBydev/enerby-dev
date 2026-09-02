@@ -9,6 +9,7 @@
   que necesito; solo entonces me interesa cómo lo haces.
 -->
 <script setup lang="ts">
+import { metaSocial } from '~/data/og'
 import { perfil } from '~/data/perfil'
 import { urlCanonica } from '~/data/rutas'
 import { proceso, servicios } from '~/data/servicios'
@@ -16,16 +17,15 @@ import { proceso, servicios } from '~/data/servicios'
 const descripcion =
   'Sitios y aplicaciones web a medida, APIs e integraciones, automatización, rendimiento e infraestructura. Con entregables concretos y el repositorio a tu nombre.'
 
-useSeoMeta({
-  title: 'Servicios',
-  description: descripcion,
-  ogTitle: `Servicios · ${perfil.alias}`,
-  ogDescription: descripcion,
-  ogType: 'website',
-  ogUrl: urlCanonica('/servicios'),
-  ogImage: `${perfil.sitio}/og.png`,
-  twitterCard: 'summary_large_image',
-})
+useHead({ title: 'Servicios' })
+useSeoMeta(
+  metaSocial({
+    titulo: 'Servicios · ' + perfil.alias,
+    descripcion,
+    ruta: '/servicios',
+    tipo: 'website',
+  }),
+)
 useHead({ link: [{ rel: 'canonical', href: urlCanonica('/servicios') }] })
 </script>
 

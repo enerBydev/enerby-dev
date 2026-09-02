@@ -3,6 +3,7 @@
 -->
 <script setup lang="ts">
 import { cvEn } from '~/data/cv'
+import { metaSocial } from '~/data/og'
 import { perfil } from '~/data/perfil'
 import { urlCanonica } from '~/data/rutas'
 
@@ -10,16 +11,20 @@ definePageMeta({ layout: 'hoja' })
 
 const descripcion = `Résumé of ${perfil.nombreCompleto}: ${cvEn.titular}. Available as PDF.`
 
-useSeoMeta({
-  title: 'CV (English)',
-  description: descripcion,
-  ogTitle: `CV · ${perfil.nombre}`,
-  ogDescription: descripcion,
-  ogType: 'profile',
-  ogUrl: urlCanonica('/cv/en'),
-  ogImage: `${perfil.sitio}/og.png`,
-  twitterCard: 'summary_large_image',
-})
+useHead({ title: 'CV (English)' })
+useSeoMeta(
+  metaSocial({
+    // EN INGLÉS. La versión inglesa servía la tarjeta con el título en español:
+    // quien recibía el enlace veía una vista previa en un idioma y una página en
+    // otro. Es la página que más se manda en una candidatura fuera de México.
+    titulo: `Résumé · ${perfil.nombre}`,
+    descripcion,
+    ruta: '/cv/en',
+    tipo: 'profile',
+    idioma: 'en_US',
+    idiomaAlterno: 'es_MX',
+  }),
+)
 
 useHead({
   htmlAttrs: { lang: 'en' },

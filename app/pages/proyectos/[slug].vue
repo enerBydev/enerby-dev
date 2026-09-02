@@ -5,6 +5,7 @@
   había, qué hice yo, y dónde comprobarlo. Nada más.
 -->
 <script setup lang="ts">
+import { metaSocial } from '~/data/og'
 import { perfil } from '~/data/perfil'
 import { proyectoPorSlug } from '~/data/proyectos'
 import { urlCanonica } from '~/data/rutas'
@@ -23,16 +24,15 @@ const p = proyectoPorSlug(String(route.params.slug)) ?? noEncontrado()
 
 const volver = useVolver({ reserva: '/portafolio', etiquetaReserva: 'volver al portafolio' })
 
-useSeoMeta({
-  title: p.nombre,
-  description: p.resumen,
-  ogTitle: `${p.nombre} · ${perfil.alias}`,
-  ogDescription: p.resumen,
-  ogType: 'article',
-  ogUrl: urlCanonica(`/proyectos/${p.slug}`),
-  ogImage: `${perfil.sitio}/og.png`,
-  twitterCard: 'summary_large_image',
-})
+useHead({ title: p.nombre })
+useSeoMeta(
+  metaSocial({
+    titulo: `${p.nombre} · ${perfil.alias}`,
+    descripcion: p.resumen,
+    ruta: `/proyectos/${p.slug}`,
+    tipo: 'article',
+  }),
+)
 
 useHead({ link: [{ rel: 'canonical', href: urlCanonica(`/proyectos/${p.slug}`) }] })
 

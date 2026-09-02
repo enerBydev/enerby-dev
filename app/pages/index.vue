@@ -14,6 +14,8 @@
   portada, entre lo que haces y lo que has hecho, ese mismo texto se lee.
 -->
 <script setup lang="ts">
+import { busco } from '~/data/contratame'
+import { metaSocial, personaJsonLd } from '~/data/og'
 import { perfil } from '~/data/perfil'
 import { proyectos } from '~/data/proyectos'
 import { urlCanonica } from '~/data/rutas'
@@ -23,38 +25,34 @@ import { stack } from '~/data/stack'
 const descripcion = perfil.resumen
 const destacados = proyectos.slice(0, 2)
 
-useSeoMeta({
-  title: `${perfil.nombre} · ${perfil.titular}`,
-  description: descripcion,
-  ogTitle: `${perfil.nombre} · ${perfil.titular}`,
-  ogDescription: descripcion,
-  ogType: 'website',
-  ogUrl: urlCanonica('/'),
-  ogImage: `${perfil.sitio}/og.png`,
-  ogImageWidth: 1200,
-  ogImageHeight: 630,
-  twitterCard: 'summary_large_image',
-  twitterTitle: `${perfil.nombre} · ${perfil.titular}`,
-  twitterDescription: descripcion,
-  twitterImage: `${perfil.sitio}/og.png`,
-})
+useHead({ title: `${perfil.nombre} · ${perfil.titular}` })
+useSeoMeta(
+  metaSocial({
+    titulo: `${perfil.nombre} · ${perfil.titular}`,
+    descripcion,
+    ruta: '/',
+    tipo: 'website',
+  }),
+)
 
 useHead({
   link: [{ rel: 'canonical', href: urlCanonica('/') }],
   script: [
     {
       type: 'application/ld+json',
-      innerHTML: JSON.stringify({
-        '@context': 'https://schema.org',
-        '@type': 'Person',
-        name: perfil.nombre,
-        alternateName: perfil.alias,
-        jobTitle: perfil.titular,
-        description: descripcion,
-        email: `mailto:${perfil.email}`,
-        url: urlCanonica('/'),
-        sameAs: perfil.enlaces.map((e) => e.href),
-      }),
+      // EL ÚNICO nodo `Person` del sitio, y va aquí porque la raíz es donde «vive»
+      // la persona. Había dos, en esta página y en /contratame, con `url` y campos
+      // distintos: dos descripciones de la misma persona que ya habían divergido.
+      // Un buscador que lea las dos no sabe cuál creer, y el `sameAs` —que es lo
+      // que de verdad rinde, porque enlaza el nombre con los perfiles— quedaba a
+      // medias en las dos.
+      innerHTML: JSON.stringify(
+        personaJsonLd({
+          descripcion,
+          sabeDe: stack.flatMap((g) => g.items),
+          busca: busco.modalidad,
+        }),
+      ),
     },
   ],
 })
