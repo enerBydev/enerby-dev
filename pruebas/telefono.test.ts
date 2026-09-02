@@ -1,91 +1,82 @@
 /**
- * Que el teléfono no vuelva al HTML indexable.
+ * Que las dos mitades de la defensa del teléfono sigan enchufadas.
  *
- * ═══ POR QUÉ ESTA PRUEBA Y NO SOLO EL RECORRIDO ═══
+ * ═══ QUÉ MIDE CADA COSA, Y POR QUÉ ESTO NO MIDE `dist/` ═══
  *
- * Porque `just recorrido` **no lo ejecuta ninguna automatización**. Los workflows
- * corren `just ci` y `just cableado`, y el recorrido solo se lanza a mano desde
- * `just antes-de-subir`. Es literalmente el defecto que `.github/workflows/ci.yml`
- * documenta haber cerrado para el cableado, y dejar la única defensa de una
- * propiedad de seguridad ahí es dejarla en que alguien se acuerde de teclearla.
+ * La defensa tiene dos mitades opuestas:
  *
- * Esta corre en el gate barato, tras `build`, sin navegador y en milisegundos.
+ *   fuera del HTML indexable   `verificacion/telefono.mjs`, tras `build` en `just ci`
+ *   DENTRO del PDF             `verificacion/cv.mjs`, en el DOM antes de imprimir
  *
- * ═══ Y POR QUÉ SOBRE EL FUENTE Y NO SOBRE EL TEXTO PINTADO ═══
+ * Ninguna de las dos cabe aquí. La primera lee `dist/`, y `ci` ejecuta `probar`
+ * ANTES de `build`: nació en este archivo, pasó en local porque había un `dist/` de
+ * antes, y en CI dio «solo 0 páginas en dist/. ¿Falta construir?». La segunda no
+ * puede ser un grep: el texto de un PDF va comprimido y con los glifos
+ * subconjuntados, así que buscar el número en los bytes no lo encuentra —probado—.
  *
- * El gate del recorrido medía `document.body.innerText`, que no ve `<script>`, ni
- * atributos, ni `<meta>`. Una revisión lo rodeó con lo más natural del mundo: un
- * JSON-LD `Person` con `telephone` —el siguiente paso recomendado para una página de
- * CV que quiere ser indexada—. El número quedaba en el HTML servido, en texto plano,
- * legible por cualquier rastreador que solo lea HTML, y el gate en verde.
+ * ═══ ENTONCES, ¿QUÉ SÍ ═══
  *
- * Aquí se mira el fichero entero, que es lo que un rastreador descarga.
+ * Que las dos EXISTAN Y ESTÉN CABLEADAS. Que no es poco: el defecto que este repo
+ * documenta una y otra vez no es una comprobación que falle, es una que deja de
+ * ejecutarse sin que nadie lo note. `just recorrido` estuvo fuera de todo workflow
+ * mientras su cabecera afirmaba defender algo; el `cableado` tuvo el mismo agujero
+ * antes. Una comprobación que nadie invoca es un comentario, no un gate.
  *
- * ═══ LO QUE ESTO NO PROMETE ═══
- *
- * El número sigue en el bundle de JavaScript, y ese chunk se declara con
- * `modulepreload` desde las doce páginas — o sea que está a UN GET de distancia de
- * `/cv/`, sin ejecutar una línea de código. Lo mismo el PDF, enlazado con un `<a>`
- * normal y sin `Disallow` en robots.txt.
- *
- * Lo que se gana es real pero acotado: pasa de «el número en el cuerpo de una página
- * indexada» a «el número a un salto de esa página». Los bots que arman listas raspan
- * texto de HTML; un `wget -r` lo encontraría igual.
+ * Y cuesta milisegundos, que es lo que tiene que costar un gate barato.
  */
 import assert from 'node:assert/strict'
-import { globSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
-const raiz = new URL('../', import.meta.url).pathname
+const raiz = new URL('../', import.meta.url)
+const leer = (r: string) => readFileSync(new URL(r, raiz), 'utf8')
 
-/** Las formas en que el número puede aparecer escrito. */
-const TELEFONO = /\+?52[\s.\-‑–—]*867[\s.\-‑–—]*272[\s.\-‑–—]*8017|8672728017/
+describe('la defensa del teléfono sigue enchufada', () => {
+  it('el verificador del HTML corre en `just ci`, y después de build', () => {
+    const receta = leer('justfile')
+    const linea = receta.split('\n').find((l) => l.startsWith('ci:'))
+    assert.ok(linea, 'no hay receta `ci:` en el justfile')
 
-const paginas = globSync(`${raiz}dist/**/*.html`)
-const otros = [`${raiz}dist/sitemap.xml`, `${raiz}dist/_headers`].filter((f) => {
-  try {
-    readFileSync(f)
-    return true
-  } catch {
-    return false
-  }
-})
-
-describe('el teléfono no está en lo que se indexa', () => {
-  it('hay páginas construidas que mirar', () => {
-    // Sin esto, un `dist/` vacío haría pasar la prueba sin comprobar nada — el
-    // falso verde más fácil de conseguir.
-    assert.ok(paginas.length >= 8, `solo ${paginas.length} páginas en dist/. ¿Falta construir?`)
-  })
-
-  it('en ninguna página HTML, ni siquiera dentro de un <script>', () => {
-    const conTelefono = paginas.filter((f) => TELEFONO.test(readFileSync(f, 'utf8')))
-    assert.deepEqual(
-      conTelefono.map((f) => f.replace(raiz, '')),
-      [],
-      'el teléfono volvió al HTML que se indexa',
+    const verbos = linea.replace(/^ci:/, '').trim().split(/\s+/)
+    assert.ok(
+      verbos.includes('telefono'),
+      `«telefono» no está en el gate: ci = ${verbos.join(' ')}. Sin esto, el número ` +
+        'puede volver al HTML indexable sin que nada falle.',
+    )
+    // El ORDEN importa tanto como la presencia: antes de `build` mediría un `dist/`
+    // viejo, o ninguno. Eso es exactamente lo que ya pasó.
+    assert.ok(
+      verbos.indexOf('telefono') > verbos.indexOf('build'),
+      `«telefono» corre antes que «build»: ci = ${verbos.join(' ')}`,
     )
   })
 
-  it('ni en el sitemap ni en las cabeceras', () => {
-    const conTelefono = otros.filter((f) => TELEFONO.test(readFileSync(f, 'utf8')))
-    assert.deepEqual(
-      conTelefono.map((f) => f.replace(raiz, '')),
-      [],
+  it('y mira el fichero entero, no el texto pintado', () => {
+    // El bypass medido: un JSON-LD `Person` con `telephone` deja el número en el
+    // HTML servido y `document.body.innerText` no lo ve. Si este verificador
+    // volviera a medir texto renderizado, el agujero se reabre.
+    //
+    // Se quitan los COMENTARIOS antes de mirar, y lo aprendí a la primera: la
+    // cabecera de `telefono.mjs` explica el bypass y por tanto contiene la palabra
+    // `innerText`, así que la aserción se puso roja acusando a la explicación de
+    // ser el defecto. Un gate que no distingue el código de lo que se dice sobre
+    // el código castiga documentar, que es justo al revés de lo que se quiere.
+    const sinComentarios = leer('verificacion/telefono.mjs')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|[^:])\/\/.*$/gm, '$1')
+    assert.match(sinComentarios, /readFileSync/, 'el verificador no lee los ficheros de dist/')
+    assert.doesNotMatch(
+      sinComentarios,
+      /innerText/,
+      'volvió a medir texto pintado: el JSON-LD lo rodea',
     )
   })
 
-  it('y el generador comprueba que SÍ está en el PDF', () => {
+  it('el generador de PDF comprueba que el teléfono SÍ está', () => {
     // La otra mitad, y no es simetría de adorno: sin ella, borrar el teléfono del
     // todo pasaría verde y los PDF saldrían sin él. Un CV sin teléfono es un CV
     // peor, y el fallo llegaría a una candidatura sin que nadie lo viera.
-    //
-    // La comprobación no puede vivir aquí: el texto de un PDF va comprimido y con
-    // los glifos subconjuntados, así que un grep sobre los bytes no lo encuentra
-    // —lo probé—. Vive en `verificacion/cv.mjs`, en el DOM y justo antes de
-    // imprimir, que es donde el generador ya está y donde el fallo es inequívoco.
-    // Lo que se afirma aquí es que esa comprobación EXISTE.
-    const generador = readFileSync(`${raiz}verificacion/cv.mjs`, 'utf8')
+    const generador = leer('verificacion/cv.mjs')
     assert.match(
       generador,
       /imprimir=1/,
