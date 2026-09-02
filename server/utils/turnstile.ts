@@ -193,6 +193,25 @@ export function debeCerrarSinSecreto(secreto: string, esDesarrollo: boolean): bo
 export const HOSTS_PROPIOS = ['enerby.dev', 'www.enerby.dev', 'enerbydev.pages.dev']
 
 /**
+ * Un nombre de host comparable: sin puerto, sin punto final, en minúsculas.
+ *
+ * Los tres casos son reales y los tres llegan de sitios distintos:
+ *
+ *   · el PUERTO lo trae `getRequestHost` siempre que lo haya, y en desarrollo lo hay;
+ *   · las MAYÚSCULAS son legales en un nombre de host y las manda quien quiera;
+ *   · el PUNTO FINAL —`enerby.dev.`— es la forma absoluta del DNS, la escribe algún
+ *     cliente, y producción la sirve con 200. Rechazarla era rechazar tráfico
+ *     legítimo del propio dominio.
+ *
+ * Vive aquí y lo usan las dos funciones que comparan hosts, porque normalizar de
+ * dos maneras distintas es tener dos definiciones de «el mismo sitio».
+ */
+export function normalizarHost(host: string | undefined): string {
+  if (!host) return ''
+  return (host.split(':')[0] ?? '').replace(/\.$/, '').toLowerCase()
+}
+
+/**
  * @param extra hosts adicionales aceptados, separados por comas. Existe porque el
  *   secreto de PRUEBA de Turnstile devuelve `hostname: "example.com"`, y sin esto
  *   la verificación de cableado —que arranca workerd de verdad con ese secreto— no
@@ -205,19 +224,20 @@ export function hostAceptable(
   extra = '',
 ): boolean {
   if (!hostname) return true
-  if (esDesarrollo && (hostname === 'localhost' || hostname === '127.0.0.1')) return true
-  if (HOSTS_PROPIOS.includes(hostname)) return true
+  const host = normalizarHost(hostname)
+  if (esDesarrollo && (host === 'localhost' || host === '127.0.0.1')) return true
+  if (HOSTS_PROPIOS.includes(host)) return true
   // Los previews de Pages son `<hash>.enerbydev.pages.dev`, y sirven el mismo sitio.
-  if (hostname.endsWith('.enerbydev.pages.dev')) return true
+  if (host.endsWith('.enerbydev.pages.dev')) return true
   // `extra` viene de una variable de entorno, y Nitro las pasa por `destr`: con
   // `NUXT_HOSTS_TURNSTILE=1` llega un NÚMERO y `.split` lanza. Medido: cada envío
   // legítimo devolvía HTTP 500. Una variable mal puesta no puede tumbar el
   // formulario — es la misma clase de fallo que este archivo existe para matar.
   return String(extra ?? '')
     .split(',')
-    .map((h) => h.trim())
+    .map((h) => normalizarHost(h.trim()))
     .filter(Boolean)
-    .includes(hostname)
+    .includes(host)
 }
 
 export interface FalloTurnstile {

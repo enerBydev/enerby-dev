@@ -178,6 +178,20 @@ describe('debeCerrarSinSecreto', () => {
 })
 
 describe('hostAceptable · dónde se resolvió el reto', () => {
+  it('la forma absoluta del DNS también es nuestra', () => {
+    // `enerby.dev.` con punto final. La escribe algún cliente, producción la sirve
+    // con 200, y esta función la rechazaba: un token legítimo del propio dominio
+    // tratado como ajeno. Lo cazó una revisión probando 17 variantes.
+    assert.equal(hostAceptable('enerby.dev.', false), true)
+    assert.equal(hostAceptable('ENERBY.DEV', false), true)
+    assert.equal(hostAceptable('abc123.enerbydev.pages.dev.', false), true)
+    // Y lo ajeno sigue siendo ajeno con las mismas variaciones: normalizar no puede
+    // convertirse en aceptar de más.
+    assert.equal(hostAceptable('enerby.dev.evil.com', false), false)
+    assert.equal(hostAceptable('otro.com.', false), false)
+    assert.equal(hostAceptable('ENERBYDEV.PAGES.DEV.EVIL.COM', false), false)
+  })
+
   it('acepta los hosts que sirven el sitio', () => {
     for (const h of ['enerby.dev', 'www.enerby.dev', 'enerbydev.pages.dev']) {
       assert.equal(hostAceptable(h, false), true, h)

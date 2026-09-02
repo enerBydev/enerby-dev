@@ -213,10 +213,30 @@
        El desenfoque suma; el fondo casi sólido es el que garantiza. El 3 % que
        queda deja pasar la marea azul lo justo para que no parezca una barra pegada
        encima de la página. */
+    /* ═══ SIN `backdrop-filter`, Y NO ES UN OLVIDO ═══
+
+       Estuvo aquí y no hacía nada. El build publicaba SOLO la variante
+       `-webkit-`, y los dos motores del recorrido soportan exactamente la
+       contraria: `CSS.supports('backdrop-filter', …)` da true y
+       `CSS.supports('-webkit-backdrop-filter', …)` da false en chromium y en
+       firefox. O sea que el desenfoque no se ha visto nunca en ninguno de los dos.
+
+       Y el arreglo obvio —publicar la declaración sin prefijo— es peor que el
+       defecto: `backdrop-filter` convierte al elemento en containing block de sus
+       descendientes `position: fixed`, y el header es antecesor del panel del menú
+       móvil. Medido en los dos motores: el panel colapsa de 844 px a 136 y los
+       enlaces se dibujan fuera de su propio fondo, encima del contenido de la
+       página. Hay un gate que lo caza (`panel NO cubre: 136/844`), que es como se
+       supo.
+
+       En Safari, que es el único que honra la `-webkit-`, ese colapso ocurría de
+       verdad hoy. Quitarla lo arregla sin tener que ir a comprobarlo.
+
+       Un adorno que no se ve en dos motores y rompe la navegación en el tercero no
+       es un adorno: es una deuda esperando a que alguien «arregle el prefijo».
+       El cristal lo hace el fondo casi opaco de arriba, que sí se ve en los tres. */
     .cristal {
         background: color-mix(in srgb, var(--color-negro) 97%, transparent);
-        backdrop-filter: blur(14px) saturate(140%);
-        -webkit-backdrop-filter: blur(14px) saturate(140%);
     }
 }
 

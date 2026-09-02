@@ -48,9 +48,15 @@ export default defineNuxtConfig({
         { rel: 'icon', href: '/favicon.ico', sizes: 'any' },
         { rel: 'apple-touch-icon', href: '/icons/icon-180.png' },
         // Las fuentes se autoalojan y son críticas para el primer pintado. Se
-        // precargan las DOS que aparecen en la primera pantalla: la ligera compone
-        // todos los titulares y la mono, las etiquetas. La 500 no se precarga
-        // porque no aparece hasta bien entrada la página.
+        // precargan las TRES que aparecen en la primera pantalla del SITIO: la
+        // ligera y la normal componen los titulares, y la mono las etiquetas.
+        //
+        // El comentario anterior decía «las DOS» con tres entradas debajo, y añadía
+        // que la 500 «no aparece hasta bien entrada la página». Lo segundo es cierto
+        // en el sitio y FALSO en el CV, donde la 500 pinta el nombre a 256 px del
+        // borde superior — o sea, en la primera pantalla. Por eso el layout de la
+        // hoja precarga la suya aparte: esto es la cabecera del sitio, no la del CV,
+        // y una lista global no puede acertar en las dos.
         {
           rel: 'preload',
           as: 'font',

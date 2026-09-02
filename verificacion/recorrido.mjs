@@ -243,6 +243,32 @@ for (const nombreMotor of MOTORES) {
 
   // Móvil: sin desbordamiento horizontal y con el menú abierto y opaco.
   const mov = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+
+  /**
+   * Ir a una página y esperar su ancla, SIN llevarse el recorrido por delante.
+   *
+   * Medido: borrando `dist/cv/index.html` —el escenario de «falta una página» que
+   * este archivo documenta más arriba— el recorrido pasaba de 74 comprobaciones a
+   * 15. La excepción mataba el proceso: el CI se ponía rojo, sí, pero por UNA cosa,
+   * y todo lo demás quedaba sin mirar. Un gate que se rinde a la primera cubre
+   * menos de lo que dice cubrir.
+   *
+   * Devuelve `false` si no se pudo llegar, para que quien llama se salte lo que
+   * dependía de esa página en vez de encadenar fallos sin sentido.
+   */
+  const irA = async (ruta, ancla, etiqueta) => {
+    try {
+      await mov.goto(`${BASE}${ruta}`, { waitUntil: 'load' })
+      await mov.waitForSelector(ancla, { timeout: 8000 })
+      return true
+    } catch (e) {
+      fallos++
+      console.log(
+        `${nombreMotor.padEnd(8)} ${etiqueta.padEnd(22)} MAL no se pudo llegar a ${ruta} (${e.name})`,
+      )
+      return false
+    }
+  }
   const errMov = []
   const ajenosMov = []
   mov.on('console', (c) => {
@@ -251,8 +277,10 @@ for (const nombreMotor of MOTORES) {
     ;(esAjeno(c.location()?.url ?? '', t) ? ajenosMov : errMov).push(t)
   })
   mov.on('pageerror', (e) => errMov.push(String(e)))
-  await mov.goto(`${BASE}/`, { waitUntil: 'load' })
-  await mov.waitForSelector('#contenido')
+  if (!(await irA('/', '#contenido', 'móvil'))) {
+    await browser.close()
+    continue
+  }
   await mov.waitForTimeout(1400)
   const mm = await mov.evaluate(() => ({
     desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -411,8 +439,7 @@ for (const nombreMotor of MOTORES) {
   // Se afirma también que NO hay grupos vacíos: una cabecera sobre una lista sin
   // piezas anuncia algo que no está, y es peor que no dividir.
   await mov.setViewportSize({ width: 1280, height: 900 })
-  await mov.goto(`${BASE}/portafolio/`, { waitUntil: 'load' })
-  await mov.waitForSelector('#contenido')
+  const hayPortafolio = await irA('/portafolio/', '#contenido', 'portafolio agrupado')
   await mov.waitForTimeout(500)
   // Se compara contra los DATOS, no contra la página consigo misma.
   //
@@ -429,18 +456,20 @@ for (const nombreMotor of MOTORES) {
   // —que además estaba al revés: olvidar un grupo dejaba verde, y añadir uno bien
   // ponía rojo hasta que alguien editara este archivo.
   const esperados = new Set(listaProyectos.map((p) => `/proyectos/${p.slug}`))
-  const grupos = await mov.evaluate(() =>
-    [...document.querySelectorAll('section[id]')]
-      .map((s) => ({
-        id: s.id,
-        titulo: (s.querySelector('h2')?.textContent ?? '').trim(),
-        // Solo los enlaces: cada tarjeta es un <article> QUE CONTIENE un enlace.
-        piezas: [...s.querySelectorAll('a[href^="/proyectos/"]')].map((a) =>
-          (a.getAttribute('href') ?? '').replace(/\/$/, ''),
-        ),
-      }))
-      .filter((s) => s.piezas.length > 0),
-  )
+  const grupos = !hayPortafolio
+    ? []
+    : await mov.evaluate(() =>
+        [...document.querySelectorAll('section[id]')]
+          .map((s) => ({
+            id: s.id,
+            titulo: (s.querySelector('h2')?.textContent ?? '').trim(),
+            // Solo los enlaces: cada tarjeta es un <article> QUE CONTIENE un enlace.
+            piezas: [...s.querySelectorAll('a[href^="/proyectos/"]')].map((a) =>
+              (a.getAttribute('href') ?? '').replace(/\/$/, ''),
+            ),
+          }))
+          .filter((s) => s.piezas.length > 0),
+      )
   const pintados = grupos.flatMap((g) => g.piezas)
   const sobran = pintados.filter((h) => !esperados.has(h))
   const faltan = [...esperados].filter((h) => !pintados.includes(h))
@@ -470,31 +499,32 @@ for (const nombreMotor of MOTORES) {
   //    apuntaba a /cv/en: una vez cambiado el idioma, el botón ya no salía del CV.
   //    Y la etiqueta decía «volver a el CV» estando en el CV.
   await mov.setViewportSize({ width: 1280, height: 900 })
-  await mov.goto(`${BASE}/cv/`, { waitUntil: 'load' })
-  await mov.waitForSelector('#hoja')
+  const hayCV = await irA('/cv/', '#hoja', 'CV: enlaces pulsables')
   await mov.waitForTimeout(500)
 
-  const enlacesCV = await mov.evaluate(() => {
-    const hoja = document.getElementById('hoja')
-    const anclas = [...hoja.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'))
-    return {
-      total: anclas.length,
-      github: anclas.some((h) => h.includes('github.com')),
-      // El repo de un destacado: el defecto exacto era que salía como <p> de texto.
-      repo: anclas.some((h) => /github\.com\/enerBydev\/[a-z]/i.test(h)),
-      // Las anclas de la FILA de cada destacado, que es donde van `repo` y `demo`.
-      //
-      // Contar por `href` no vale: el `demo` del destacado `enerby-dev` es
-      // `https://enerby.dev`, idéntico al enlace del sitio de la cabecera, así que
-      // el gate daba verde con el demo devuelto a <span>. Y un umbral de «al menos
-      // N anclas» tampoco: quedaban 6 y ya pasaba. Se cuenta dónde tienen que
-      // estar.
-      enFilas: [...hoja.querySelectorAll('.entrada-sub a[href]')].length,
-      correo: anclas.some((h) => h.startsWith('mailto:')),
-      // Ninguno puede haber perdido el esquema: sin él, el href es inservible.
-      sinEsquema: anclas.filter((h) => !/^(https?:|mailto:|\/)/.test(h)),
-    }
-  })
+  const enlacesCV = !hayCV
+    ? { total: 0, github: false, repo: false, correo: false, enFilas: 0, sinEsquema: [] }
+    : await mov.evaluate(() => {
+        const hoja = document.getElementById('hoja')
+        const anclas = [...hoja.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'))
+        return {
+          total: anclas.length,
+          github: anclas.some((h) => h.includes('github.com')),
+          // El repo de un destacado: el defecto exacto era que salía como <p> de texto.
+          repo: anclas.some((h) => /github\.com\/enerBydev\/[a-z]/i.test(h)),
+          // Las anclas de la FILA de cada destacado, que es donde van `repo` y `demo`.
+          //
+          // Contar por `href` no vale: el `demo` del destacado `enerby-dev` es
+          // `https://enerby.dev`, idéntico al enlace del sitio de la cabecera, así que
+          // el gate daba verde con el demo devuelto a <span>. Y un umbral de «al menos
+          // N anclas» tampoco: quedaban 6 y ya pasaba. Se cuenta dónde tienen que
+          // estar.
+          enFilas: [...hoja.querySelectorAll('.entrada-sub a[href]')].length,
+          correo: anclas.some((h) => h.startsWith('mailto:')),
+          // Ninguno puede haber perdido el esquema: sin él, el href es inservible.
+          sinEsquema: anclas.filter((h) => !/^(https?:|mailto:|\/)/.test(h)),
+        }
+      })
   const okEnlaces =
     enlacesCV.total >= 4 &&
     enlacesCV.github &&
@@ -520,18 +550,26 @@ for (const nombreMotor of MOTORES) {
   // gastan el doble de alto del necesario.
   const cvJson = JSON.parse(readFileSync('./content/cv.json', 'utf8'))
   const hayCursos = (cvJson.es?.cursos ?? []).length > 0
-  const secciones = await mov.evaluate(() => {
-    const hoja = document.getElementById('hoja')
-    const titulos = [...hoja.querySelectorAll('h2')].map((h) => (h.textContent ?? '').trim())
-    const caja = (texto) => {
-      const h = [...hoja.querySelectorAll('h2')].find((x) => (x.textContent ?? '').trim() === texto)
-      const s = h?.closest('section')
-      if (!s) return null
-      const r = s.getBoundingClientRect()
-      return { x: Math.round(r.x), y: Math.round(r.y), ancho: Math.round(r.width) }
-    }
-    return { titulos, idiomas: caja('Idiomas'), adicional: caja('Información adicional') }
-  })
+  // El `?? { … }` no es paranoia: si no se llegó al CV, `#hoja` no existe y el
+  // `evaluate` reventaba con «Cannot read properties of null». Es el mismo defecto
+  // que `irA` acaba de cerrar un nivel más arriba — protegerlo a medias no protege.
+  const secciones = !hayCV
+    ? { titulos: [], idiomas: null, adicional: null }
+    : await mov.evaluate(() => {
+        const hoja = document.getElementById('hoja')
+        if (!hoja) return { titulos: [], idiomas: null, adicional: null }
+        const titulos = [...hoja.querySelectorAll('h2')].map((h) => (h.textContent ?? '').trim())
+        const caja = (texto) => {
+          const h = [...hoja.querySelectorAll('h2')].find(
+            (x) => (x.textContent ?? '').trim() === texto,
+          )
+          const s = h?.closest('section')
+          if (!s) return null
+          const r = s.getBoundingClientRect()
+          return { x: Math.round(r.x), y: Math.round(r.y), ancho: Math.round(r.width) }
+        }
+        return { titulos, idiomas: caja('Idiomas'), adicional: caja('Información adicional') }
+      })
   const cursosVisible = secciones.titulos.some((t) => /Cursos y certificaciones/i.test(t))
   const okCursos = cursosVisible === hayCursos
   if (!okCursos) fallos++
@@ -542,6 +580,35 @@ for (const nombreMotor of MOTORES) {
   // Lado a lado = misma línea vertical y columnas distintas. Comparar solo la `y`
   // dejaría pasar dos bloques apilados con margen negativo; comparar solo la `x`,
   // dos que estuvieran en columnas distintas de páginas distintas.
+  // ── LO QUE SE PRECARGA ES LO QUE SE PINTA ──────────────────────────────────
+  //
+  // Medido contra producción: el CV precargaba `jost-300`, que no pinta en ningún
+  // elemento de esas páginas —la `@font-face` acababa en estado `unloaded`—, y NO
+  // precargaba `jost-500`, la que compone el nombre a 256 px del borde superior.
+  // Pedir por adelantado lo que no se usa y dejar para después lo único que se ve
+  // es el desajuste exacto que un preload existe para evitar.
+  //
+  // Nada lo miraba: no había una sola mención de fuentes en este archivo.
+  const fuentes = !hayCV
+    ? { precargadas: [], usadas: [] }
+    : await mov.evaluate(() => ({
+        precargadas: [...document.querySelectorAll('link[rel="preload"][as="font"]')].map((l) =>
+          (l.getAttribute('href') ?? '').split('/').pop(),
+        ),
+        // Las que el navegador dice haber cargado DE VERDAD para pintar esta página.
+        usadas: [...document.fonts]
+          .filter((f) => f.status === 'loaded')
+          .map((f) => `${f.family}-${f.weight}`),
+      }))
+  // La 500 es la del nombre: si se precarga y se usa, el desajuste está cerrado.
+  const precargaLa500 = fuentes.precargadas.some((f) => f?.includes('jost-500'))
+  const usaLa500 = fuentes.usadas.some((f) => f.includes('500'))
+  const okFuentes = !hayCV || (precargaLa500 && usaLa500)
+  if (!okFuentes) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'CV: precarga lo que pinta'.padEnd(22)} ${okFuentes ? 'OK ' : 'MAL'} precarga [${fuentes.precargadas.join(' ')}] · usa [${fuentes.usadas.join(' ')}]`,
+  )
+
   // Lado a lado de verdad: misma línea, sin solaparse, y con anchos parecidos. Con
   // solo «misma y» y «x mayor» pasaban verde dos columnas superpuestas 10 mm y una
   // de ancho absurdo — medido por una revisión.
