@@ -4,8 +4,29 @@
  * ═══ LOS DATOS VIVEN EN content/cv.json ═══
  *
  * Aquí solo quedan los TIPOS y lo derivado. El contenido salió a JSON para que el
- * panel interno pueda editarlo sin generar TypeScript. El tipo sigue mandando: un
- * JSON que se salga del contrato lo rompe `just typecheck`, no un visitante.
+ * panel interno pueda editarlo sin generar TypeScript.
+ *
+ * El tipo sigue mandando: un JSON que se salga del contrato lo rompe `just
+ * typecheck`, no un visitante. Verificado midiendo, porque una versión anterior de
+ * este comentario afirmó lo contrario con una tabla inventada:
+ *
+ *   cv.json intacto                    tsc exit 0
+ *   sin la clave `es.idiomas`          tsc exit 2   TS2352
+ *   `es.idiomas` con el tipo cambiado  tsc exit 2   TS2352
+ *
+ * Una aserción `as` falla cuando ninguno de los dos tipos es comparable con el
+ * otro, y a un objeto al que le falta una propiedad requerida le pasa exactamente
+ * eso. La tabla falsa decía «exit 0» en la fila del medio, y sobre esa falsedad se
+ * apoyaban tres decisiones de diseño. La lección no es el error: es que una tabla
+ * con cifras se lee como medición aunque nadie la haya ejecutado.
+ *
+ * ═══ Y AUN ASÍ HAY PRUEBAS DEL CV, POR OTRA RAZÓN ═══
+ *
+ * El compilador ve el contrato de UN idioma contra el tipo. No ve que los dos
+ * idiomas se hayan quedado desparejados —un destacado que existe en español y no
+ * en inglés cumple el tipo perfectamente— ni que la plantilla pida una etiqueta que
+ * el JSON no tiene. Y este archivo lo edita un panel, así que esas dos cosas son el
+ * fallo probable. De ahí `pruebas/cv.test.ts`.
  *
  * ═══ QUÉ SE REUTILIZA Y QUÉ NO ═══
  *
@@ -49,6 +70,20 @@ export interface GrupoHabilidad {
   lineas: string[]
 }
 
+/**
+ * Un curso o una certificación.
+ *
+ * `credencial` es opcional a propósito: un curso sin folio verificable sigue
+ * valiendo la pena contarlo, y obligar a inventarse uno es peor que no tenerlo.
+ */
+export interface Curso {
+  titulo: string
+  emisor: string
+  periodo: string
+  /** URL o folio de verificación, si lo hay. */
+  credencial?: string
+}
+
 export interface DestacadoCV {
   /** Slug en proyectos.ts — de ahí salen nombre, repo, año y stack. */
   slug: string
@@ -63,6 +98,7 @@ export interface Etiquetas {
   habilidades: string
   blandas: string
   formacion: string
+  cursos: string
   idiomas: string
   adicional: string
   stack: string
@@ -99,6 +135,17 @@ export interface CV {
   habilidades: GrupoHabilidad[]
   blandas: string[]
   formacion: Estudio[]
+  /**
+   * OPCIONAL, y la razón correcta no es la que decía la versión anterior.
+   *
+   * No es que el compilador no lo mire —sí lo mira, ver la tabla de arriba—. Es que
+   * **un CV sin cursos es un estado legítimo**, y declararlo requerido obligaría a
+   * llevar un `cursos: []` que no significa nada, solo para satisfacer al tipo. Con
+   * `?` más el `v-if` de la hoja, un CV sin cursos simplemente no enseña la
+   * sección: una sección vacía dice más de ti que no tenerla, y lo que dice no es
+   * bueno. Es la misma doctrina del interruptor de Recursos en `sitio.ts`.
+   */
+  cursos?: Curso[]
   idiomas: string[]
   adicional: { k: string; v: string }[]
   etiquetas: Etiquetas

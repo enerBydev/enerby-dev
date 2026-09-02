@@ -933,6 +933,62 @@ for (const [comoEs, destacados] of [
   )
 }
 
+// ── EL CV QUE SE PUBLICA TIENE QUE ESTAR ENTERO Y EMPAREJADO ────────────────
+//
+// El editor del panel cuelga de `cv[idioma]` y el botón «+ Destacado» siembra
+// `lineas: ['']`. Sin estas puertas, publicar dejaba pasar: una viñeta vacía en el
+// CV, el mismo proyecto pintado dos veces, y —lo peor— un CV español con un
+// proyecto y uno inglés sin él. Ese último es el defecto reportado movido de sitio.
+//
+// Y llegarían a producción: Pages ejecuta `pnpm run build`, no `just ci`, así que
+// la prueba que compara los dos idiomas se pondría roja DESPUÉS del despliegue.
+const cvPar = (destacadosEs, destacadosEn, cursos) => {
+  const base = (dest) => ({
+    titular: 't',
+    resumen: 'r',
+    experiencia: [],
+    formacion: [],
+    destacados: dest,
+    cursos: cursos ?? [],
+  })
+  return { es: base(destacadosEs), en: base(destacadosEn ?? destacadosEs) }
+}
+const conProsa = (slug) => ({ slug, lineas: ['algo que decir'] })
+
+for (const [comoRompe, cuerpo] of [
+  ['destacado sin prosa', cvPar([{ slug: 'enerby-dev', lineas: [''] }])],
+  ['destacado sin la clave lineas', cvPar([{ slug: 'enerby-dev' }])],
+  ['destacado repetido', cvPar([conProsa('enerby-dev'), conProsa('enerby-dev')])],
+  [
+    'idiomas desparejados',
+    cvPar([conProsa('enerby-dev'), conProsa('oc-diagdoc')], [conProsa('enerby-dev')]),
+  ],
+  [
+    'cursos desparejados',
+    (() => {
+      const c = cvPar([conProsa('enerby-dev')])
+      c.es.cursos = [{ titulo: 'X', emisor: 'Y', periodo: '2026' }]
+      return c
+    })(),
+  ],
+]) {
+  const r = await publicar({ cv: cuerpo })
+  anota(
+    `CV: ${comoRompe}`,
+    r.status === 400,
+    `HTTP ${r.status} (400 esperado; un 503 significa que llegó al commit)`,
+  )
+}
+
+// El control: un CV entero y emparejado pasa la validación y falla después, en el
+// commit, por no haber token de GitHub.
+const cvSano = await publicar({ cv: cvPar([conProsa('enerby-dev')]) })
+anota(
+  'CV: uno entero SÍ pasa',
+  cvSano.status !== 400,
+  `HTTP ${cvSano.status} (cualquier cosa menos 400)`,
+)
+
 const conSlugFantasma = await publicar({ cv: cvCon('proyecto-que-no-existe') })
 const textoFantasma = await conSlugFantasma.text()
 anota(
