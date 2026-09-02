@@ -33,7 +33,7 @@ defineProps<{
   <section :id="id" class="mx-auto w-full max-w-6xl scroll-mt-28 px-5 py-16 sm:px-8 sm:py-24">
     <Revelar>
       <p class="etiqueta flex items-center gap-4">
-        <span>{{ clave }}</span>
+        <span translate="no">{{ clave }}</span>
         <span class="h-px flex-1 bg-filete-suave" />
       </p>
     </Revelar>

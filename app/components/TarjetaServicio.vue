@@ -18,7 +18,7 @@ defineProps<{ servicio: Servicio }>()
   <article class="grupo-icono panel flex h-full flex-col gap-5 p-7 sm:p-8">
     <div class="flex items-start justify-between gap-4">
       <Icono :nombre="servicio.icono" class="w-16 text-azul" />
-      <span class="etiqueta">{{ servicio.clave }}</span>
+      <span translate="no" class="etiqueta">{{ servicio.clave }}</span>
     </div>
 
     <h3 class="text-xl font-light tracking-tight text-light sm:text-2xl">

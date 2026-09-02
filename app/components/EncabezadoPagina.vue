@@ -14,7 +14,7 @@ defineProps<{ clave: string; titulo: string; para?: string }>()
   <header class="mx-auto w-full max-w-6xl px-5 pb-14 pt-10 sm:px-8 sm:pb-20 sm:pt-16">
     <Revelar>
       <p class="etiqueta flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span class="etiqueta-señal">{{ clave }}</span>
+        <span translate="no" class="etiqueta-señal">{{ clave }}</span>
         <span v-if="para" class="h-px w-10 bg-filete" />
         <span v-if="para">para {{ para }}</span>
       </p>

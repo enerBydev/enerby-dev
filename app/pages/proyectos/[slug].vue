@@ -63,7 +63,7 @@ const etiquetaEstado = { activo: 'en curso', entregado: 'entregado', archivado: 
       </Revelar>
 
       <Revelar :i="1">
-        <p class="etiqueta etiqueta-señal mt-12">{{ p.clave }}</p>
+        <p translate="no" class="etiqueta etiqueta-señal mt-12">{{ p.clave }}</p>
         <h1 class="titular mt-4">{{ p.nombre }}</h1>
       </Revelar>
 
