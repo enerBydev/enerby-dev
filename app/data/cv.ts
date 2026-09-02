@@ -47,6 +47,7 @@
  * tipografía, el filete y un único acento; no por invertir el papel.
  */
 import { perfil } from './perfil'
+import type { CategoriaProyecto } from './proyectos'
 
 export interface Puesto {
   rol: string
@@ -120,8 +121,15 @@ export interface Etiquetas {
    * mismo trabajo contando la misma historia de dos formas distintas se lee como
    * descuido. Van aquí y no compartidos con el portafolio porque el CV se traduce
    * y el portafolio, hoy, no.
+   *
+   * `Record<CategoriaProyecto, …>` y no un objeto escrito a mano, por lo mismo que
+   * en `portafolio.vue`: un literal no está atado al tipo. La primera versión de
+   * este campo SÍ era un literal, y una revisión midió la consecuencia — añadir una
+   * categoría ponía rojo el portafolio (que sí usa `Record`) y NO el CV, así que
+   * quien arreglara el rojo del portafolio dejaría el CV silenciosamente incompleto,
+   * y el PDF que se manda a una candidatura con él.
    */
-  categorias: { software: string; web: string }
+  categorias: Record<CategoriaProyecto, string>
   /**
    * Cada destino, con su preposición ya contraída.
    *

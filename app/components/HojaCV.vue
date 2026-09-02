@@ -81,8 +81,16 @@ const destacados = computed(() =>
  * una lista sin piezas anuncia algo que no está.
  */
 const destacadosPorCategoria = computed(() => {
-  const rotulos = props.cv.etiquetas.categorias
-  return (['software', 'web'] as const)
+  // El respaldo restaura la reversibilidad: sin él, un `content/cv.json` sin la
+  // clave nueva —un revert, una pestaña del panel abierta desde antes del
+  // despliegue— tumba el prerender con un 500 y Pages no publica. Medido: cuatro
+  // errores y `dist/cv/index.html` sin generar. El esquema cambia en una fase, así
+  // que el lector tiene que tolerar los datos viejos.
+  const rotulos = props.cv.etiquetas.categorias ?? { software: 'Software', web: 'Web' }
+  // Las claves salen del propio objeto, no de una lista escrita al lado: así una
+  // categoría nueva entra sola, y si falta su rótulo lo dice el compilador en
+  // `cv.ts` — que es donde hay que editarlo.
+  return (Object.keys(rotulos) as (keyof typeof rotulos)[])
     .map((clave) => ({
       clave,
       titulo: rotulos[clave],
@@ -162,11 +170,18 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
             aparece tras la hidratación, y solo con `?imprimir=1`, que es como
             navega el generador de PDF.
 
-            LO QUE ESTO NO ES: el número sigue estando en el bundle de JavaScript
-            —el componente lo necesita para poder pintarlo— y en el worker. Quien
-            analice los `.js` lo encuentra. Lo que desaparece es el número en el
-            texto de una página indexada, que es lo que raspan los bots de listas.
-            Es un salto de exposición, no una desaparición, y conviene decirlo así.
+            LO QUE ESTO NO ES, medido y no supuesto: el número sigue en el bundle
+            de JavaScript, y ese chunk se declara con `modulepreload` desde LAS DOCE
+            páginas — o sea que está a UN GET de distancia de `/cv/`, sin ejecutar
+            una línea de código. Lo mismo el PDF, enlazado con un `<a>` normal y sin
+            `Disallow` en robots.txt.
+
+            Una versión anterior de este comentario decía «quien analice los .js lo
+            encuentra», que sugiere un trabajo deliberado. La verdad es más floja:
+            un `wget -r` de un salto lo tiene. Lo que se gana es pasar de «el número
+            en el CUERPO de una página indexada» a «el número a un salto de ella».
+            Los bots que arman listas raspan texto de HTML, así que sigue siendo una
+            mejora real — pero es esa, y no otra.
           -->
           <template v-if="paraImprimir">
             <span class="sep">|</span>

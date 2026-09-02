@@ -76,3 +76,23 @@ jobs:
           app-id: ${{ secrets.METHODOS_REVISOR_APP_ID }}
           private-key: ${{ secrets.METHODOS_REVISOR_PRIVATE_KEY }}
           gate-verde: ${{ needs.gate.result == 'success' }}
+
+  # ── El recorrido, en su propio job ──────────────────────────────────────────
+  #
+  # Mismo motivo que el `cableado`: vivia solo en `just antes-de-subir`, que es
+  # manual, asi que NINGUNA PR lo ejecutaba. Y ahi dentro hay gates que protegen
+  # propiedades de producto y de seguridad —que el menu movil tenga salida, que el
+  # portafolio no pierda piezas, que el CV agrupe, que el telefono no vuelva al
+  # HTML—. Dejar eso en que alguien se acuerde de teclear un verbo no es dejarlo
+  # protegido.
+  #
+  # Va aparte y no dentro de `just ci` porque levanta dos navegadores y tarda ~25 s:
+  # el gate barato tiene que seguir siendo barato para que se ejecute antes de cada
+  # commit.
+  recorrido:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@main
+      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - run: nix develop -c just antes-de-subir

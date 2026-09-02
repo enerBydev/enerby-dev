@@ -643,17 +643,40 @@ for (const nombreMotor of MOTORES) {
   // Dos documentos del mismo trabajo contando la misma historia de dos formas
   // distintas se lee como descuido. Y en un CV el orden ES el argumento: agrupado
   // dice «hago las dos cosas», en lista dice «hice cinco cosas».
-  const gruposCV = !hayCV
-    ? []
-    : await mov.evaluate(() =>
-        [...document.querySelectorAll('#hoja .grupo-categoria')].map((h) =>
-          (h.textContent ?? '').trim(),
-        ),
-      )
-  const okGruposCV = !hayCV || gruposCV.length >= 1
+  //
+  // Se cuenta contra los DATOS, no contra un umbral. «Al menos un grupo» no puede
+  // ver que falte un grupo ni que falte una pieza: una revisión quitó una categoría
+  // del bucle y el CV perdió `enerby-dev` —el destacado que ES este sitio— con el
+  // gate en verde. Y con una categoría NUEVA, el portafolio la enseñaba y el CV la
+  // perdía en silencio, junto con el PDF que se manda a una candidatura.
+  const esperadosCV = (cvJson.es?.destacados ?? []).length
+  const cv2 = !hayCV
+    ? { rotulos: [], piezas: 0 }
+    : await mov.evaluate(() => {
+        const hoja = document.getElementById('hoja')
+        if (!hoja) return { rotulos: [], piezas: 0 }
+        const seccion = [...hoja.querySelectorAll('section')].find((s) =>
+          s.querySelector('.grupo-categoria'),
+        )
+        return {
+          rotulos: [...hoja.querySelectorAll('.grupo-categoria')].map((h) =>
+            (h.textContent ?? '').trim(),
+          ),
+          piezas: seccion ? seccion.querySelectorAll('.entrada').length : 0,
+        }
+      })
+  const okGruposCV =
+    !hayCV ||
+    (cv2.rotulos.length >= 1 &&
+      // Ningún rótulo en blanco: `categorias` es un objeto y la prueba de
+      // etiquetas vacías solo miraba las de primer nivel, así que dos cadenas
+      // vacías pintaban dos encabezados en blanco en el CV y en el PDF.
+      cv2.rotulos.every((r) => r.length > 0) &&
+      // Y ninguna pieza perdida entre los grupos.
+      cv2.piezas === esperadosCV)
   if (hayCV && !okGruposCV) fallos++
   console.log(
-    `${nombreMotor.padEnd(8)} ${'CV: destacados agrupados'.padEnd(22)} ${!hayCV ? '—  omitido' : okGruposCV ? 'OK ' : 'MAL'} [${gruposCV.join(' · ') || 'sin grupos'}]`,
+    `${nombreMotor.padEnd(8)} ${'CV: destacados agrupados'.padEnd(22)} ${!hayCV ? '—  omitido' : okGruposCV ? 'OK ' : 'MAL'} [${cv2.rotulos.map((r) => r || '(en blanco)').join(' · ') || 'sin grupos'}] ${cv2.piezas}/${esperadosCV} piezas`,
   )
 
   // ── LO QUE SE PRECARGA ES LO QUE SE PINTA ──────────────────────────────────

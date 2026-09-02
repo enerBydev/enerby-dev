@@ -6,12 +6,14 @@
  * Una librería de PDF obliga a mantener DOS maquetaciones —la web y la del
  * documento— y a que coincidan a mano. Aquí no hay dos: el PDF es lo que un
  * navegador imprime de la propia página, con su CSS `@media print`. Lo que se ve
- * en /cv es exactamente lo que sale en el papel, porque es la misma cosa.
+ * en /cv es lo que sale en el papel, porque es la misma cosa —salvo el teléfono.
  *
- * Y por eso también hay un botón «Guardar como PDF» en la página: quien lo pulse
- * obtiene el mismo documento sin que exista este script. Este script solo produce
- * un archivo en una URL estable, para los portales de empleo que exigen subir un
- * .pdf en vez de aceptar un enlace.
+ * CON UNA EXCEPCIÓN, y es nueva: el teléfono solo se pinta con `?imprimir=1`. Un
+ * Ctrl+P a mano sobre /cv produce un PDF SIN teléfono, distinto del canónico. El
+ * bueno es el que genera este script, que es el que enlaza «Descargar PDF».
+ *
+ * Este script produce un archivo en una URL estable, para los portales de empleo
+ * que exigen subir un .pdf en vez de aceptar un enlace.
  *
  *   just cv                 contra el build local (arranca el servidor solo)
  *   BASE=https://enerby.dev just cv
@@ -45,6 +47,27 @@ for (const [ruta, salida] of [
   await page.evaluate(() => document.fonts.ready)
   await page.emulateMedia({ media: 'print' })
   await page.waitForTimeout(300)
+
+  // ── EL TELÉFONO TIENE QUE ESTAR, Y SE COMPRUEBA AQUÍ ─────────────────────────
+  //
+  // Es el único sitio donde el fallo es inequívoco: si la página que se va a
+  // imprimir no lo lleva, el PDF sale sin él. Y ese fallo es SILENCIOSO por partida
+  // doble — el PDF se genera igual, `cv.mjs` lo declara «ok», las pruebas siguen
+  // verdes porque comparan fechas de commit, y `.github/workflows/cv.yml`
+  // AUTO-COMMITEA el resultado en `main` con el bot. Medido: revirtiendo el
+  // `?imprimir=1`, los dos PDF salieron sin teléfono, con 173/173 en verde.
+  //
+  // Un CV sin teléfono es un CV peor, y el fallo llegaría a una candidatura sin que
+  // nadie lo viera hasta que alguien intentara llamar.
+  const conTelefono = await page.evaluate(() => /8017/.test(document.body.innerText))
+  if (!conTelefono) {
+    console.error(
+      `CV: ${salida} se iba a imprimir SIN teléfono. La página tiene que cargarse con ` +
+        `«?imprimir=1» — ver el comentario de app/components/HojaCV.vue.`,
+    )
+    await navegador.close()
+    process.exit(1)
+  }
 
   await page.pdf({
     path: `${DIR}/${salida}`,
