@@ -286,46 +286,78 @@ const sinDestacar = computed(() => {
   return proyectos.value.filter((p) => p.slug && !yaEstan.has(p.slug))
 })
 
+/** Los proyectos que este destacado puede elegir: los libres, más el que ya tiene. */
+function elegiblesPara(suyo: string) {
+  return proyectos.value.filter((p) => p.slug === suyo || sinDestacar.value.includes(p))
+}
+
 /** El nombre de un proyecto por su slug, para no enseñar solo el identificador. */
 const nombreDeSlug = (slug: string) =>
   proyectos.value.find((p) => p.slug === slug)?.nombre ?? '(no existe)'
 
+/**
+ * Las operaciones de ESTRUCTURA tocan los DOS idiomas.
+ *
+ * El editor cuelga de `cv[idioma]`, así que añadir un destacado en la pestaña ES no
+ * lo añadía en EN: el commit salía, Pages construía —con `pnpm run build`, no con
+ * `just ci`— y desplegaba un CV español con el proyecto y uno inglés sin él. Era el
+ * defecto reportado movido de sitio: la discordancia pasaba a ser entre idiomas.
+ *
+ * Solo la PROSA es por idioma. Qué se destaca, en qué orden y cuántos cursos hay es
+ * el mismo documento en dos lenguas.
+ */
+function enAmbosIdiomas(fn: (c: CV) => void) {
+  if (!cv.value) return
+  fn(cv.value.es)
+  fn(cv.value.en)
+}
+
 function anadirDestacado() {
-  if (!cvActual.value) return
   // Se propone el primero que falte: es lo que casi siempre se quiere y evita
   // empezar por un slug vacío, que `publicar` rechazaría.
-  const sugerido = sinDestacar.value[0]?.slug ?? ''
-  cvActual.value.destacados = [...cvActual.value.destacados, { slug: sugerido, lineas: [''] }]
+  const sugerido = sinDestacar.value[0]?.slug
+  if (!sugerido) return
+  enAmbosIdiomas((c) => {
+    c.destacados = [...c.destacados, { slug: sugerido, lineas: [''] }]
+  })
 }
 
 function quitarDestacado(i: number) {
-  if (!cvActual.value) return
-  cvActual.value.destacados = cvActual.value.destacados.filter((_, k) => k !== i)
+  enAmbosIdiomas((c) => {
+    c.destacados = c.destacados.filter((_, k) => k !== i)
+  })
 }
 
 function moverDestacado(i: number, delta: number) {
-  if (!cvActual.value) return
-  const j = i + delta
-  const lista = cvActual.value.destacados
-  if (j < 0 || j >= lista.length) return
-  const copia = [...lista]
-  const [x] = copia.splice(i, 1)
-  copia.splice(j, 0, x as DestacadoCV)
-  cvActual.value.destacados = copia
+  enAmbosIdiomas((c) => {
+    const j = i + delta
+    if (j < 0 || j >= c.destacados.length) return
+    const copia = [...c.destacados]
+    const [x] = copia.splice(i, 1)
+    copia.splice(j, 0, x as DestacadoCV)
+    c.destacados = copia
+  })
+}
+
+/** El slug también es estructura: cambiarlo en un idioma y no en el otro los desparejaría. */
+function elegirProyecto(i: number, slug: string) {
+  enAmbosIdiomas((c) => {
+    const d = c.destacados[i]
+    if (d) d.slug = slug
+  })
 }
 
 // ── cursos y certificaciones ──────────────────────────────────────────────────
 function anadirCurso() {
-  if (!cvActual.value) return
-  cvActual.value.cursos = [
-    ...(cvActual.value.cursos ?? []),
-    { titulo: '', emisor: '', periodo: '' },
-  ]
+  enAmbosIdiomas((c) => {
+    c.cursos = [...(c.cursos ?? []), { titulo: '', emisor: '', periodo: '' }]
+  })
 }
 
 function quitarCurso(i: number) {
-  if (!cvActual.value) return
-  cvActual.value.cursos = (cvActual.value.cursos ?? []).filter((_, k) => k !== i)
+  enAmbosIdiomas((c) => {
+    c.cursos = (c.cursos ?? []).filter((_, k) => k !== i)
+  })
 }
 
 // ── experiencia del CV ────────────────────────────────────────────────────────
@@ -668,7 +700,13 @@ function recargar() {
             <h2 class="text-lg font-light">
               Proyectos destacados ({{ cvActual.destacados.length }} de {{ proyectos.length }})
             </h2>
-            <button type="button" class="btn-linea" @click="anadirDestacado">+ Destacado</button>
+            <button
+              type="button"
+              class="btn-linea"
+              :disabled="!sinDestacar.length"
+              :title="sinDestacar.length ? '' : 'Todos los proyectos ya están destacados'"
+              @click="anadirDestacado"
+            >+ Destacado</button>
           </div>
 
           <p v-if="sinDestacar.length" class="text-[0.85rem] leading-relaxed text-muted">
@@ -705,8 +743,17 @@ function recargar() {
               -->
               <div class="flex flex-col gap-1.5">
                 <span class="etiqueta">proyecto</span>
-                <select v-model="d.slug" class="control">
-                  <option v-for="p in proyectos" :key="p.slug" :value="p.slug">
+                <select
+                  :value="d.slug"
+                  class="control"
+                  @change="elegirProyecto(i, ($event.target as HTMLSelectElement).value)"
+                >
+                  <!--
+                    Solo los libres MÁS el suyo: un slug repetido pinta el proyecto
+                    dos veces en el CV, y `publicar` lo rechaza. Que no sea
+                    elegible es mejor que explicarlo después en un error.
+                  -->
+                  <option v-for="p in elegiblesPara(d.slug)" :key="p.slug" :value="p.slug">
                     {{ p.nombre || p.slug }} — {{ p.slug }}
                   </option>
                 </select>

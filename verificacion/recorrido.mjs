@@ -542,14 +542,24 @@ for (const nombreMotor of MOTORES) {
   // Lado a lado = misma línea vertical y columnas distintas. Comparar solo la `y`
   // dejaría pasar dos bloques apilados con margen negativo; comparar solo la `x`,
   // dos que estuvieran en columnas distintas de páginas distintas.
+  // Lado a lado de verdad: misma línea, sin solaparse, y con anchos parecidos. Con
+  // solo «misma y» y «x mayor» pasaban verde dos columnas superpuestas 10 mm y una
+  // de ancho absurdo — medido por una revisión.
+  const izq = secciones.idiomas
+  const der = secciones.adicional
   const enParalelo =
-    secciones.idiomas &&
-    secciones.adicional &&
-    Math.abs(secciones.idiomas.y - secciones.adicional.y) < 12 &&
-    secciones.adicional.x > secciones.idiomas.x + secciones.idiomas.ancho - 12
+    izq &&
+    der &&
+    Math.abs(izq.y - der.y) < 12 &&
+    // sin solape: la derecha empieza DESPUÉS de que acabe la izquierda
+    der.x >= izq.x + izq.ancho &&
+    // y sin hueco absurdo entre ellas
+    der.x - (izq.x + izq.ancho) < 60 &&
+    // anchos comparables: una columna de 500 px junto a una de 40 no es una pareja
+    Math.min(izq.ancho, der.ancho) / Math.max(izq.ancho, der.ancho) > 0.6
   if (!enParalelo) fallos++
   console.log(
-    `${nombreMotor.padEnd(8)} ${'CV: idiomas en paralelo'.padEnd(22)} ${enParalelo ? 'OK ' : 'MAL'} idiomas@${secciones.idiomas?.x},${secciones.idiomas?.y} adicional@${secciones.adicional?.x},${secciones.adicional?.y}`,
+    `${nombreMotor.padEnd(8)} ${'CV: idiomas en paralelo'.padEnd(22)} ${enParalelo ? 'OK ' : 'MAL'} idiomas@${izq?.x},${izq?.y} ${izq?.ancho}px · adicional@${der?.x},${der?.y} ${der?.ancho}px`,
   )
 
   // La salida. Se llega al CV **pulsando el enlace**, no con `goto`: una carga

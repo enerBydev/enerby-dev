@@ -20,6 +20,7 @@
  * workflow pone la prueba en rojo sola.
  */
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
@@ -114,5 +115,40 @@ describe('el workflow del CV', () => {
     // `proyectos.ts` filtra por `esProyecto`: si el contrato cambia, cambia el
     // conjunto de destacados que la hoja resuelve, aunque ningún dato se toque.
     assert.ok(vigilados.includes('app/data/contrato-proyecto.ts'), 'falta el contrato')
+  })
+})
+
+describe('los PDF del repositorio no se quedan viejos', () => {
+  /**
+   * El botón «Descargar» de /cv apunta a un PDF versionado en el repositorio. Si la
+   * maquetación cambia y nadie lo regenera, la página y el archivo que se descarga
+   * dejan de ser la misma cosa — y el que va a una candidatura es el archivo.
+   *
+   * El olvido es reincidente: pasó en este mismo PR. Se compara por FECHA DE COMMIT
+   * y no por contenido, porque extraer texto de un PDF exige herramientas que el
+   * gate barato no tiene, y porque los bytes llevan fecha de generación y nunca
+   * coinciden.
+   *
+   * `<=` y no `<`: regenerarlos en el mismo commit que cambia la maquetación es lo
+   * correcto, y ahí las dos fechas son iguales.
+   */
+  const fechaDe = (rutas: string[]) => {
+    const salida = execFileSync('git', ['log', '-1', '--format=%ct', '--', ...rutas], {
+      cwd: new URL('../', import.meta.url).pathname,
+      encoding: 'utf8',
+    }).trim()
+    return salida ? Number(salida) : 0
+  }
+
+  it('se regeneran cuando cambia lo que los compone', () => {
+    const fuentes = fechaDe(vigilados.filter((r) => !r.startsWith('public/')))
+    const pdfs = fechaDe(['public/cv/enerby-cv-es.pdf', 'public/cv/enerby-cv-en.pdf'])
+    assert.ok(pdfs > 0, 'no se encontraron los PDF en el historial')
+    assert.ok(
+      pdfs >= fuentes,
+      `los PDF son más viejos que la hoja: regenéralos con «just cv» y commitéalos. ` +
+        `(PDF ${new Date(pdfs * 1000).toISOString().slice(0, 16)}, ` +
+        `fuentes ${new Date(fuentes * 1000).toISOString().slice(0, 16)})`,
+    )
   })
 })

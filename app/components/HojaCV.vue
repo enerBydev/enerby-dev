@@ -9,6 +9,22 @@
   de enerby entra por la tipografía, el filete y un solo acento — no por invertir
   el papel.
 
+  ═══ Y POR ESO «IDIOMAS» Y «ADICIONAL» SOLO SE EMPAREJAN EN PANTALLA ═══
+
+  Son dos listas cortas, y apiladas gastan el doble de alto del que necesitan. En
+  PANTALLA van en paralelo, que es donde las lee una persona.
+
+  Al IMPRIMIR vuelven a apilarse, y no es una concesión: es el párrafo de arriba
+  aplicado. Se midió con un extractor por posición —el que usan pdfminer, Tika y
+  pdf.js, y por tanto la mayoría de los ATS— y con las dos columnas en el papel
+  partía una frase en dos y separaba el encabezado IDIOMAS de su contenido. El
+  ahorro era de 22,7 mm sobre 646, un 3,5 %, y ni siquiera quitaba una página.
+
+  Cambiar cómo lo lee una máquina que decide si te llaman, a cambio de un 3,5 %
+  de alto que nadie nota, es un mal negocio. El `.dos-columnas` de «Habilidades
+  blandas» sí se imprime a dos porque cada elemento es una viñeta autocontenida:
+  ahí el entrelazado no cambia lo que se lee.
+
   ═══ LO QUE SE VE ES LO QUE SE IMPRIME ═══
 
   En pantalla, la hoja flota sobre el fondo oscuro del sitio como un documento
@@ -216,14 +232,14 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
       </section>
 
       <!--
-        ═══ idiomas e información adicional, en paralelo ═══
+        ═══ idiomas e información adicional, en paralelo SOLO EN PANTALLA ═══
 
-        Iban apiladas, y las dos son listas cortas: en una hoja que se imprime a una
-        página, dos bloques de tres líneas uno debajo del otro gastan el doble de
-        alto del que necesitan. Lado a lado caben en el mismo hueco.
+        Son dos listas cortas y apiladas gastan el doble de alto del que necesitan,
+        así que en pantalla van lado a lado. En papel NO: ver la cabecera de este
+        archivo — un extractor por posición parte las frases y separa el encabezado
+        de su contenido, y el PDF es justo lo que lee el ATS.
 
-        En pantallas estrechas vuelven a apilarse, porque dos columnas de 4 cm no se
-        leen. Al imprimir siempre van a dos: el papel es A4 y no cambia de ancho.
+        En pantallas estrechas también se apilan: dos columnas de 4 cm no se leen.
       -->
       <div class="pareja sin-corte">
         <section>
@@ -414,24 +430,24 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
   columns: 2;
   column-gap: 8mm;
 }
-/* Dos secciones hermanas en paralelo. `grid` y no `columns`: con `columns` el
-   navegador reparte el CONTENIDO entre las dos, y podría partir una sección por la
-   mitad; aquí lo que va en paralelo son los dos bloques enteros. */
-.pareja {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 8mm;
-  align-items: start;
-}
-.pareja > section {
-  margin-bottom: 0;
-}
-/* En pantalla estrecha se apilan: dos columnas de 4 cm no se leen. Al imprimir
-   siempre van a dos, porque el papel no cambia de ancho. */
-@media screen and (max-width: 560px) {
+/* Dos secciones hermanas en paralelo, y SOLO en pantalla.
+
+   `grid` y no `columns`: con `columns` el navegador reparte el CONTENIDO entre las
+   dos y podría partir una sección por la mitad; aquí lo que va en paralelo son los
+   dos bloques enteros.
+  
+   La regla vive dentro de `@media screen` a propósito. En papel se apilan, porque
+   un extractor por posición —el que usan los ATS— mezcla las columnas: ver la
+   cabecera del archivo. */
+@media screen and (min-width: 561px) {
   .pareja {
-    grid-template-columns: 1fr;
-    gap: 5mm;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 8mm;
+    align-items: start;
+  }
+  .pareja > section {
+    margin-bottom: 0;
   }
 }
 .dos-columnas li {

@@ -1,20 +1,19 @@
 /**
  * El CV: que los dos idiomas cuenten lo mismo y que la hoja encuentre lo que pide.
  *
- * ═══ POR QUÉ NO BASTABA EL COMPILADOR ═══
+ * ═══ QUÉ VE EL COMPILADOR Y QUÉ NO ═══
  *
- * `app/data/cv.ts` afirmaba que «un JSON que se salga del contrato lo rompe
- * `just typecheck`». Es falso a medias, y está medido: una aserción `as` solo falla
- * cuando ninguno de los dos tipos es comparable con el otro, y con una propiedad
- * AUSENTE el destino sigue siendo asignable.
+ * Sí ve el contrato de un idioma: quitarle una clave requerida a `cv.json` pone
+ * `tsc` en exit 2 (TS2352). Una versión anterior de este comentario afirmaba lo
+ * contrario con una tabla que nadie había ejecutado, y sobre esa falsedad se
+ * apoyaban tres decisiones. Está medido y corregido en `app/data/cv.ts`.
  *
- *   cv.json intacto                    tsc exit 0
- *   sin la clave `es.idiomas`          tsc exit 0   ← el contrato NO se cumple
- *   `es.idiomas` con el tipo cambiado  tsc exit 2
+ * Lo que NO ve son dos cosas, y son justo las que un panel puede romper:
  *
- * O sea que el compilador caza los tipos equivocados y NO las claves que faltan. Y
- * este archivo lo edita un panel, así que las claves que faltan son exactamente el
- * fallo probable. De ahí estas pruebas.
+ *   · que los dos idiomas se hayan quedado desparejados — un destacado que existe
+ *     en español y no en inglés cumple el tipo perfectamente;
+ *   · que la plantilla pida una etiqueta que el JSON no tiene — se pinta un
+ *     encabezado en blanco y nada falla.
  *
  * ═══ Y POR QUÉ COMPARAR LOS DOS IDIOMAS ENTRE SÍ ═══
  *
@@ -157,7 +156,41 @@ describe('el panel puede cuadrar el CV con los proyectos', () => {
   it('y el slug se ELIGE de los proyectos, no se teclea', () => {
     // Un campo de texto convierte una errata en un error al final del proceso:
     // `publicar` rechaza el lote entero si el slug no existe entre los proyectos.
-    assert.match(panel, /<select v-model="d\.slug"/, 'el slug del destacado no es un desplegable')
+    //
+    // Se afirma por AUSENCIA además de por presencia. Buscar solo la etiqueta
+    // exacta se rodea cambiando una palabra —pasó: `v-model` a `:value` la puso en
+    // rojo sin que nada empeorara—, y lo que de verdad no puede haber es un campo
+    // libre para el slug.
+    assert.doesNotMatch(
+      panel,
+      /<(input|textarea)[^>]*\bd\.slug\b/,
+      'el slug del destacado es un campo de texto libre',
+    )
+    assert.match(
+      panel,
+      /<select[\s\S]{0,240}?d\.slug/,
+      'el slug del destacado no sale de un <select>',
+    )
+    // Y que las opciones vengan de los proyectos, no de una lista escrita a mano.
+    assert.match(panel, /elegiblesPara\(/, 'las opciones no se derivan de los proyectos')
+  })
+
+  it('y elegir un proyecto cambia LOS DOS idiomas', () => {
+    // El editor cuelga de `cv[idioma]`: sin esto, cambiar el slug en español dejaba
+    // el CV inglés apuntando a otro proyecto. Es el defecto reportado movido de
+    // sitio — la discordancia pasa a ser entre idiomas.
+    assert.match(panel, /function enAmbosIdiomas\b/, 'las operaciones no tocan los dos idiomas')
+    for (const fn of [
+      'anadirDestacado',
+      'quitarDestacado',
+      'moverDestacado',
+      'elegirProyecto',
+      'anadirCurso',
+      'quitarCurso',
+    ]) {
+      const cuerpo = panel.slice(panel.indexOf(`function ${fn}(`))
+      assert.match(cuerpo.slice(0, 420), /enAmbosIdiomas\(/, `${fn} opera sobre un solo idioma`)
+    }
   })
 
   it('y dice qué proyectos se quedan fuera', () => {

@@ -125,9 +125,17 @@ function validarCV(cv: unknown): asserts cv is { es: CV; en: CV } {
       const incompleto = (c: unknown) => {
         if (!c || typeof c !== 'object') return true
         const campos = c as Record<string, unknown>
-        return !['titulo', 'emisor', 'periodo'].every(
-          (k) => typeof campos[k] === 'string' && (campos[k] as string).trim(),
-        )
+        if (
+          !['titulo', 'emisor', 'periodo'].every(
+            (k) => typeof campos[k] === 'string' && (campos[k] as string).trim(),
+          )
+        ) {
+          return true
+        }
+        // `credencial` es opcional, pero si viene tiene que ser texto: la hoja la
+        // mete en un `href`, y un número o un objeto ahí produce un enlace roto en
+        // el CV publicado. Es el mismo motivo por el que `esProyecto` mira `repo`.
+        return campos.credencial !== undefined && typeof campos.credencial !== 'string'
       }
       const malos = !Array.isArray(v.cursos)
         ? 'no es una lista'
@@ -152,6 +160,42 @@ function validarCV(cv: unknown): asserts cv is { es: CV; en: CV } {
         message: `cv.${idioma}: destacados debe ser una lista de objetos con «slug»`,
       })
     }
+
+    // ── Y EL MISMO LISTÓN QUE SE LE PUSO A `cursos` ──────────────────────────
+    //
+    // La asimetría era lo que dolía: a `cursos` se le exigió no estar «a medias»
+    // con el argumento de que una fila con huecos en un documento que se manda a
+    // una candidatura es inaceptable — y no se le exigió lo mismo a lo que el panel
+    // acababa de poner detrás de un botón. «+ Destacado» siembra `lineas: ['']`, así
+    // que publicar sin escribir la prosa pintaba una viñeta vacía en el CV.
+    const sinProsa = v.destacados.find(
+      (d) =>
+        !Array.isArray((d as { lineas?: unknown }).lineas) ||
+        (d as { lineas: unknown[] }).lineas.length === 0 ||
+        (d as { lineas: unknown[] }).lineas.some((l) => typeof l !== 'string' || !l.trim()),
+    )
+    if (sinProsa) {
+      throw createError({
+        statusCode: 400,
+        message:
+          `cv.${idioma}: el destacado «${(sinProsa as { slug: string }).slug}» no tiene sus ` +
+          `líneas escritas. Un destacado sin prosa sale como una viñeta vacía.`,
+      })
+    }
+
+    // Un slug repetido pinta el proyecto DOS VECES en el CV. `validarProyectos` ya
+    // hace esta misma comprobación con los slugs de proyecto, y por el mismo motivo.
+    const vistos = new Set<string>()
+    for (const d of v.destacados) {
+      const slug = (d as { slug: string }).slug
+      if (vistos.has(slug)) {
+        throw createError({
+          statusCode: 400,
+          message: `cv.${idioma}: el destacado «${slug}» está repetido`,
+        })
+      }
+      vistos.add(slug)
+    }
   }
 }
 
@@ -174,6 +218,42 @@ function validarCV(cv: unknown): asserts cv is { es: CV; en: CV } {
  * cuerpo: el panel puede mandar solo los proyectos (quitando uno que el CV
  * destaca) o solo el CV (destacando uno que no existe). Los dos rompen igual.
  */
+/**
+ * Que los dos idiomas cuenten LO MISMO.
+ *
+ * El editor del panel cuelga de `cv[idioma]`, así que añadir un destacado en la
+ * pestaña ES no lo añade en EN. Sin esta comprobación el commit sale, Pages ejecuta
+ * `pnpm run build` —no `just ci`— y despliega un CV español con el proyecto y uno
+ * inglés sin él. El CI se pondría rojo DESPUÉS, con la prueba que compara los dos
+ * idiomas: tarde y sin detener el despliegue.
+ *
+ * Es el defecto reportado —«los proyectos del panel no concuerdan con los del CV»—
+ * movido de sitio: ahora la discordancia sería entre idiomas.
+ *
+ * Solo se compara la ESTRUCTURA. La prosa es por idioma y debe diferir; lo que no
+ * puede diferir es qué se destaca ni cuántos cursos hay.
+ */
+function validarParejaDeIdiomas(cv: { es: CV; en: CV }): void {
+  const slugsEs = cv.es.destacados.map((d) => d.slug)
+  const slugsEn = cv.en.destacados.map((d) => d.slug)
+  if (slugsEs.length !== slugsEn.length || slugsEs.some((s, i) => s !== slugsEn[i])) {
+    throw createError({
+      statusCode: 400,
+      message:
+        `Los dos idiomas destacan proyectos distintos: ES [${slugsEs.join(', ')}] · ` +
+        `EN [${slugsEn.join(', ')}]. Son el mismo CV traducido, no dos CV.`,
+    })
+  }
+  if ((cv.es.cursos ?? []).length !== (cv.en.cursos ?? []).length) {
+    throw createError({
+      statusCode: 400,
+      message:
+        `Los dos idiomas tienen distinto número de cursos: ES ${(cv.es.cursos ?? []).length} · ` +
+        `EN ${(cv.en.cursos ?? []).length}.`,
+    })
+  }
+}
+
 function validarDestacados(
   proyectos: Proyecto[] | undefined,
   cv: { es: CV; en: CV } | undefined,
@@ -190,8 +270,8 @@ function validarDestacados(
           message:
             `cv.${idioma}: el destacado «${d.slug}» no existe entre los proyectos, ` +
             `así que esa sección desaparecería del CV publicado sin avisar. ` +
-            `Recupéralo en la pestaña «Proyectos» — los destacados del CV todavía no ` +
-            `se editan desde el panel. Disponibles: ${[...slugs].join(', ')}`,
+            `Recupéralo en la pestaña «Proyectos», o quítalo de los destacados del CV. ` +
+            `Disponibles: ${[...slugs].join(', ')}`,
         })
       }
     }
@@ -214,6 +294,7 @@ export default defineEventHandler(async (evento) => {
 
   if (cuerpo.cv) {
     validarCV(cuerpo.cv)
+    validarParejaDeIdiomas(cuerpo.cv)
     archivos.push({ ruta: 'content/cv.json', texto: `${JSON.stringify(cuerpo.cv, null, 2)}\n` })
   }
 
