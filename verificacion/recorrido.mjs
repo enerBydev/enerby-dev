@@ -401,6 +401,43 @@ for (const nombreMotor of MOTORES) {
   await mov.evaluate(() => window.scrollTo(0, 0))
   await mov.waitForTimeout(300)
 
+  // ── EL PORTAFOLIO AGRUPA DE VERDAD ─────────────────────────────────────────
+  //
+  // Sin esto no hay gate: la página seguiría compilando, desplegándose y sirviendo
+  // las mismas tarjetas sin una sola cabecera de grupo, y el recorrido —que solo
+  // comprueba `#contenido`— saldría verde. Un cambio de producto sin nada que
+  // pueda ponerse rojo es un cambio que se deshace solo en el siguiente refactor.
+  //
+  // Se afirma también que NO hay grupos vacíos: una cabecera sobre una lista sin
+  // piezas anuncia algo que no está, y es peor que no dividir.
+  await mov.setViewportSize({ width: 1280, height: 900 })
+  await mov.goto(`${BASE}/portafolio/`, { waitUntil: 'load' })
+  await mov.waitForSelector('#contenido')
+  await mov.waitForTimeout(500)
+  const grupos = await mov.evaluate(() => {
+    const secciones = [...document.querySelectorAll('section[id]')]
+      .filter((s) => ['software', 'web'].includes(s.id))
+      .map((s) => ({
+        id: s.id,
+        titulo: (s.querySelector('h2')?.textContent ?? '').trim(),
+        // Solo los enlaces: cada tarjeta es un <article> QUE CONTIENE un enlace, así
+        // que contar los dos daba el doble (8 y 2 con cuatro y una pieza).
+        tarjetas: s.querySelectorAll('a[href^="/proyectos/"]').length,
+      }))
+    return {
+      secciones,
+      tarjetasTotales: document.querySelectorAll('a[href^="/proyectos/"]').length,
+    }
+  })
+  const okGrupos =
+    grupos.secciones.length >= 1 &&
+    grupos.secciones.every((g) => g.titulo.length > 0 && g.tarjetas > 0) &&
+    grupos.secciones.reduce((n, g) => n + g.tarjetas, 0) === grupos.tarjetasTotales
+  if (!okGrupos) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'portafolio agrupado'.padEnd(22)} ${okGrupos ? 'OK ' : 'MAL'} ${grupos.secciones.map((g) => `${g.id}:${g.tarjetas}`).join(' ') || 'sin grupos'} de ${grupos.tarjetasTotales} piezas`,
+  )
+
   // ── EL CV: ENLACES PULSABLES Y UNA SALIDA DE VERDAD ────────────────────────
   //
   // Dos defectos medidos en producción el 2026-09-01, los dos en la misma hoja.

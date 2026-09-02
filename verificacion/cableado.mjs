@@ -848,6 +848,7 @@ const fichaBase = {
   aporte: ['algo'],
   stack: ['algo'],
   estado: 'activo',
+  categoria: 'software',
   anio: '2026',
   clave: 'x/y',
 }
@@ -866,6 +867,10 @@ for (const [comoRompe, parche] of [
   ['aporte no textual', { aporte: [123] }],
   ['repo no textual', { repo: 123 }],
   ['demo nulo', { demo: null }],
+  // La categoría decide en qué mitad del portafolio sale la pieza. Sin ella no
+  // aparecería en ninguna de las dos secciones: invisible, sin que nada falle.
+  ['sin categoría', { categoria: undefined }],
+  ['categoría inventada', { categoria: 'movil' }],
 ]) {
   const r = await publicar({ proyectos: [{ ...fichaBase, ...parche }], cv: cvSinDestacados })
   anota(

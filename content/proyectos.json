@@ -20,7 +20,8 @@
     "estado": "activo",
     "anio": "2025",
     "repo": "https://github.com/enerBydev/nexus-ai-gateway",
-    "clave": "proxy/llm"
+    "clave": "proxy/llm",
+    "categoria": "software"
   },
   {
     "slug": "nexus-beacon-receiver",
@@ -41,7 +42,8 @@
     "estado": "activo",
     "anio": "2026",
     "repo": "https://github.com/enerBydev/nexus-beacon-receiver",
-    "clave": "edge/telemetria"
+    "clave": "edge/telemetria",
+    "categoria": "software"
   },
   {
     "slug": "oc-diagdoc",
@@ -63,7 +65,8 @@
     "anio": "2026",
     "repo": "https://github.com/enerBydev/oc_diagdoc",
     "demo": "https://diag-doc.pages.dev",
-    "clave": "cli/docs"
+    "clave": "cli/docs",
+    "categoria": "software"
   },
   {
     "slug": "affinity-legacy-bridge",
@@ -85,7 +88,8 @@
     "estado": "entregado",
     "anio": "2026",
     "repo": "https://github.com/enerBydev/Affinity-Legacy-Bridge",
-    "clave": "linux/compat"
+    "clave": "linux/compat",
+    "categoria": "software"
   },
   {
     "slug": "enerby-dev",
@@ -107,6 +111,7 @@
     "estado": "activo",
     "anio": "2026",
     "demo": "https://enerby.dev",
-    "clave": "web/self"
+    "clave": "web/self",
+    "categoria": "web"
   }
 ]

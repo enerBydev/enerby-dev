@@ -47,11 +47,30 @@ describe('esProyecto rechaza lo que debe', () => {
     aporte: ['a'],
     stack: ['s'],
     estado: 'activo',
+    categoria: 'software',
     anio: '2026',
     clave: 'k',
   }
 
   it('acepta una ficha completa', () => assert.ok(esProyecto(bueno)))
+
+  it('la categoría es OBLIGATORIA y de la lista', () => {
+    // Hacerla opcional habría evitado tocar los datos, y a cambio dejaría fichas
+    // sin agrupar: no aparecerían en ninguna de las dos secciones del portafolio,
+    // invisibles sin que nada fallara.
+    const { categoria: _, ...sinCategoria } = bueno
+    assert.equal(esProyecto(sinCategoria), false, 'aceptó una ficha sin categoría')
+    for (const mala of ['', 'Web', 'movil', 'SOFTWARE', 7, null, ['web']]) {
+      assert.equal(
+        esProyecto({ ...bueno, categoria: mala }),
+        false,
+        `aceptó ${JSON.stringify(mala)}`,
+      )
+    }
+    for (const buena of ['software', 'web']) {
+      assert.ok(esProyecto({ ...bueno, categoria: buena }), `rechazó ${buena}`)
+    }
+  })
 
   it('rechaza la ficha exacta que se coló en la revisión', () => {
     assert.equal(

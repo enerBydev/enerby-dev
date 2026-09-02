@@ -8,21 +8,25 @@
  * formulario es frágil y produce diffs ilegibles. El tipo sigue mandando: si el
  * JSON se desincroniza del contrato, lo rompe `just typecheck`, no un visitante.
  *
- * Siete piezas, no veinte. Un portafolio con veinte proyectos no dice que sabes
- * veinte cosas, dice que no sabes cuáles importan. El número está en el comentario
- * a propósito: si se añade una octava sin pensarlo, esta línea deja de ser cierta y
- * eso se ve en el diff.
+ * Pocas piezas, no veinte. Un portafolio con veinte proyectos no dice que sabes
+ * veinte cosas, dice que no sabes cuáles importan.
+ *
+ * AQUÍ NO VA EL NÚMERO, y eso es un arreglo, no una omisión. Este comentario decía
+ * «siete piezas» y describía a Pickando como la tercera. Hoy son cinco y Pickando
+ * no está: lo quitaste tú desde el panel el 2026-08-27, junto con VideoGeniusAI.
+ * El panel edita `content/proyectos.json`, no este archivo, así que **la cifra se
+ * volvía falsa por diseño en cuanto alguien usaba el producto bien**. Lo irónico es
+ * que la frase decía cifrarse «a propósito, para que si se añade una octava esta
+ * línea deje de ser cierta y se vea en el diff» — y no se vio, porque el diff que
+ * la invalida es de otro archivo.
+ *
+ * Tampoco hay un gate que compare la cifra con el JSON: se pondría rojo cada vez
+ * que edites contenido desde el panel, que es uso normal. Un gate que falla por
+ * usar bien el producto acaba ignorado, y entonces no protege nada.
  *
  * Las dos primeras son las de más peso técnico y estaban solo en el CV: se
  * trajeron aquí el 2026-08-27 para que el portafolio y el CV cuenten lo mismo.
  * Un CV que destaca proyectos que la web no enseña se lee como inconsistencia.
- *
- * Pickando entró ese mismo día por la razón contraria: estaba en GitHub y no en el
- * portafolio. Es la pieza que sostiene el énfasis en backend —Rust de punta a
- * punta, con emparejamiento en tiempo real y WebSocket— y por eso va la tercera.
- * NO lleva enlace de demo: la que anuncia su README está caída (Railway responde
- * «Application not found», medido el 2026-08-27), y un enlace muerto en un
- * portafolio hace más daño que la ausencia del enlace.
  *
  * Cada ficha responde lo mismo, en el orden en que se pregunta:
  *   qué es · qué problema resolvía · qué hice yo · con qué · dónde verlo
@@ -32,6 +36,22 @@
  */
 
 export type EstadoProyecto = 'activo' | 'entregado' | 'archivado'
+
+/**
+ * En qué mitad del oficio cae cada pieza.
+ *
+ * ═══ EL CRITERIO, ESCRITO PARA QUE NO DERIVE ═══
+ *
+ * ¿El entregable es una interfaz que una persona abre en un navegador? → `web`.
+ * ¿Es un binario, un servicio o una herramienta que consume otro programa, el
+ * sistema o la red? → `software`.
+ *
+ * No es «lleva frontend» ni «corre en la nube»: un microservicio desplegado en el
+ * edge sigue siendo software, porque quien lo usa es otro programa. Sin este
+ * criterio por escrito, la categoría se convierte en lo que a cada uno le parezca
+ * el día que añade una ficha.
+ */
+export type CategoriaProyecto = 'software' | 'web'
 
 export interface Proyecto {
   slug: string
@@ -44,6 +64,8 @@ export interface Proyecto {
   aporte: string[]
   stack: string[]
   estado: EstadoProyecto
+  /** Ver `CategoriaProyecto`: el criterio está escrito ahí, no aquí. */
+  categoria: CategoriaProyecto
   anio: string
   repo?: string
   demo?: string

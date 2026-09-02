@@ -246,6 +246,7 @@ function proyectoNuevo(): Proyecto {
     aporte: [''],
     stack: [''],
     estado: 'activo',
+    categoria: 'software',
     anio: String(new Date().getFullYear()),
     clave: '',
   }
@@ -522,6 +523,30 @@ function recargar() {
                   @click="p.estado = e"
                 >{{ e }}</button>
               </div>
+            </div>
+
+            <!--
+              El reparto del portafolio se decide AQUÍ, no en el código. Con pocas
+              piezas la división sale desigual, y eso es una decisión de contenido:
+              poder cambiarla desde el panel es lo que la vuelve reversible en cinco
+              segundos en vez de un cambio de código.
+            -->
+            <div class="flex flex-col gap-1.5">
+              <span class="etiqueta">categoría</span>
+              <div class="flex gap-2">
+                <button
+                  v-for="c in (['software', 'web'] as const)"
+                  :key="c"
+                  type="button"
+                  class="chip"
+                  :class="{ 'chip-activo': p.categoria === c }"
+                  @click="p.categoria = c"
+                >{{ c }}</button>
+              </div>
+              <span class="text-[0.78rem] leading-relaxed text-muted">
+                ¿Lo abre una persona en un navegador? <strong>web</strong>. ¿Lo consume otro
+                programa, el sistema o la red? <strong>software</strong> — aunque corra en la nube.
+              </span>
             </div>
 
             <PanelCampo v-model="p.resumen" etiqueta="resumen" area :filas="2" ayuda="Una línea. Es lo que se lee en la tarjeta." />
