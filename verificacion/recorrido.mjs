@@ -514,6 +514,93 @@ for (const nombreMotor of MOTORES) {
     `${nombreMotor.padEnd(8)} ${'portafolio agrupado'.padEnd(22)} ${okGrupos ? 'OK ' : 'MAL'} ${grupos.map((g) => `${g.id}:${g.piezas.length}`).join(' ') || 'sin grupos'} de ${esperados.size} en los datos${faltan.length ? ` · FALTAN ${faltan.join(',')}` : ''}${sobran.length ? ` · SOBRAN ${sobran.join(',')}` : ''}${duplicadas ? ' · DUPLICADAS' : ''}`,
   )
 
+  // ── LAS MINIATURAS: QUE SE SIRVAN, Y QUE NINGUNA TARJETA SE QUEDE CORTA ────
+  //
+  // `pruebas/miniaturas.test.ts` mide que el índice y `public/` digan lo mismo. Eso
+  // NO alcanza a lo único que ve el visitante: si el navegador consigue la imagen.
+  // Un `.webp` que existe en el repositorio pero no llega a `dist/` —por un
+  // `.gitignore`, por `nitro.publicAssets`, por un despliegue a medias— da un 404
+  // que el sistema de ficheros no puede detectar. Aquí se mide contra el sitio ya
+  // construido, que es donde vive el defecto.
+  //
+  // `naturalWidth` es el detector: una imagen que devolvió 404 se queda en 0 y no
+  // dispara ningún error visible. Comprobar `complete` no vale — una imagen rota
+  // también «completa».
+  //
+  // Y se afirma la CAJA en todas las tarjetas, no solo en las que tienen foto: el
+  // bloque generado es el estado normal de tres de las cinco piezas, así que una
+  // tarjeta sin caja no es «una que no tiene captura», es una que se rompió.
+  const cajas = !hayPortafolio
+    ? { tarjetas: 0, conCaja: 0, imagenes: [] }
+    : await mov.evaluate(async () => {
+        // ═══ HAY QUE BAJAR ANTES DE MIRAR, Y NO POR LO QUE PARECE ═══
+        //
+        // Las miniaturas son `loading="lazy"`. La sospecha razonable era que sin
+        // bajar, la tercera tarjeta daría `naturalWidth = 0` y el gate acusaría a
+        // una imagen sana. Se midió quitando este `scrollTo`, y NO es eso:
+        // Chromium tiene un umbral generoso, las cargó igual y salió verde.
+        //
+        // Lo que pasa de verdad es peor, y solo lo enseñó Firefox, que sí respeta
+        // el pliegue: la imagen no se pide, `complete` se queda en `false` PARA
+        // SIEMPRE, y ni `onload` ni `onerror` llegan nunca. La espera de abajo no
+        // se resolvía y el recorrido se COLGABA — medido: más de veinte minutos sin
+        // imprimir una línea, hubo que matarlo. No rojo: colgado, que es la única
+        // forma de fallo que un CI no sabe leer, y la que se come el presupuesto de
+        // minutos entero antes de que nadie se entere.
+        //
+        // De ahí las dos medidas, y ninguna sobra: se baja —que es además lo que
+        // hace un visitante— y la espera lleva plazo. Quitar el `lazy` para que el
+        // gate lo tuviera más fácil sería empeorar el producto para simplificar su
+        // medición, que es el trato al revés.
+        window.scrollTo(0, document.body.scrollHeight)
+        const imgs = [...document.querySelectorAll('img[src^="/miniaturas/"]')]
+        await Promise.all(
+          imgs.map((i) =>
+            i.complete
+              ? null
+              : Promise.race([
+                  new Promise((r) => {
+                    // `onerror` también resuelve: una imagen rota tiene que llegar
+                    // a la aserción, no morir en el plazo.
+                    i.onload = r
+                    i.onerror = r
+                  }),
+                  // El plazo NO tapa nada: al vencer, la imagen sigue con
+                  // `naturalWidth = 0` y la aserción la marca igual. Lo único que
+                  // cambia es colgarse por fallar, que es lo mínimo exigible.
+                  new Promise((r) => setTimeout(r, 5000)),
+                ]),
+          ),
+        )
+        const tarjetas = [...document.querySelectorAll('article')].filter((a) =>
+          a.querySelector('a[href^="/proyectos/"]'),
+        )
+        return {
+          tarjetas: tarjetas.length,
+          // La caja es el primer hijo del artículo, y tiene que ocupar alto real:
+          // sin `aspect-ratio` mediría 0 hasta que descargue la imagen y empujaría
+          // el texto al llegar. Un alto de 0 aquí ES el desplazamiento de layout.
+          conCaja: tarjetas.filter((a) => (a.firstElementChild?.clientHeight ?? 0) > 40).length,
+          imagenes: imgs.map((i) => ({ src: i.getAttribute('src'), ancho: i.naturalWidth })),
+        }
+      })
+  const rotas = cajas.imagenes.filter((i) => i.ancho === 0)
+  // Contra los DATOS, no contra la página: si la página pinta cero imágenes y se
+  // comparara consigo misma, «cero rotas de cero» saldría verde.
+  const esperadas = JSON.parse(
+    readFileSync(new URL('../content/miniaturas.json', import.meta.url), 'utf8'),
+  ).length
+  const okMiniaturas =
+    hayPortafolio &&
+    cajas.tarjetas > 0 &&
+    cajas.conCaja === cajas.tarjetas &&
+    cajas.imagenes.length === esperadas &&
+    rotas.length === 0
+  if (!okMiniaturas) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'miniaturas'.padEnd(22)} ${okMiniaturas ? 'OK ' : 'MAL'} ${cajas.conCaja}/${cajas.tarjetas} tarjetas con caja · ${cajas.imagenes.length} imagen(es) de ${esperadas} en el índice${rotas.length ? ` · NO CARGAN ${rotas.map((r) => r.src).join(',')}` : ''}`,
+  )
+
   // ── EL CV: ENLACES PULSABLES Y UNA SALIDA DE VERDAD ────────────────────────
   //
   // Dos defectos medidos en producción el 2026-09-01, los dos en la misma hoja.
