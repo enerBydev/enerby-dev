@@ -33,7 +33,10 @@ for (const [ruta, salida] of [
   const page = await browser.newPage()
   const errores = []
   page.on('pageerror', (e) => errores.push(String(e)))
-  await page.goto(BASE + ruta, { waitUntil: 'load' })
+  // `?imprimir=1` es lo que hace aparecer el teléfono: la página indexable NO lo
+  // lleva, porque un número en texto plano dentro de algo que Google rastrea es el
+  // dato que recogen los bots de robocalls. Ver el comentario de HojaCV.vue.
+  await page.goto(`${BASE}${ruta}?imprimir=1`, { waitUntil: 'load' })
   // `#hoja` solo existe si la página montó. Sin esta espera se imprimiría el
   // esqueleto vacío y el PDF saldría en blanco sin que nada fallara.
   await page.waitForSelector('#hoja', { timeout: 20000 })

@@ -114,6 +114,15 @@ export interface Etiquetas {
    */
   verboVolver: string
   /**
+   * Cómo se llama cada mitad del oficio en este idioma.
+   *
+   * Los mismos grupos que `/portafolio`, y por la misma razón: dos documentos del
+   * mismo trabajo contando la misma historia de dos formas distintas se lee como
+   * descuido. Van aquí y no compartidos con el portafolio porque el CV se traduce
+   * y el portafolio, hoy, no.
+   */
+  categorias: { software: string; web: string }
+  /**
    * Cada destino, con su preposición ya contraída.
    *
    * Las claves `proyecto` y `cv` son las rutas dinámicas; las que empiezan por `/`

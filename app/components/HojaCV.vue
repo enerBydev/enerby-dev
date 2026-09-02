@@ -39,6 +39,15 @@ import { proyectoPorSlug } from '~/data/proyectos'
 
 const props = defineProps<{ cv: CV; pdf: string }>()
 
+/**
+ * ¿Esta carga es la que va a imprimirse a PDF?
+ *
+ * Lo dice la query, no una prop, porque quien lo sabe es el generador
+ * (`verificacion/cv.mjs`) y no la página. Y en el HTML prerrenderizado la query
+ * está vacía, que es justo lo que se quiere: lo que se indexa no lleva teléfono.
+ */
+const paraImprimir = computed(() => useRoute().query.imprimir === '1')
+
 // «Volver» a donde estabas de verdad, no a un destino fijo.
 // El tercer argumento dice qué NO cuenta como «donde estabas»: las dos versiones
 // del CV son el mismo documento en dos idiomas, no dos páginas.
@@ -58,6 +67,29 @@ const destacados = computed(() =>
     .map((d) => ({ ...d, p: proyectoPorSlug(d.slug) }))
     .filter((d) => d.p !== undefined),
 )
+
+/**
+ * Los destacados agrupados por mitad del oficio, igual que el portafolio.
+ *
+ * El CV enseñaba una lista plana mientras `/portafolio` los divide en «Desarrollo
+ * de software» y «Desarrollo web». Dos documentos del mismo trabajo contando la
+ * misma historia de dos formas distintas se lee como descuido, y en un CV el orden
+ * ES el argumento: agrupado dice «hago las dos cosas», en lista dice «hice cinco
+ * cosas».
+ *
+ * Un grupo vacío no se pinta, por lo mismo que en el portafolio: una cabecera sobre
+ * una lista sin piezas anuncia algo que no está.
+ */
+const destacadosPorCategoria = computed(() => {
+  const rotulos = props.cv.etiquetas.categorias
+  return (['software', 'web'] as const)
+    .map((clave) => ({
+      clave,
+      titulo: rotulos[clave],
+      piezas: destacados.value.filter((d) => d.p?.categoria === clave),
+    }))
+    .filter((g) => g.piezas.length > 0)
+})
 
 // Solo para el TEXTO. El `href` usa la URL entera: quitarle el esquema la deja
 // inservible como enlace, y ese fue el motivo de que el repo se pintara como texto
@@ -111,8 +143,35 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
           <span>{{ contactoCV.ubicacion }}</span>
           <span class="sep">|</span>
           <a :href="`mailto:${contactoCV.email}`">{{ contactoCV.email }}</a>
-          <span class="sep">|</span>
-          <span>{{ contactoCV.telefono }}</span>
+          <!--
+            EL TELÉFONO SOLO EN EL PDF, y no es paranoia de más.
+
+            `/cv/` y `/cv/en/` están en el sitemap y sin `noindex` a propósito: que
+            Google encuentre este CV cuando alguien busque el nombre es una ventaja.
+            Pero un número en texto plano dentro de una página indexada es
+            exactamente el dato que recogen los bots que arman listas para robocalls
+            y SMS. El correo se queda —es el canal esperado para un primer contacto
+            y aguanta mejor el spam masivo—; el teléfono se va donde ya cumple su
+            función.
+
+            Quien descarga el PDF ya decidió que le interesas, y ese paso filtra a
+            casi todo el rascado automático. No es perfecto —Google también indexa
+            texto de PDF— pero es un salto real de exposición.
+
+            La página se PRERRENDERIZA, así que el HTML servido no lo lleva: solo
+            aparece tras la hidratación, y solo con `?imprimir=1`, que es como
+            navega el generador de PDF.
+
+            LO QUE ESTO NO ES: el número sigue estando en el bundle de JavaScript
+            —el componente lo necesita para poder pintarlo— y en el worker. Quien
+            analice los `.js` lo encuentra. Lo que desaparece es el número en el
+            texto de una página indexada, que es lo que raspan los bots de listas.
+            Es un salto de exposición, no una desaparición, y conviene decirlo así.
+          -->
+          <template v-if="paraImprimir">
+            <span class="sep">|</span>
+            <span>{{ contactoCV.telefono }}</span>
+          </template>
         </p>
         <p class="hoja-contacto">
           <template v-for="(e, i) in contactoCV.enlaces" :key="e.href">
@@ -131,26 +190,34 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
       <!-- ═══ proyectos destacados ═══ -->
       <section>
         <h2>{{ cv.etiquetas.destacados }}</h2>
-        <div v-for="d in destacados" :key="d.slug" class="entrada">
-          <div class="entrada-fila">
-            <h3>{{ d.p!.nombre }}</h3>
-            <span class="entrada-meta">{{ d.p!.anio }}</span>
-          </div>
-          <p v-if="d.p!.repo || d.p!.demo" class="entrada-sub">
-            <a v-if="d.p!.repo" :href="d.p!.repo" class="hoja-enlace">{{ limpiarRepo(d.p!.repo) }}</a>
-            <span v-if="d.p!.repo && d.p!.demo" class="sep">|</span>
-            <!--
-              `demo` NO se pintaba en absoluto. El caso peor se veía hoy mismo:
-              el destacado `enerby-dev` no tiene `repo`, así que su fila salía
-              vacía — y su `demo`, que sí existe, tampoco aparecía.
-            -->
-            <a v-if="d.p!.demo" :href="d.p!.demo" class="hoja-enlace">{{ limpiarRepo(d.p!.demo) }}</a>
-          </p>
-          <ul>
-            <li v-for="(l, i) in d.lineas" :key="i">{{ l }}</li>
-          </ul>
-          <p class="entrada-tec">{{ cv.etiquetas.stack }}: {{ d.p!.stack.join(' · ') }}</p>
+        <!--
+          Agrupados como en /portafolio. En un CV el ORDEN es el argumento:
+          agrupado dice «hago las dos cosas», en lista dice «hice cinco cosas».
+          Un grupo vacío no se pinta, por lo mismo que allí.
+        -->
+        <template v-for="g in destacadosPorCategoria" :key="g.clave">
+          <h3 class="grupo-categoria">{{ g.titulo }}</h3>
+          <div v-for="d in g.piezas" :key="d.slug" class="entrada">
+            <div class="entrada-fila">
+              <h4>{{ d.p!.nombre }}</h4>
+              <span class="entrada-meta">{{ d.p!.anio }}</span>
+            </div>
+            <p v-if="d.p!.repo || d.p!.demo" class="entrada-sub">
+              <a v-if="d.p!.repo" :href="d.p!.repo" class="hoja-enlace">{{ limpiarRepo(d.p!.repo) }}</a>
+              <span v-if="d.p!.repo && d.p!.demo" class="sep">|</span>
+              <!--
+                `demo` NO se pintaba en absoluto. El caso peor se veía hoy mismo:
+                el destacado `enerby-dev` no tiene `repo`, así que su fila salía
+                vacía — y su `demo`, que sí existe, tampoco aparecía.
+              -->
+              <a v-if="d.p!.demo" :href="d.p!.demo" class="hoja-enlace">{{ limpiarRepo(d.p!.demo) }}</a>
+            </p>
+            <ul>
+              <li v-for="(l, i) in d.lineas" :key="i">{{ l }}</li>
+            </ul>
+            <p class="entrada-tec">{{ cv.etiquetas.stack }}: {{ d.p!.stack.join(' · ') }}</p>
         </div>
+        </template>
       </section>
 
       <!-- ═══ experiencia ═══ -->
@@ -342,7 +409,10 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
   padding-bottom: 1.2mm;
   border-bottom: 0.6pt solid rgba(46, 127, 184, 0.35);
 }
-.hoja h3 {
+/* `h4` va con `h3`: el nombre del proyecto bajó un nivel al agruparse por
+   categoría, pero su papel en la página —y por tanto su aspecto— no cambió. */
+.hoja h3,
+.hoja h4 {
   font-size: 10.4pt;
   font-weight: 500;
   color: #0b0e10;
@@ -378,6 +448,22 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
   color: #5a686b;
   white-space: nowrap;
 }
+/* El rótulo de cada mitad del oficio. Discreto: lo que manda son los proyectos,
+   esto solo dice de qué familia son. Mismo tratamiento que un h2 pero un peldaño
+   por debajo, para que la jerarquía se lea igual en pantalla que con lector. */
+.grupo-categoria {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 7.6pt;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #3d4a4d;
+  margin: 2.5mm 0 1mm;
+}
+.grupo-categoria:first-of-type {
+  margin-top: 1mm;
+}
+
 .entrada-sub {
   font-size: 9.4pt;
   font-style: italic;

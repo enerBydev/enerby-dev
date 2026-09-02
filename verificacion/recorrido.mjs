@@ -609,6 +609,53 @@ for (const nombreMotor of MOTORES) {
   // Lado a lado = misma línea vertical y columnas distintas. Comparar solo la `y`
   // dejaría pasar dos bloques apilados con margen negativo; comparar solo la `x`,
   // dos que estuvieran en columnas distintas de páginas distintas.
+  // ── EL TELÉFONO NO ESTÁ EN LA PÁGINA INDEXADA ──────────────────────────────
+  //
+  // `/cv/` y `/cv/en/` están en el sitemap y sin `noindex` a propósito: que Google
+  // encuentre este CV cuando alguien busque el nombre es una ventaja. Pero un
+  // número en texto plano dentro de una página indexada es el dato que recogen los
+  // bots que arman listas para robocalls y SMS. Vive en el PDF, donde el paso de
+  // descargarlo ya filtra a casi todo el rascado automático.
+  //
+  // Se comprueba en las DOS direcciones: que no esté sin la query, y que SÍ esté
+  // con ella. Sin la segunda mitad, borrar el teléfono del todo pasaría verde y el
+  // PDF saldría sin él.
+  const TELEFONO = /\+?52[\s.-]?867[\s.-]?272[\s.-]?8017|8672728017/
+  const enLaPagina = !hayCV
+    ? { sinQuery: false, conQuery: false }
+    : await (async () => {
+        const sinQuery = TELEFONO.test(await mov.evaluate(() => document.body.innerText))
+        await mov.goto(`${BASE}/cv/?imprimir=1`, { waitUntil: 'load' }).catch(() => undefined)
+        await mov.waitForTimeout(600)
+        const conQuery = TELEFONO.test(await mov.evaluate(() => document.body.innerText))
+        await mov.goto(`${BASE}/cv/`, { waitUntil: 'load' }).catch(() => undefined)
+        await mov.waitForTimeout(400)
+        return { sinQuery, conQuery }
+      })()
+  const okTelefono = !hayCV || (!enLaPagina.sinQuery && enLaPagina.conQuery)
+  if (hayCV && !okTelefono) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'CV: teléfono solo al imprimir'.padEnd(22)} ${!hayCV ? '—  omitido' : okTelefono ? 'OK ' : 'MAL'} en la página ${enLaPagina.sinQuery ? 'SÍ (mal)' : 'no'} · al imprimir ${enLaPagina.conQuery ? 'sí' : 'NO (mal)'}`,
+  )
+
+  // ── LOS DESTACADOS DEL CV VAN AGRUPADOS, COMO EL PORTAFOLIO ────────────────
+  //
+  // Dos documentos del mismo trabajo contando la misma historia de dos formas
+  // distintas se lee como descuido. Y en un CV el orden ES el argumento: agrupado
+  // dice «hago las dos cosas», en lista dice «hice cinco cosas».
+  const gruposCV = !hayCV
+    ? []
+    : await mov.evaluate(() =>
+        [...document.querySelectorAll('#hoja .grupo-categoria')].map((h) =>
+          (h.textContent ?? '').trim(),
+        ),
+      )
+  const okGruposCV = !hayCV || gruposCV.length >= 1
+  if (hayCV && !okGruposCV) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'CV: destacados agrupados'.padEnd(22)} ${!hayCV ? '—  omitido' : okGruposCV ? 'OK ' : 'MAL'} [${gruposCV.join(' · ') || 'sin grupos'}]`,
+  )
+
   // ── LO QUE SE PRECARGA ES LO QUE SE PINTA ──────────────────────────────────
   //
   // Medido contra producción: el CV precargaba `jost-300`, que no pinta en ningún

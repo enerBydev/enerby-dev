@@ -202,7 +202,11 @@
         "/servicios": "a servicios",
         "/recursos": "a recursos"
       },
-      "cursos": "Cursos y certificaciones"
+      "cursos": "Cursos y certificaciones",
+      "categorias": {
+        "software": "Desarrollo de software",
+        "web": "Desarrollo web"
+      }
     },
     "cursos": []
   },
@@ -409,7 +413,11 @@
         "/servicios": "to services",
         "/recursos": "to resources"
       },
-      "cursos": "Courses and certifications"
+      "cursos": "Courses and certifications",
+      "categorias": {
+        "software": "Software development",
+        "web": "Web development"
+      }
     },
     "cursos": []
   }
