@@ -34,6 +34,11 @@ export function esProyecto(x: unknown): x is Proyecto {
   if (!p.aporte.every((a) => typeof a === 'string' && a.trim())) return false
   if (!p.stack.every((t) => typeof t === 'string' && t.trim())) return false
   if (!['activo', 'entregado', 'archivado'].includes(p.estado as string)) return false
+  // La categoría es OBLIGATORIA. Hacerla opcional habría evitado tocar los datos,
+  // y a cambio dejaría fichas sin agrupar apareciendo en ninguna de las dos
+  // secciones del portafolio — invisibles sin que nada fallara, que es la clase de
+  // silencio que este contrato existe para romper.
+  if (!['software', 'web'].includes(p.categoria as string)) return false
   if (p.repo !== undefined && typeof p.repo !== 'string') return false
   if (p.demo !== undefined && typeof p.demo !== 'string') return false
   return true

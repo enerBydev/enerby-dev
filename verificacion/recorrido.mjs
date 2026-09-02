@@ -401,6 +401,61 @@ for (const nombreMotor of MOTORES) {
   await mov.evaluate(() => window.scrollTo(0, 0))
   await mov.waitForTimeout(300)
 
+  // ── EL PORTAFOLIO AGRUPA DE VERDAD ─────────────────────────────────────────
+  //
+  // Sin esto no hay gate: la página seguiría compilando, desplegándose y sirviendo
+  // las mismas tarjetas sin una sola cabecera de grupo, y el recorrido —que solo
+  // comprueba `#contenido`— saldría verde. Un cambio de producto sin nada que
+  // pueda ponerse rojo es un cambio que se deshace solo en el siguiente refactor.
+  //
+  // Se afirma también que NO hay grupos vacíos: una cabecera sobre una lista sin
+  // piezas anuncia algo que no está, y es peor que no dividir.
+  await mov.setViewportSize({ width: 1280, height: 900 })
+  await mov.goto(`${BASE}/portafolio/`, { waitUntil: 'load' })
+  await mov.waitForSelector('#contenido')
+  await mov.waitForTimeout(500)
+  // Se compara contra los DATOS, no contra la página consigo misma.
+  //
+  // La primera versión afirmaba «la suma de los grupos es el total» y era una
+  // tautología: el total se contaba de la página, y en /portafolio todos esos
+  // enlaces están dentro de una sección, así que una pieza que se cae de los grupos
+  // desaparece de LOS DOS LADOS de la ecuación. Una revisión lo demostró añadiendo
+  // una categoría al tipo sin tocar la página: la pieza se caía del portafolio, del
+  // build y seguía anunciada en el sitemap, con las 145 pruebas y el recorrido en
+  // verde. Los duplicados pasaban igual.
+  //
+  // Comparar contra `content/proyectos.json` caza pérdida, duplicación y un `id`
+  // renombrado en una sola expresión, y quita la lista de categorías clavada aquí
+  // —que además estaba al revés: olvidar un grupo dejaba verde, y añadir uno bien
+  // ponía rojo hasta que alguien editara este archivo.
+  const esperados = new Set(listaProyectos.map((p) => `/proyectos/${p.slug}`))
+  const grupos = await mov.evaluate(() =>
+    [...document.querySelectorAll('section[id]')]
+      .map((s) => ({
+        id: s.id,
+        titulo: (s.querySelector('h2')?.textContent ?? '').trim(),
+        // Solo los enlaces: cada tarjeta es un <article> QUE CONTIENE un enlace.
+        piezas: [...s.querySelectorAll('a[href^="/proyectos/"]')].map((a) =>
+          (a.getAttribute('href') ?? '').replace(/\/$/, ''),
+        ),
+      }))
+      .filter((s) => s.piezas.length > 0),
+  )
+  const pintados = grupos.flatMap((g) => g.piezas)
+  const sobran = pintados.filter((h) => !esperados.has(h))
+  const faltan = [...esperados].filter((h) => !pintados.includes(h))
+  const duplicadas = new Set(pintados).size !== pintados.length
+  const okGrupos =
+    grupos.length >= 1 &&
+    grupos.every((g) => g.titulo.length > 0) &&
+    sobran.length === 0 &&
+    faltan.length === 0 &&
+    !duplicadas
+  if (!okGrupos) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'portafolio agrupado'.padEnd(22)} ${okGrupos ? 'OK ' : 'MAL'} ${grupos.map((g) => `${g.id}:${g.piezas.length}`).join(' ') || 'sin grupos'} de ${esperados.size} en los datos${faltan.length ? ` · FALTAN ${faltan.join(',')}` : ''}${sobran.length ? ` · SOBRAN ${sobran.join(',')}` : ''}${duplicadas ? ' · DUPLICADAS' : ''}`,
+  )
+
   // ── EL CV: ENLACES PULSABLES Y UNA SALIDA DE VERDAD ────────────────────────
   //
   // Dos defectos medidos en producción el 2026-09-01, los dos en la misma hoja.

@@ -7,6 +7,7 @@
 -->
 <script setup lang="ts">
 import { perfil } from '~/data/perfil'
+import type { CategoriaProyecto } from '~/data/proyectos'
 import { proyectos } from '~/data/proyectos'
 import { urlCanonica } from '~/data/rutas'
 
@@ -29,6 +30,49 @@ useHead({ link: [{ rel: 'canonical', href: urlCanonica('/portafolio') }] })
 // escrita a mano se queda vieja en cuanto se añade una pieza, y nadie lo nota.
 const enCurso = proyectos.filter((p) => p.estado === 'activo').length
 const entregados = proyectos.filter((p) => p.estado === 'entregado').length
+
+/**
+ * Las mitades del oficio, cada una con su rótulo.
+ *
+ * ═══ POR QUÉ UN `Record` Y NO UN ARRAY LITERAL ═══
+ *
+ * Porque un array no está atado al tipo. Con la primera versión —dos objetos
+ * escritos a mano— añadir una categoría a `CategoriaProyecto` sin tocar este
+ * archivo compilaba, pasaba las 145 pruebas y pasaba el recorrido… y las piezas de
+ * la categoría nueva **desaparecían de la página** mientras el contador seguía
+ * diciendo cuántas había. Medido por una revisión, y era exactamente el defecto que
+ * este archivo dice evitar.
+ *
+ * Con un `Record<CategoriaProyecto, …>` el compilador exige la entrada nueva y
+ * `just typecheck` se pone rojo en la línea que hay que editar. Eso no se rodea.
+ *
+ * El criterio vive en `CategoriaProyecto`, no aquí: ¿lo abre una persona en un
+ * navegador, o lo consume otro programa?
+ *
+ * Un grupo VACÍO no se pinta. Con cinco piezas el reparto sale desigual, y una
+ * cabecera de sección sobre una lista vacía es peor que no dividir: anuncia algo
+ * que no está. La categoría se edita desde el panel, así que el reparto puede
+ * cambiar sin tocar una línea de código.
+ */
+const ROTULOS: Record<CategoriaProyecto, { titulo: string; entradilla: string }> = {
+  software: {
+    titulo: 'Desarrollo de software',
+    entradilla:
+      'Servicios, herramientas y binarios. Lo que consume otro programa, el sistema o la red.',
+  },
+  web: {
+    titulo: 'Desarrollo web',
+    entradilla: 'Lo que una persona abre en un navegador.',
+  },
+}
+
+const grupos = (Object.keys(ROTULOS) as CategoriaProyecto[])
+  .map((clave) => ({
+    clave,
+    ...ROTULOS[clave],
+    piezas: proyectos.filter((p) => p.categoria === clave),
+  }))
+  .filter((g) => g.piezas.length > 0)
 </script>
 
 <template>
@@ -69,9 +113,15 @@ const entregados = proyectos.filter((p) => p.estado === 'entregado').length
       </Revelar>
     </section>
 
-    <Seccion clave="piezas" titulo="" titulo-oculto="Las piezas">
+    <!--
+      El `id` no es decoración: es lo que permite enlazar a un grupo concreto
+      («mira mi trabajo de backend» → /portafolio#software) y lo que el recorrido
+      usa para comprobar que la página agrupa de verdad.
+    -->
+    <Seccion v-for="g in grupos" :key="g.clave" :clave="g.clave" :id="g.clave" :titulo="g.titulo">
+      <p class="mb-6 max-w-2xl text-[0.95rem] leading-relaxed text-muted">{{ g.entradilla }}</p>
       <div class="grid gap-5 md:grid-cols-2">
-        <Revelar v-for="(p, i) in proyectos" :key="p.slug" :i="i % 2" class="h-full">
+        <Revelar v-for="(p, i) in g.piezas" :key="p.slug" :i="i % 2" class="h-full">
           <TarjetaProyecto :proyecto="p" />
         </Revelar>
       </div>

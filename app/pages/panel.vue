@@ -27,6 +27,7 @@
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { esProyecto } from '~/data/contrato-proyecto'
 import type { CV, Puesto } from '~/data/cv'
 import type { Proyecto } from '~/data/proyectos'
 
@@ -246,6 +247,7 @@ function proyectoNuevo(): Proyecto {
     aporte: [''],
     stack: [''],
     estado: 'activo',
+    categoria: 'software',
     anio: String(new Date().getFullYear()),
     clave: '',
   }
@@ -494,6 +496,19 @@ function recargar() {
               <span class="font-mono text-[0.7rem] text-azul">{{ String(i + 1).padStart(2, '0') }}</span>
               <span class="text-lg font-light">{{ p.nombre || '(sin nombre)' }}</span>
               <span class="font-mono text-[0.7rem] text-muted">{{ p.slug || 'sin-slug' }}</span>
+              <!--
+                Una ficha que no cumple el contrato NO se publica: el build se cae
+                antes. Pero el formulario la enseñaba idéntica a las demás —con los
+                campos que faltaban ya rellenos por defecto—, así que el problema
+                era invisible hasta pulsar Publicar y leer un error sobre un índice.
+                Marcarla es la misma doctrina del aviso de arriba: enseñar el
+                problema en vez de tragárselo.
+              -->
+              <span
+                v-if="!esProyecto(p)"
+                class="font-mono text-[0.66rem] uppercase tracking-[0.1em] text-[#E8A33D]"
+                title="Le falta algo obligatorio: el sitio no la publicaría"
+              >incompleta</span>
             </button>
             <div class="flex shrink-0 gap-1">
               <button type="button" class="mini" :disabled="i === 0" aria-label="Subir" @click="moverProyecto(i, -1)">↑</button>
@@ -522,6 +537,30 @@ function recargar() {
                   @click="p.estado = e"
                 >{{ e }}</button>
               </div>
+            </div>
+
+            <!--
+              El reparto del portafolio se decide AQUÍ, no en el código. Con pocas
+              piezas la división sale desigual, y eso es una decisión de contenido:
+              poder cambiarla desde el panel es lo que la vuelve reversible en cinco
+              segundos en vez de un cambio de código.
+            -->
+            <div class="flex flex-col gap-1.5">
+              <span class="etiqueta">categoría</span>
+              <div class="flex gap-2">
+                <button
+                  v-for="c in (['software', 'web'] as const)"
+                  :key="c"
+                  type="button"
+                  class="chip"
+                  :class="{ 'chip-activo': p.categoria === c }"
+                  @click="p.categoria = c"
+                >{{ c }}</button>
+              </div>
+              <span class="text-[0.78rem] leading-relaxed text-muted">
+                ¿Lo abre una persona en un navegador? <strong>web</strong>. ¿Lo consume otro
+                programa, el sistema o la red? <strong>software</strong> — aunque corra en la nube.
+              </span>
             </div>
 
             <PanelCampo v-model="p.resumen" etiqueta="resumen" area :filas="2" ayuda="Una línea. Es lo que se lee en la tarjeta." />

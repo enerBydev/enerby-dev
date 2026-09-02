@@ -59,6 +59,16 @@ function validarProyectos(lista: unknown): asserts lista is Proyecto[] {
         message: `${donde}.estado: activo, entregado o archivado`,
       })
     }
+    // Con mensaje propio, como los demás campos obligatorios. Sin él, una ficha sin
+    // categoría caía en el mensaje genérico de más abajo, que enumera tres causas
+    // —«qué hice», «stack», un enlace— y ninguna era la real: se mandaba a mirar
+    // donde no estaba el problema.
+    if (!['software', 'web'].includes((p as Proyecto).categoria)) {
+      throw createError({
+        statusCode: 400,
+        message: `${donde}.categoria: software o web`,
+      })
+    }
     if (!Array.isArray((p as Proyecto).aporte) || !Array.isArray((p as Proyecto).stack)) {
       throw createError({ statusCode: 400, message: `${donde}: aporte y stack deben ser listas` })
     }
