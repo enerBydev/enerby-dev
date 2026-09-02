@@ -10,6 +10,7 @@
 -->
 <script setup lang="ts">
 import { cvEs } from '~/data/cv'
+import { metaSocial } from '~/data/og'
 import { perfil } from '~/data/perfil'
 import { urlCanonica } from '~/data/rutas'
 
@@ -17,16 +18,19 @@ definePageMeta({ layout: 'hoja' })
 
 const descripcion = `Currículum de ${perfil.nombreCompleto}: ${cvEs.titular}. Disponible en PDF.`
 
-useSeoMeta({
-  title: 'CV',
-  description: descripcion,
-  ogTitle: `CV · ${perfil.nombre}`,
-  ogDescription: descripcion,
-  ogType: 'profile',
-  ogUrl: urlCanonica('/cv'),
-  ogImage: `${perfil.sitio}/og.png`,
-  twitterCard: 'summary_large_image',
-})
+useHead({ title: 'CV' })
+useSeoMeta(
+  metaSocial({
+    titulo: `CV · ${perfil.nombre}`,
+    descripcion,
+    ruta: '/cv',
+    tipo: 'profile',
+    idioma: 'es_MX',
+    // El mismo documento existe en inglés: decirlo deja que la plataforma —y el
+    // buscador— sepan que son dos caras de lo mismo y no dos páginas distintas.
+    idiomaAlterno: 'en_US',
+  }),
+)
 
 useHead({
   htmlAttrs: { lang: 'es' },

@@ -14,6 +14,7 @@
   artículos, un CMS es infraestructura que se administra a cambio de nada.
 -->
 <script setup lang="ts">
+import { metaSocial } from '~/data/og'
 import { perfil } from '~/data/perfil'
 import { urlCanonica } from '~/data/rutas'
 import { sitio } from '~/data/sitio'
@@ -28,16 +29,15 @@ if (!sitio.recursos.activo) {
 
 const descripcion = sitio.recursos.nota
 
-useSeoMeta({
-  title: 'Recursos',
-  description: descripcion,
-  ogTitle: `Recursos · ${perfil.alias}`,
-  ogDescription: descripcion,
-  ogType: 'website',
-  ogUrl: urlCanonica('/recursos'),
-  ogImage: `${perfil.sitio}/og.png`,
-  twitterCard: 'summary_large_image',
-})
+useHead({ title: 'Recursos' })
+useSeoMeta(
+  metaSocial({
+    titulo: 'Recursos · ' + perfil.alias,
+    descripcion,
+    ruta: '/recursos',
+    tipo: 'website',
+  }),
+)
 useHead({ link: [{ rel: 'canonical', href: urlCanonica('/recursos') }] })
 </script>
 

@@ -12,7 +12,7 @@ default:
     @just --list --unsorted
 
 # ── El gate ──────────────────────────────────────────────────────────────────────
-ci: instalar lint estilos typecheck probar secretos build telefono audit
+ci: instalar lint estilos typecheck probar secretos build telefono metadatos audit
 
 # ── Los verbos del gate ──────────────────────────────────────────────────────────
 
@@ -109,6 +109,17 @@ telefono:
     node verificacion/telefono.mjs
 
 # Vulnerabilidades de dependencias. Advisory a propósito: el '-' ignora el exit
+# Los metadatos sociales de cada página, sobre el HTML que se sirve.
+#
+# Va DESPUÉS de `build` porque lee `dist/`, y DENTRO del gate porque una vista
+# previa rota no falla: se ve mal, y solo en el sitio de otro. El enlace se pega en
+# LinkedIn o en WhatsApp, la tarjeta sale con el logotipo genérico, y no hay error
+# de consola ni 404 que mirar.
+#
+# Cuando se escribió, medía 68 problemas en 11 páginas.
+metadatos:
+    node verificacion/metadatos.mjs
+
 # code, así que una CVE nueva AVISA en el log en vez de tumbar el gate a las 3 AM.
 audit:
     -pnpm audit --audit-level moderate
