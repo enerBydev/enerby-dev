@@ -73,7 +73,7 @@ const etiquetaEstado: Record<Proyecto['estado'], string> = {
       <template v-else>
         <div class="reticula absolute inset-0" />
         <div class="absolute inset-0 flex items-center justify-center">
-          <span class="etiqueta etiqueta-señal text-[0.78rem]">{{ proyecto.clave }}</span>
+          <span translate="no" class="etiqueta etiqueta-señal text-[0.78rem]">{{ proyecto.clave }}</span>
         </div>
       </template>
     </div>
