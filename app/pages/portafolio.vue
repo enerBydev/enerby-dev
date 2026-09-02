@@ -7,6 +7,7 @@
 -->
 <script setup lang="ts">
 import { perfil } from '~/data/perfil'
+import type { CategoriaProyecto } from '~/data/proyectos'
 import { proyectos } from '~/data/proyectos'
 import { urlCanonica } from '~/data/rutas'
 
@@ -31,7 +32,19 @@ const enCurso = proyectos.filter((p) => p.estado === 'activo').length
 const entregados = proyectos.filter((p) => p.estado === 'entregado').length
 
 /**
- * Las dos mitades del oficio, cada una con su rótulo.
+ * Las mitades del oficio, cada una con su rótulo.
+ *
+ * ═══ POR QUÉ UN `Record` Y NO UN ARRAY LITERAL ═══
+ *
+ * Porque un array no está atado al tipo. Con la primera versión —dos objetos
+ * escritos a mano— añadir una categoría a `CategoriaProyecto` sin tocar este
+ * archivo compilaba, pasaba las 145 pruebas y pasaba el recorrido… y las piezas de
+ * la categoría nueva **desaparecían de la página** mientras el contador seguía
+ * diciendo cuántas había. Medido por una revisión, y era exactamente el defecto que
+ * este archivo dice evitar.
+ *
+ * Con un `Record<CategoriaProyecto, …>` el compilador exige la entrada nueva y
+ * `just typecheck` se pone rojo en la línea que hay que editar. Eso no se rodea.
  *
  * El criterio vive en `CategoriaProyecto`, no aquí: ¿lo abre una persona en un
  * navegador, o lo consume otro programa?
@@ -41,21 +54,25 @@ const entregados = proyectos.filter((p) => p.estado === 'entregado').length
  * que no está. La categoría se edita desde el panel, así que el reparto puede
  * cambiar sin tocar una línea de código.
  */
-const grupos = [
-  {
-    clave: 'software',
+const ROTULOS: Record<CategoriaProyecto, { titulo: string; entradilla: string }> = {
+  software: {
     titulo: 'Desarrollo de software',
     entradilla:
       'Servicios, herramientas y binarios. Lo que consume otro programa, el sistema o la red.',
-    piezas: proyectos.filter((p) => p.categoria === 'software'),
   },
-  {
-    clave: 'web',
+  web: {
     titulo: 'Desarrollo web',
     entradilla: 'Lo que una persona abre en un navegador.',
-    piezas: proyectos.filter((p) => p.categoria === 'web'),
   },
-].filter((g) => g.piezas.length > 0)
+}
+
+const grupos = (Object.keys(ROTULOS) as CategoriaProyecto[])
+  .map((clave) => ({
+    clave,
+    ...ROTULOS[clave],
+    piezas: proyectos.filter((p) => p.categoria === clave),
+  }))
+  .filter((g) => g.piezas.length > 0)
 </script>
 
 <template>

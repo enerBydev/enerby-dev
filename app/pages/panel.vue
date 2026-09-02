@@ -27,6 +27,7 @@
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { esProyecto } from '~/data/contrato-proyecto'
 import type { CV, Puesto } from '~/data/cv'
 import type { Proyecto } from '~/data/proyectos'
 
@@ -495,6 +496,19 @@ function recargar() {
               <span class="font-mono text-[0.7rem] text-azul">{{ String(i + 1).padStart(2, '0') }}</span>
               <span class="text-lg font-light">{{ p.nombre || '(sin nombre)' }}</span>
               <span class="font-mono text-[0.7rem] text-muted">{{ p.slug || 'sin-slug' }}</span>
+              <!--
+                Una ficha que no cumple el contrato NO se publica: el build se cae
+                antes. Pero el formulario la enseñaba idéntica a las demás —con los
+                campos que faltaban ya rellenos por defecto—, así que el problema
+                era invisible hasta pulsar Publicar y leer un error sobre un índice.
+                Marcarla es la misma doctrina del aviso de arriba: enseñar el
+                problema en vez de tragárselo.
+              -->
+              <span
+                v-if="!esProyecto(p)"
+                class="font-mono text-[0.66rem] uppercase tracking-[0.1em] text-[#E8A33D]"
+                title="Le falta algo obligatorio: el sitio no la publicaría"
+              >incompleta</span>
             </button>
             <div class="flex shrink-0 gap-1">
               <button type="button" class="mini" :disabled="i === 0" aria-label="Subir" @click="moverProyecto(i, -1)">↑</button>

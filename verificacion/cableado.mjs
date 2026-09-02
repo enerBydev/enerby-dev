@@ -873,11 +873,22 @@ for (const [comoRompe, parche] of [
   ['categoría inventada', { categoria: 'movil' }],
 ]) {
   const r = await publicar({ proyectos: [{ ...fichaBase, ...parche }], cv: cvSinDestacados })
+  const texto = await r.text()
   anota(
     `contrato: ${comoRompe}`,
     r.status === 400,
     `HTTP ${r.status} (400 esperado; un 503 significa que llegó al commit)`,
   )
+  // Y que el mensaje señale el CAMPO. Los de la categoría caían en el genérico, que
+  // enumera tres causas —«qué hice», «stack», un enlace— y ninguna era la real:
+  // mandaba a mirar donde no estaba el problema.
+  if (comoRompe.includes('categor')) {
+    anota(
+      `contrato: ${comoRompe} lo DICE`,
+      /categoria/.test(texto),
+      texto.replace(/\s+/g, ' ').slice(0, 90),
+    )
+  }
 }
 // El control: la misma ficha SIN romper pasa la validación y falla después, en el
 // commit, por no haber token de GitHub. Sin esto, un validador que rechazara todo

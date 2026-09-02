@@ -58,6 +58,14 @@ describe('esProyecto rechaza lo que debe', () => {
     // Hacerla opcional habría evitado tocar los datos, y a cambio dejaría fichas
     // sin agrupar: no aparecerían en ninguna de las dos secciones del portafolio,
     // invisibles sin que nada fallara.
+    //
+    // LO QUE ESTA PRUEBA NO ES: la defensa contra una categoría nueva. Los valores
+    // de abajo están escritos a mano, así que quien añada `'movil'` al tipo puede
+    // «arreglarla» borrando esa palabra de la lista, y si la llama de otro modo ni
+    // se dispara. Eso lo cubre el `Record<CategoriaProyecto, …>` de
+    // `app/pages/portafolio.vue`, que rompe el compilador en la línea que hay que
+    // editar. Esto es un badén, no la barrera — y conviene que quede escrito, para
+    // que nadie confíe en ello más de lo que aguanta.
     const { categoria: _, ...sinCategoria } = bueno
     assert.equal(esProyecto(sinCategoria), false, 'aceptó una ficha sin categoría')
     for (const mala of ['', 'Web', 'movil', 'SOFTWARE', 7, null, ['web']]) {
@@ -112,5 +120,35 @@ describe('esProyecto rechaza lo que debe', () => {
   it('acepta que falten los campos opcionales', () => {
     assert.ok(esProyecto({ ...bueno, repo: undefined, demo: undefined }))
     assert.ok(esProyecto({ ...bueno, repo: 'https://x', demo: 'https://y' }))
+  })
+})
+
+describe('el build no puede publicar un sitio más pobre en silencio', () => {
+  // Cloudflare Pages está git-conectado y ejecuta `pnpm run build`, NO `just ci`.
+  // Así que el CI en rojo no detiene el despliegue: son dos caminos distintos.
+  //
+  // Medido quitando `categoria` a las cinco fichas —el estado que produce un panel
+  // viejo publicando durante los dos minutos y medio de un despliegue: el build
+  // salía EXIT=0 con el portafolio vacío, `dist/proyectos/` sin generar, el sitemap
+  // sin una sola URL de proyecto, el CV sin destacados, y las cinco URL ya
+  // indexadas devolviendo 404 duro. Un sitio vacío publicándose sin que nada falle.
+  //
+  // Con el guardia: EXIT=1 y `dist/proyectos/` no se genera. Verificado ejecutando
+  // `pnpm run build` de verdad, que es literalmente lo que corre Pages.
+  const modulo = readFileSync(new URL('../app/data/proyectos.ts', import.meta.url), 'utf8')
+
+  it('se planta si alguna ficha se cae del contrato', () => {
+    assert.match(
+      modulo,
+      /if \(proyectos\.length !== proyectosCrudos\.length\)/,
+      'sin este guardia, un campo obligatorio nuevo vacía el sitio con el build en verde',
+    )
+    assert.match(modulo, /throw new Error/)
+  })
+
+  it('y el mensaje dice cuántas y dónde mirar', () => {
+    // Un «faltan datos» a secas obliga a adivinar cuál de las fichas y por qué.
+    assert.match(modulo, /no cumplen el contrato/)
+    assert.match(modulo, /just probar/)
   })
 })

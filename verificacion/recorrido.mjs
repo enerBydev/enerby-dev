@@ -414,28 +414,46 @@ for (const nombreMotor of MOTORES) {
   await mov.goto(`${BASE}/portafolio/`, { waitUntil: 'load' })
   await mov.waitForSelector('#contenido')
   await mov.waitForTimeout(500)
-  const grupos = await mov.evaluate(() => {
-    const secciones = [...document.querySelectorAll('section[id]')]
-      .filter((s) => ['software', 'web'].includes(s.id))
+  // Se compara contra los DATOS, no contra la página consigo misma.
+  //
+  // La primera versión afirmaba «la suma de los grupos es el total» y era una
+  // tautología: el total se contaba de la página, y en /portafolio todos esos
+  // enlaces están dentro de una sección, así que una pieza que se cae de los grupos
+  // desaparece de LOS DOS LADOS de la ecuación. Una revisión lo demostró añadiendo
+  // una categoría al tipo sin tocar la página: la pieza se caía del portafolio, del
+  // build y seguía anunciada en el sitemap, con las 145 pruebas y el recorrido en
+  // verde. Los duplicados pasaban igual.
+  //
+  // Comparar contra `content/proyectos.json` caza pérdida, duplicación y un `id`
+  // renombrado en una sola expresión, y quita la lista de categorías clavada aquí
+  // —que además estaba al revés: olvidar un grupo dejaba verde, y añadir uno bien
+  // ponía rojo hasta que alguien editara este archivo.
+  const esperados = new Set(listaProyectos.map((p) => `/proyectos/${p.slug}`))
+  const grupos = await mov.evaluate(() =>
+    [...document.querySelectorAll('section[id]')]
       .map((s) => ({
         id: s.id,
         titulo: (s.querySelector('h2')?.textContent ?? '').trim(),
-        // Solo los enlaces: cada tarjeta es un <article> QUE CONTIENE un enlace, así
-        // que contar los dos daba el doble (8 y 2 con cuatro y una pieza).
-        tarjetas: s.querySelectorAll('a[href^="/proyectos/"]').length,
+        // Solo los enlaces: cada tarjeta es un <article> QUE CONTIENE un enlace.
+        piezas: [...s.querySelectorAll('a[href^="/proyectos/"]')].map((a) =>
+          (a.getAttribute('href') ?? '').replace(/\/$/, ''),
+        ),
       }))
-    return {
-      secciones,
-      tarjetasTotales: document.querySelectorAll('a[href^="/proyectos/"]').length,
-    }
-  })
+      .filter((s) => s.piezas.length > 0),
+  )
+  const pintados = grupos.flatMap((g) => g.piezas)
+  const sobran = pintados.filter((h) => !esperados.has(h))
+  const faltan = [...esperados].filter((h) => !pintados.includes(h))
+  const duplicadas = new Set(pintados).size !== pintados.length
   const okGrupos =
-    grupos.secciones.length >= 1 &&
-    grupos.secciones.every((g) => g.titulo.length > 0 && g.tarjetas > 0) &&
-    grupos.secciones.reduce((n, g) => n + g.tarjetas, 0) === grupos.tarjetasTotales
+    grupos.length >= 1 &&
+    grupos.every((g) => g.titulo.length > 0) &&
+    sobran.length === 0 &&
+    faltan.length === 0 &&
+    !duplicadas
   if (!okGrupos) fallos++
   console.log(
-    `${nombreMotor.padEnd(8)} ${'portafolio agrupado'.padEnd(22)} ${okGrupos ? 'OK ' : 'MAL'} ${grupos.secciones.map((g) => `${g.id}:${g.tarjetas}`).join(' ') || 'sin grupos'} de ${grupos.tarjetasTotales} piezas`,
+    `${nombreMotor.padEnd(8)} ${'portafolio agrupado'.padEnd(22)} ${okGrupos ? 'OK ' : 'MAL'} ${grupos.map((g) => `${g.id}:${g.piezas.length}`).join(' ') || 'sin grupos'} de ${esperados.size} en los datos${faltan.length ? ` · FALTAN ${faltan.join(',')}` : ''}${sobran.length ? ` · SOBRAN ${sobran.join(',')}` : ''}${duplicadas ? ' · DUPLICADAS' : ''}`,
   )
 
   // ── EL CV: ENLACES PULSABLES Y UNA SALIDA DE VERDAD ────────────────────────
