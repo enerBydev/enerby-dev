@@ -82,10 +82,24 @@ probar:
     (( ${#archivos[@]} )) || { echo "probar: cero archivos de prueba; el gate no puede estar verde por vacío" >&2; exit 1; }
     node --test --experimental-strip-types "${archivos[@]}"
 
-# Escaneo de secretos. BLOQUEANTE, a diferencia de `audit` (methodOS ADR-0009: un
-# secreto filtrado no se arregla revocándolo después; una CVE nueva sí puede esperar).
+# Escaneo de secretos sobre TODO el historial (CODE-5). Bloqueante a propósito: una fuga no se
+# integra, punto (ADR-0009).
+#
+# LOCAL Y CI MIDEN LO MISMO, y esa es la única forma de que este verbo sirva de algo. Hasta el
+# 2026-09-06 escaneaba SIN `--config`, y eso tenía dos consecuencias:
+#
+#   1. Daba un veredicto DISTINTO al del CI sobre el mismo árbol. Medido en el mismo run de
+#      ClickUpCLI, con 22 segundos de diferencia: la acción compartida dijo «no leaks found» y
+#      `just secretos` dijo «leaks found: 1», tumbando la receta por una discrepancia de
+#      configuración, no por una fuga.
+#   2. Peor: sin `--config`, gitleaks lee el `.gitleaks.toml` DE ESTE MISMO REPO. Es el agujero
+#      que ADR-0009 cerró en la acción —el auditado configurando a su auditor— y que seguía
+#      abierto aquí: cuatro líneas bastaban para silenciar el escaneo local.
+#
+# `bin/gitleaks.toml` es una COPIA de la config del gate compartido, y el medidor comprueba que
+# no haya divergido de su fuente (CODE-5). Si diverge, sale ❌ y dice por qué.
 secretos:
-    gitleaks git --no-banner --redact
+    gitleaks git . --config bin/gitleaks.toml --no-banner --redact
 
 # Que el sitio compile de verdad, no solo que tipe. Un portafolio que no construye
 # no es un portafolio.
