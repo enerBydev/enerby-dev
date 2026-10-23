@@ -9,10 +9,18 @@
   recursos se enciende, aparece en los dos sitios a la vez o en ninguno.
 -->
 <script setup lang="ts">
+import { onMounted, ref } from 'vue'
 import { perfil } from '~/data/perfil'
 import { navegacion } from '~/data/sitio'
 
-const anio = 2026
+const anio = ref('')
+
+onMounted(() => {
+  anio.value = new Intl.DateTimeFormat('es-MX', {
+    timeZone: 'America/Mexico_City',
+    year: 'numeric',
+  }).format(new Date())
+})
 </script>
 
 <template>
@@ -58,7 +66,7 @@ const anio = 2026
       <div
         class="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-filete-suave pt-8 font-mono text-[0.7rem] tracking-wider text-muted"
       >
-        <span>© {{ anio }} {{ perfil.nombre }}</span>
+        <span>© {{ anio || '2026' }} {{ perfil.nombre }}</span>
         <span class="text-aqua">[x] / dev</span>
       </div>
     </div>
