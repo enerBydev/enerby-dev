@@ -78,7 +78,6 @@ useHead({ link: [{ rel: 'canonical', href: urlCanonica('/servicios') }] })
           v-for="(t, i) in [
             'No trabajo con clientes cautivos. El repositorio, el dominio y los accesos quedan a tu nombre desde el primer día, y documentados para que otra persona pueda continuar.',
             'No monto sitios sobre plantillas de mercado con quince plugins. Se rompen en la primera actualización y el arreglo cuesta más que haberlo hecho bien.',
-            'No prometo posiciones en buscadores. Hago lo que sí depende de mí —estructura, velocidad, accesibilidad, datos correctos— y eso se puede medir.',
             'No empiezo sin alcance escrito. Ni siquiera en proyectos pequeños: sobre todo en proyectos pequeños.',
           ]"
           :key="i"
