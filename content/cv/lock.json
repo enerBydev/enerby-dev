@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "algoritmo": "sha256",
+  "idiomaOrigen": "es",
+  "entradas": {
+    "33abf1c7fed0b03c1508aaf6eed216f8046d58b62111a4268c976b3a9efd431b": {
+      "unidad": "es.titular",
+      "hashEs": "33abf1c7fed0b03c1508aaf6eed216f8046d58b62111a4268c976b3a9efd431b",
+      "hashEn": "9565d4e750312cee35066312b1303423a563147a0007a3d7b484a6c00d0fb874",
+      "estado": "humano"
+    },
+    "5047455f1e312419ebba3e4b85e3d203a9dc674e78136df34cf056561b915ecb": {
+      "unidad": "es.resumen",
+      "hashEs": "5047455f1e312419ebba3e4b85e3d203a9dc674e78136df34cf056561b915ecb",
+      "hashEn": "1a3bf1582a90a3e51ab46c66ba96f1fa17f65565a1e88437c84277043ace2a44",
+      "estado": "humano"
+    },
+    "e5ed58f49d06dce2eb663d797217325e459e2e903d495e083a8eefce3b7a180b": {
+      "unidad": "es.destacados",
+      "hashEs": "e5ed58f49d06dce2eb663d797217325e459e2e903d495e083a8eefce3b7a180b",
+      "hashEn": "9fa48fa6a21b60ca8dcedccf4a0bf77eb1c78412e7aa77c09fa0b818141053ee",
+      "estado": "humano"
+    },
+    "d2697bcf0c910df11c2f7baf8ca70d161122cd171d692c9d27d0f1ab7e804397": {
+      "unidad": "es.experiencia",
+      "hashEs": "d2697bcf0c910df11c2f7baf8ca70d161122cd171d692c9d27d0f1ab7e804397",
+      "hashEn": "5efe90d8730da434f53ec852545e7848f39a2df51e3c5c6c35602829ebe6fec0",
+      "estado": "humano"
+    },
+    "50e25aff34415057234b89258a1802319bd83ad17a1b575f2a532cece36ea502": {
+      "unidad": "es.habilidades",
+      "hashEs": "50e25aff34415057234b89258a1802319bd83ad17a1b575f2a532cece36ea502",
+      "hashEn": "1e084686d5e2f0ab5e85d7208c95d6dd7c1e1507f53a162e88d26d3c19964f89",
+      "estado": "humano"
+    },
+    "e7ecb4363fc65368c2e30d276944fc1238cb702c3fcdfe66e386175151de7c7c": {
+      "unidad": "es.blandas",
+      "hashEs": "e7ecb4363fc65368c2e30d276944fc1238cb702c3fcdfe66e386175151de7c7c",
+      "hashEn": "25e3c283a9b6fd50dedfd0254bab9ee4c89017d89cc5d4a7015a435cbfb3d017",
+      "estado": "humano"
+    },
+    "52fd084be95b4edfe49076af9df855417d5f11944791c7394091e7fb91474538": {
+      "unidad": "es.formacion",
+      "hashEs": "52fd084be95b4edfe49076af9df855417d5f11944791c7394091e7fb91474538",
+      "hashEn": "df7bb0c2e5277c024d823304ced38ea51b1b82aaff93293e55d7b88a31099871",
+      "estado": "humano"
+    },
+    "1b9066227ede299fb2e8b83a33bd4dd867989ca26cac26bedeffc5c66a784627": {
+      "unidad": "es.idiomas",
+      "hashEs": "1b9066227ede299fb2e8b83a33bd4dd867989ca26cac26bedeffc5c66a784627",
+      "hashEn": "d3af2c807aa1848233491b3dd685a856db5fac75594966144b63760c0444462c",
+      "estado": "humano"
+    },
+    "e85b1b14259a614d0581c6382ce2555775c406bfc6d8f870feab57b27ec0e7bc": {
+      "unidad": "es.adicional",
+      "hashEs": "e85b1b14259a614d0581c6382ce2555775c406bfc6d8f870feab57b27ec0e7bc",
+      "hashEn": "50692d775767232fe52608dbb0d2a743032918667fd031ed3e06769175c406ec",
+      "estado": "humano"
+    },
+    "76f568ef46c795212816f662b78e78107e9307ffc7f9156598585eb879113783": {
+      "unidad": "es.etiquetas",
+      "hashEs": "76f568ef46c795212816f662b78e78107e9307ffc7f9156598585eb879113783",
+      "hashEn": "9310778f14bb3257d968424af1ce246ba8c2dbd305e591cd2cd5acf66d063374",
+      "estado": "humano"
+    },
+    "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945": {
+      "unidad": "es.cursos",
+      "hashEs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "hashEn": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "estado": "humano"
+    }
+  }
+}

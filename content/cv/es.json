@@ -1,0 +1,211 @@
+{
+  "codigo": "es",
+  "titular": "Desarrollador de Software Fullstack · especializado en backend con Rust",
+  "resumen": "Desarrollador de software con el peso en el backend, que aprende construyendo. Diseño, desarrollo y despliego proyectos reales con Rust y TypeScript, apoyándome en flujos de trabajo [...]",
+  "destacados": [
+    {
+      "slug": "nexus-ai-gateway",
+      "lineas": [
+        "Proxy en Rust que intercepta y enruta tráfico de APIs de LLM (Claude, OpenAI) hacia backends alternativos (NVIDIA NIM, Ollama, OpenRouter).",
+        "Transformación de peticiones, reintentos, circuit breaker y concurrencia acotada con streaming SSE."
+      ]
+    },
+    {
+      "slug": "nexus-beacon-receiver",
+      "lineas": [
+        "Microservicio serverless que recibe señales diarias de las instancias del gateway, las almacena en Cloudflare D1 y expone estadísticas agregadas de uso.",
+        "Worker en Rust compilado a WebAssembly: escalado automático y coste cero en reposo."
+      ]
+    },
+    {
+      "slug": "enerby-dev",
+      "lineas": [
+        "Portafolio propio en Nuxt 4 sobre Cloudflare Pages: trece rutas prerrenderizadas, identidad y sistema de iconos propios.",
+        "Un solo gate reproducible que el CI ejecuta en vez de repetir, con escaneo de secretos bloqueante."
+      ]
+    }
+  ],
+  "experiencia": [
+    {
+      "rol": "Desarrollador de Software Fullstack · especializado en backend con Rust",
+      "org": "enerBydev — Proyectos propios y trabajos por contrato",
+      "periodo": "ENE 2025 – Actualidad",
+      "lugar": "Nuevo Laredo, Tamaulipas (Remoto / Presencial)",
+      "puntos": [
+        "Desarrollo de servicios en el backend con Rust (Tokio, Axum), y de interfaces con Dioxus y TypeScript (Nuxt, Vue).",
+        "NEXUS-AI-Gateway: proxy en Rust que enruta tráfico de LLM hacia endpoints compatibles con OpenAI, con manejo de concurrencia por semáforos, streaming SSE y circuit breaker.",
+        "Despliegue y operación en Cloudflare (Pages, Workers, D1), Railway y Google Cloud, con pipelines reproducibles en local y en CI.",
+        "Diseño UI/UX, desarrollo web, branding y producción audiovisual."
+      ],
+      "tecnologias": "Rust · Tokio · Axum · Dioxus · TypeScript · Nuxt · Cloudflare · Google Cloud · Railway · Docker · Git · Linux"
+    },
+    {
+      "rol": "Técnico Instalador de Sistemas de Seguridad y Multimedia",
+      "org": "SeCe",
+      "periodo": "FEB 2023 – MAY 2024",
+      "lugar": "Nuevo Laredo, Tamaulipas",
+      "puntos": [
+        "Instalación y configuración de sistemas CCTV (análogo e IP), paneles de alarma y control de acceso en entornos residenciales y corporativos.",
+        "Diagnóstico y resolución de fallas técnicas en campo con multímetro y herramientas de red.",
+        "Lectura de planos eléctricos y manuales técnicos; atención directa a clientes y documentación de trabajos."
+      ]
+    },
+    {
+      "rol": "Gestor de Cobranza / Ejecutivo de Cobranza",
+      "org": "Financiera Independencia S.A.B. de C.V.",
+      "periodo": "19 JUL 2022 – 16 DIC 2022",
+      "lugar": "Nuevo Laredo, Tamaulipas",
+      "puntos": [
+        "Gestión de cartera vencida mediante plataformas internas de cobranza y sistemas CRM.",
+        "Negociación telefónica y cierre de acuerdos de pago bajo metas semanales de recuperación.",
+        "Registro y seguimiento de compromisos de pago; manejo de objeciones y técnicas de cierre."
+      ]
+    },
+    {
+      "rol": "Creador de Contenido / Community Manager / Emprendedor",
+      "org": "XLEAN (Proyecto propio)",
+      "periodo": "FEB 2018 – DIC 2022",
+      "lugar": "Nuevo Laredo, Tamaulipas",
+      "puntos": [
+        "Producción de contenido audiovisual (foto, vídeo, motion graphics) para redes sociales.",
+        "Gestión de comunidades digitales y análisis de métricas de interacción.",
+        "Estrategias de contenido, campañas de marketing digital e identidades visuales para clientes."
+      ]
+    },
+    {
+      "rol": "Diseñador Web · Capturista de Datos · Auxiliar de Bodega",
+      "org": "OverseasTrade",
+      "periodo": "03 FEB 2020 – 11 MAY 2020",
+      "lugar": "Nuevo Laredo, Tamaulipas",
+      "puntos": [
+        "Diseño y mantenimiento del sitio corporativo de una empresa de comercio internacional.",
+        "Captura, validación y organización de datos de inventario en sistemas digitales.",
+        "Apoyo operativo en bodega: recepción, clasificación y despacho de mercancía."
+      ]
+    },
+    {
+      "rol": "Maquilador",
+      "org": "Industrias Tri-Con de México · Prosegur",
+      "periodo": "25 NOV 2019 – 13 FEB 2020",
+      "lugar": "Nuevo Laredo, Tamaulipas",
+      "puntos": [
+        "Materialista de producción (Tri-Con): control y distribución de materiales e inventario físico en planta.",
+        "Guardia de seguridad privada (Prosegur): custodia, control de acceso y reporte de incidencias."
+      ]
+    }
+  ],
+  "habilidades": [
+    {
+      "titulo": "Desarrollo de software",
+      "lineas": [
+        "Rust · Python · C# · TypeScript · JavaScript · HTML/CSS · Bash",
+        "Tokio · Axum · Dioxus (Rust/WASM) · Vue · Nuxt · React · Angular",
+        "Claude API · OpenAI API · NVIDIA NIM · Ollama",
+        "Proxy servers · Streaming SSE · Circuit breaker · Concurrencia · APIs REST"
+      ]
+    },
+    {
+      "titulo": "Infraestructura y operación",
+      "lineas": [
+        "Cloudflare · Google Cloud · Railway · AWS",
+        "Docker · Podman · Nix · GitHub Actions · Git · SSH",
+        "Linux (Pop!_OS, Ubuntu, Ubuntu Server) · Bases de datos relacionales"
+      ]
+    },
+    {
+      "titulo": "Diseño digital",
+      "lineas": [
+        "Adobe Photoshop · Illustrator · Premiere Pro · After Effects · DaVinci Resolve · Affinity",
+        "UX/UI · Diseño responsive · Identidad visual y logotipos · Motion graphics",
+        "Diseño de tiendas en línea ·Landing Pages · WebApps · Legacy (WordPress · Elementor)"
+      ]
+    },
+    {
+      "titulo": "Sistemas técnicos",
+      "lineas": [
+        "CCTV análogo e IP · Paneles de alarma · Control de acceso · Sistemas AV",
+        "Mantenimiento preventivo y correctivo a sistemas de computo · Redes básicas",
+        "Diagnóstico de fallas · Multímetro · Lectura de planos eléctricos"
+      ]
+    }
+  ],
+  "blandas": [
+    "Adaptabilidad y aprendizaje rápido",
+    "Trabajo autónomo y bajo presión",
+    "Resolución de problemas técnicos",
+    "Atención al detalle y precisión",
+    "Comunicación efectiva con clientes",
+    "Gestión del tiempo y priorización",
+    "Orientación a resultados",
+    "Capacidad de negociación"
+  ],
+  "formacion": [
+    {
+      "titulo": "Licenciatura en Ingeniería en Desarrollo de Software",
+      "centro": "Universidad Abierta y a Distancia de México (UnADM) · En línea",
+      "periodo": "Proceso de admisión 2026",
+      "nota": "En proceso de admisión (convocatoria 2026); pendiente de resultados. Programa con validez oficial (SEP)."
+    },
+    {
+      "titulo": "Técnico Superior en Desarrollo de Negocios Area Mercadotecnia",
+      "centro": "Universidad Tecnológica de Nuevo Laredo (UTNLD)",
+      "periodo": "2015 – 2018 (trunca)",
+      "nota": "Estudios cursados sin titulación. Materias relevantes: mercadotecnia, publicidad, gestión comercial y emprendimiento."
+    },
+    {
+      "titulo": "PTB en Informática — Bachillerato Técnico",
+      "centro": "CONALEP Nuevo Laredo",
+      "periodo": "2012 – 2015",
+      "nota": "Concluido. Especialidad en programación, mantenimiento de equipos y redes básicas."
+    }
+  ],
+  "idiomas": [
+    "Español — nativo.",
+    "Inglés — lectura técnica avanzada, conversación en desarrollo."
+  ],
+  "adicional": [
+    {
+      "k": "Disponibilidad",
+      "v": "Inmediata"
+    },
+    {
+      "k": "Modalidad",
+      "v": "Remoto o presencial en Nuevo Laredo"
+    },
+    {
+      "k": "Esquemas",
+      "v": "Tiempo completo · Por proyectos"
+    }
+  ],
+  "etiquetas": {
+    "perfil": "Perfil profesional",
+    "destacados": "Proyectos destacados",
+    "experiencia": "Experiencia laboral",
+    "habilidades": "Habilidades técnicas",
+    "blandas": "Habilidades blandas",
+    "formacion": "Formación académica",
+    "idiomas": "Idiomas",
+    "adicional": "Información adicional",
+    "stack": "Stack",
+    "descargar": "Descargar PDF",
+    "volver": "volver al portafolio",
+    "otroIdioma": "English",
+    "otroIdiomaRuta": "/cv/en",
+    "verboVolver": "volver",
+    "nombresVolver": {
+      "proyecto": "al proyecto",
+      "cv": "al CV",
+      "/": "al inicio",
+      "/portafolio": "al portafolio",
+      "/contratame": "a contrátame",
+      "/servicios": "a servicios",
+      "/recursos": "a recursos"
+    },
+    "cursos": "Cursos y certificaciones",
+    "categorias": {
+      "software": "Desarrollo de software",
+      "web": "Desarrollo web"
+    }
+  },
+  "cursos": []
+}
