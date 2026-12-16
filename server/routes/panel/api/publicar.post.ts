@@ -9,6 +9,12 @@
 import { esProyecto } from '../../../../app/data/contrato-proyecto'
 import type { CV } from '../../../../app/data/cv'
 import { cvEn, cvEs } from '../../../../app/data/cv'
+import {
+  cargarCV,
+  leerParDeIdiomasCV,
+  problemasDeParejaCV,
+  serializarAgregadoCV,
+} from '../../../../app/data/cv-esquema'
 import type { Proyecto } from '../../../../app/data/proyectos'
 import { proyectos as proyectosPublicados } from '../../../../app/data/proyectos'
 
@@ -100,120 +106,28 @@ function validarProyectos(lista: unknown): asserts lista is Proyecto[] {
   }
 }
 
+/**
+ * El CV del cuerpo: exactamente { es, en }, y los dos cumpliendo el contrato.
+ *
+ * Exactamente, porque el agregado derivado también lo es: una clave de primer
+ * nivel que no sea un idioma se perdería al regenerarlo, y un idioma ausente se
+ * borraría del repositorio. Un cuerpo con solo ES no borra EN: se rechaza.
+ *
+ * La forma la decide el MISMO validador que usa la app al cargar (`cargarCV`),
+ * no una copia más floja escrita aquí: dos validadores para un mismo dato es cómo
+ * el panel acababa aceptando lo que el sitio luego no podía pintar.
+ */
 function validarCV(cv: unknown): asserts cv is { es: CV; en: CV } {
-  const c = cv as { es?: CV; en?: CV }
-  for (const idioma of ['es', 'en'] as const) {
-    const v = c?.[idioma]
-    if (!v || typeof v.titular !== 'string' || typeof v.resumen !== 'string') {
-      throw createError({ statusCode: 400, message: `cv.${idioma}: faltan titular o resumen` })
-    }
-    if (!Array.isArray(v.experiencia) || !Array.isArray(v.formacion)) {
-      throw createError({
-        statusCode: 400,
-        message: `cv.${idioma}: experiencia y formación deben ser listas`,
-      })
-    }
-    // `destacados` se recorre más abajo para cruzarlo con los proyectos. Sin esta
-    // comprobación, un `destacados` que no fuera una lista de objetos con `slug`
-    // daba 500 en vez de 400 — medido con `{}`, `7` y `[null]`. Este repo tiene
-    // siete comprobaciones de cableado tituladas «400 esperado, NUNCA 500» para el
-    // formulario público; el panel tiene que llegar al mismo listón.
-    // `cursos` es opcional, pero si viene tiene que ser utilizable: la hoja lo
-    // recorre y pinta título, emisor y periodo. Un elemento a medias pintaría una
-    // fila con huecos en un documento que se manda a una candidatura.
-    // `etiquetas.categorias` es lo que rotula los grupos de destacados. Sin ella el
-    // prerender se cae con un 500 y Cloudflare Pages no publica — medido: cuatro
-    // errores y `dist/cv/index.html` sin generar. La hoja tiene un respaldo para
-    // que un `cv.json` viejo no tumbe el despliegue, y esto impide que uno nuevo
-    // salga a medias: son las dos mitades de que el esquema pueda cambiar en fases.
-    const cat = (v.etiquetas as { categorias?: Record<string, unknown> } | undefined)?.categorias
-    if (
-      cat !== undefined &&
-      (typeof cat !== 'object' ||
-        cat === null ||
-        !['software', 'web'].every((k) => typeof cat[k] === 'string' && (cat[k] as string).trim()))
-    ) {
-      throw createError({
-        statusCode: 400,
-        message: `cv.${idioma}.etiquetas.categorias: hacen falta «software» y «web», con texto`,
-      })
-    }
-
-    if (v.cursos !== undefined) {
-      const incompleto = (c: unknown) => {
-        if (!c || typeof c !== 'object') return true
-        const campos = c as Record<string, unknown>
-        if (
-          !['titulo', 'emisor', 'periodo'].every(
-            (k) => typeof campos[k] === 'string' && (campos[k] as string).trim(),
-          )
-        ) {
-          return true
-        }
-        // `credencial` es opcional, pero si viene tiene que ser texto: la hoja la
-        // mete en un `href`, y un número o un objeto ahí produce un enlace roto en
-        // el CV publicado. Es el mismo motivo por el que `esProyecto` mira `repo`.
-        return campos.credencial !== undefined && typeof campos.credencial !== 'string'
-      }
-      const malos = !Array.isArray(v.cursos)
-        ? 'no es una lista'
-        : v.cursos.some(incompleto)
-          ? 'tiene alguno sin título, emisor o periodo'
-          : ''
-      if (malos) {
-        throw createError({
-          statusCode: 400,
-          message: `cv.${idioma}.cursos: ${malos}`,
-        })
-      }
-    }
-    if (
-      !Array.isArray(v.destacados) ||
-      !v.destacados.every(
-        (d) => d && typeof d === 'object' && typeof (d as { slug?: unknown }).slug === 'string',
-      )
-    ) {
-      throw createError({
-        statusCode: 400,
-        message: `cv.${idioma}: destacados debe ser una lista de objetos con «slug»`,
-      })
-    }
-
-    // ── Y EL MISMO LISTÓN QUE SE LE PUSO A `cursos` ──────────────────────────
-    //
-    // La asimetría era lo que dolía: a `cursos` se le exigió no estar «a medias»
-    // con el argumento de que una fila con huecos en un documento que se manda a
-    // una candidatura es inaceptable — y no se le exigió lo mismo a lo que el panel
-    // acababa de poner detrás de un botón. «+ Destacado» siembra `lineas: ['']`, así
-    // que publicar sin escribir la prosa pintaba una viñeta vacía en el CV.
-    const sinProsa = v.destacados.find(
-      (d) =>
-        !Array.isArray((d as { lineas?: unknown }).lineas) ||
-        (d as { lineas: unknown[] }).lineas.length === 0 ||
-        (d as { lineas: unknown[] }).lineas.some((l) => typeof l !== 'string' || !l.trim()),
-    )
-    if (sinProsa) {
-      throw createError({
-        statusCode: 400,
-        message:
-          `cv.${idioma}: el destacado «${(sinProsa as { slug: string }).slug}» no tiene sus ` +
-          `líneas escritas. Un destacado sin prosa sale como una viñeta vacía.`,
-      })
-    }
-
-    // Un slug repetido pinta el proyecto DOS VECES en el CV. `validarProyectos` ya
-    // hace esta misma comprobación con los slugs de proyecto, y por el mismo motivo.
-    const vistos = new Set<string>()
-    for (const d of v.destacados) {
-      const slug = (d as { slug: string }).slug
-      if (vistos.has(slug)) {
-        throw createError({
-          statusCode: 400,
-          message: `cv.${idioma}: el destacado «${slug}» está repetido`,
-        })
-      }
-      vistos.add(slug)
-    }
+  const par = leerParDeIdiomasCV(cv)
+  if (!par.ok) throw createError({ statusCode: 400, message: par.mensaje })
+  const resultado = cargarCV({ es: par.es, en: par.en })
+  if (!resultado.ok) {
+    throw createError({
+      statusCode: 400,
+      message:
+        'cv: no cumple el contrato. ' +
+        resultado.errores.map((e) => `${e.codigo} en ${e.ruta}: ${e.mensaje}`).join(' · '),
+    })
   }
 }
 
@@ -252,23 +166,9 @@ function validarCV(cv: unknown): asserts cv is { es: CV; en: CV } {
  * puede diferir es qué se destaca ni cuántos cursos hay.
  */
 function validarParejaDeIdiomas(cv: { es: CV; en: CV }): void {
-  const slugsEs = cv.es.destacados.map((d) => d.slug)
-  const slugsEn = cv.en.destacados.map((d) => d.slug)
-  if (slugsEs.length !== slugsEn.length || slugsEs.some((s, i) => s !== slugsEn[i])) {
-    throw createError({
-      statusCode: 400,
-      message:
-        `Los dos idiomas destacan proyectos distintos: ES [${slugsEs.join(', ')}] · ` +
-        `EN [${slugsEn.join(', ')}]. Son el mismo CV traducido, no dos CV.`,
-    })
-  }
-  if ((cv.es.cursos ?? []).length !== (cv.en.cursos ?? []).length) {
-    throw createError({
-      statusCode: 400,
-      message:
-        `Los dos idiomas tienen distinto número de cursos: ES ${(cv.es.cursos ?? []).length} · ` +
-        `EN ${(cv.en.cursos ?? []).length}.`,
-    })
+  const problemas = problemasDeParejaCV(cv)
+  if (problemas.length > 0) {
+    throw createError({ statusCode: 400, message: problemas.join(' ') })
   }
 }
 
@@ -313,7 +213,18 @@ export default defineEventHandler(async (evento) => {
   if (cuerpo.cv) {
     validarCV(cuerpo.cv)
     validarParejaDeIdiomas(cuerpo.cv)
-    archivos.push({ ruta: 'content/cv.json', texto: `${JSON.stringify(cuerpo.cv, null, 2)}\n` })
+    // Los dos idiomas y el agregado, EN EL MISMO COMMIT. Escribir solo el
+    // agregado (o solo un idioma) separa las fuentes de su derivado, y el
+    // siguiente `verificar` lo denuncia; escribirlos juntos no puede quedar a
+    // medias.
+    archivos.push(
+      { ruta: 'content/cv/es.json', texto: `${JSON.stringify(cuerpo.cv.es, null, 2)}\n` },
+      { ruta: 'content/cv/en.json', texto: `${JSON.stringify(cuerpo.cv.en, null, 2)}\n` },
+      // El agregado es EXACTAMENTE {es,en}, con la misma serialización que usa
+      // `verificacion/cv-datos.ts`: una sola definición para no divergir en un
+      // espacio ni en el orden de claves.
+      { ruta: 'content/cv.json', texto: serializarAgregadoCV(cuerpo.cv.es, cuerpo.cv.en) },
+    )
   }
 
   if (archivos.length === 0) {

@@ -92,9 +92,11 @@ contenido por no entenderlo es peor que enseñarlo roto. Una clave desconocida e
 `app/data/cv.ts` carga los dos archivos, los valida con `cargarCV` y exporta:
 
 - `cvEs`, `cvEn`: los documentos validados.
-- `cvCrudo`: el **agregado crudo tal cual** (`content/cv.json`), que es lo que
-  sirve `/panel/api/contenido` al panel. No se reconstruye: una reconstrucción
-  `{ es, en }` borraría cualquier clave de primer nivel que no esté en esa lista.
+- `cvCrudo`: los **dos documentos crudos por archivo** (`{ es, en }` tal como
+  están en `content/cv/es.json` y `en.json`), que es lo que sirve
+  `/panel/api/contenido` al panel. No se reconstruyen campo a campo: una
+  reconstrucción borraría cualquier clave que el formulario no conozca.
+  (Antes de CV-04 era el agregado; el agregado ya no lo lee el panel.)
 
 Si falta un archivo o no cumple el contrato, la carga lanza un error con todos los
 defectos juntos y el build falla. No hay un CV a medias que prerrenderizar.
@@ -106,14 +108,13 @@ Mientras dure:
 1. `content/cv.json` sigue existiendo y es exactamente `{ es, en }`.
 2. Los consumidores no migrados (panel, hoja, páginas, endpoint de publicación)
    siguen leyendo el agregado. Migrarlos es **CV-04**.
-3. Si el panel publica, escribe SOLO `content/cv.json` (eso es `server/`, fuera de
-   este issue). El agregado se separa de los idiomas y la prueba de igualdad se
-   pone roja: no hay silencio. Se resuelve trayendo el cambio a los idiomas con
-   `dividir --forzar` tras revisar el diff, o al revés con `agregar` si el cambio
-   estaba en los idiomas.
-4. La ventana se cierra en CV-04/CV-05, cuando el panel escriba los dos archivos.
-   Entonces `content/cv.json` se retira y `cvCrudo` pasa a ser `{ es, en }` de los
-   divididos.
+3. ~~Si el panel publica, escribe SOLO `content/cv.json`.~~ **Desde CV-04** el
+   panel escribe `content/cv/es.json`, `content/cv/en.json` y el agregado exacto
+   `{ es, en }`, los tres en el mismo commit. Si el agregado y los idiomas se
+   separan, la prueba de igualdad se pone roja: no hay silencio.
+4. La ventana se cierra cuando se retire `content/cv.json`. CV-04 ya migró app,
+   hoja, páginas y panel; `verificacion/recorrido.mjs` todavía lo lee, y lo migra
+   INFRA-01 en paralelo. Hasta entonces el agregado se mantiene exacto.
 
 ---
 
@@ -223,7 +224,7 @@ verdad se edita.
 | Comando | Exit |
 |---|---|
 | `pnpm install --frozen-lockfile` (para tener node_modules) | 0 |
-| `node --test --experimental-strip-types pruebas/cv*.test.ts` | 0 (53 pruebas) |
+| `node --test --experimental-strip-types pruebas/cv*.test.ts` | 0 (36 pruebas de CV: 21 de `cv-contrato` + 15 de `cv.test`; el glob también arrastra `cv-workflow`, ajeno a este issue) |
 | `pnpm exec vue-tsc --build --force` | 0 |
 | `nix develop -c just ci` | 0 |
 | `git diff --check` | 0 |

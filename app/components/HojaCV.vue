@@ -148,7 +148,7 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
         <h1>{{ contactoCV.nombre }}</h1>
         <p class="hoja-titular">{{ cv.titular }}</p>
         <p class="hoja-contacto">
-          <span>{{ contactoCV.ubicacion }}</span>
+          <span>{{ contactoCV.ubicacion[cv.codigo] }}</span>
           <span class="sep">|</span>
           <a :href="`mailto:${contactoCV.email}`">{{ contactoCV.email }}</a>
           <!--

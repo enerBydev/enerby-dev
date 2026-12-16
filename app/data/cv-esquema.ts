@@ -682,3 +682,161 @@ export function unidadesDeIdioma(cv: CV, codigo: CodigoIdioma): { ruta: string; 
     .filter(([clave]) => clave !== 'codigo')
     .map(([clave, valor]) => ({ ruta: `${codigo}.${clave}`, valor }))
 }
+
+/**
+ * El par `{ es, en }` del cuerpo que manda el panel, o el motivo del rechazo.
+ *
+ * La regla no es formalismo: publicar escribe los dos archivos y regenera el
+ * agregado. Un cuerpo con SOLO `es` se interpretaría como «`en` ya no existe» y
+ * lo borraría del repositorio; una clave de primer nivel que no sea un idioma se
+ * perdería al regenerar el agregado exacto. Se rechaza antes de escribir nada.
+ *
+ * Vive aquí, y no en el endpoint, para poder probarla sin levantar el worker.
+ */
+export function leerParDeIdiomasCV(
+  cv: unknown,
+): { ok: true; es: unknown; en: unknown } | { ok: false; mensaje: string } {
+  if (!cv || typeof cv !== 'object' || Array.isArray(cv)) {
+    return { ok: false, mensaje: 'cv: debe ser un objeto { es, en }' }
+  }
+  const claves = Object.keys(cv)
+  if (claves.length !== 2 || !claves.includes('es') || !claves.includes('en')) {
+    return {
+      ok: false,
+      mensaje:
+        `cv: debe ser exactamente { es, en }; llegó [${claves.join(', ')}]. ` +
+        'Publicar un solo idioma borraría el otro.',
+    }
+  }
+  const { es, en } = cv as { es: unknown; en: unknown }
+  return { ok: true, es, en }
+}
+
+/**
+ * Lo que un idioma no puede ver por sí solo: que ES y EN cuenten LO MISMO.
+ *
+ * El editor del panel cuelga de `cv[idioma]`, así que añadir un destacado en la
+ * pestaña ES no lo añade en EN. El esquema valida cada documento por separado y
+ * los dos pueden ser perfectos y contar historias distintas: un CV español con
+ * un proyecto y uno inglés sin él. Solo la ESTRUCTURA se compara; la prosa es
+ * por idioma y debe diferir.
+ *
+ * Devuelve los problemas; vacío significa emparejados.
+ */
+export function problemasDeParejaCV(cv: { es: CV; en: CV }): string[] {
+  const problemas: string[] = []
+  const slugsEs = cv.es.destacados.map((d) => d.slug)
+  const slugsEn = cv.en.destacados.map((d) => d.slug)
+  if (slugsEs.length !== slugsEn.length || slugsEs.some((s, i) => s !== slugsEn[i])) {
+    problemas.push(
+      `Los dos idiomas destacan proyectos distintos: ES [${slugsEs.join(', ')}] · ` +
+        `EN [${slugsEn.join(', ')}]. Son el mismo CV traducido, no dos CV.`,
+    )
+  }
+  if ((cv.es.cursos ?? []).length !== (cv.en.cursos ?? []).length) {
+    problemas.push(
+      `Los dos idiomas tienen distinto número de cursos: ES ${(cv.es.cursos ?? []).length} · ` +
+        `EN ${(cv.en.cursos ?? []).length}.`,
+    )
+  }
+  return problemas
+}
+
+/**
+ * El texto EXACTO del agregado de compatibilidad `{ es, en }`.
+ *
+ * Una sola definición para quien lo escribe (el script de mantenimiento y el
+ * panel al publicar) y para quien lo compara (la prueba de contrato): si cada uno
+ * serializara a su manera, una diferencia de espacios se leería como contenido
+ * distinto.
+ */
+export function serializarAgregadoCV(es: unknown, en: unknown): string {
+  return `${JSON.stringify({ es, en }, null, 2)}\n`
+}
+
+/**
+ * Compara los locks con los hashes OBSERVADOS en los dos idiomas.
+ *
+ * No es el pipeline incremental de CV-15: solo detecta que el lock quedó
+ * desfasado respecto a los archivos. Un lock estructuralmente válido pero viejo
+ * es peor que ninguno, porque declara traducciones que ya no cubren el texto
+ * actual. Devuelve la lista de problemas; vacía significa vigente.
+ */
+export async function problemasDeLocksCV(
+  es: CV,
+  en: CV,
+  lock: unknown,
+  traduccion: unknown,
+): Promise<string[]> {
+  const problemas: string[] = []
+  const observado = new Map<string, { hashEs: string; hashEn: string }>()
+  const unidadesEn = new Map(
+    unidadesDeIdioma(en, 'en').map((u) => [u.ruta.slice('en.'.length), u.valor]),
+  )
+  for (const unidad of unidadesDeIdioma(es, 'es')) {
+    const clave = unidad.ruta.slice('es.'.length)
+    observado.set(unidad.ruta, {
+      hashEs: await hashUnidad(unidad.valor),
+      hashEn: await hashUnidad(unidadesEn.has(clave) ? unidadesEn.get(clave) : null),
+    })
+  }
+
+  const entradasDe = (valor: unknown): Record<string, unknown> => {
+    if (!valor || typeof valor !== 'object') return {}
+    const entradas = (valor as { entradas?: unknown }).entradas
+    if (!entradas || typeof entradas !== 'object' || Array.isArray(entradas)) return {}
+    return entradas as Record<string, unknown>
+  }
+
+  const revisar = (
+    nombre: string,
+    valor: unknown,
+  ): Map<string, { hashEs: unknown; hashEn: unknown }> => {
+    const porUnidad = new Map<string, { hashEs: unknown; hashEn: unknown }>()
+    for (const [clave, cruda] of Object.entries(entradasDe(valor))) {
+      if (!cruda || typeof cruda !== 'object') {
+        problemas.push(`${nombre}: la entrada ${clave.slice(0, 8)}… no es un objeto`)
+        continue
+      }
+      const entrada = cruda as { unidad?: unknown; hashEs?: unknown; hashEn?: unknown }
+      const unidad = entrada.unidad
+      if (typeof unidad !== 'string') {
+        problemas.push(`${nombre}: la entrada ${clave.slice(0, 8)}… no declara unidad`)
+        continue
+      }
+      if (porUnidad.has(unidad)) {
+        problemas.push(`${nombre}: la unidad «${unidad}» está repetida`)
+      }
+      porUnidad.set(unidad, { hashEs: entrada.hashEs, hashEn: entrada.hashEn })
+      const actual = observado.get(unidad)
+      if (!actual) {
+        problemas.push(`${nombre}: sobra «${unidad}», que ya no existe en el CV`)
+        continue
+      }
+      if (entrada.hashEs !== actual.hashEs) {
+        problemas.push(`${nombre}: «${unidad}» cambió en ES; el lock guarda otro hash`)
+      }
+      if (entrada.hashEn !== actual.hashEn) {
+        problemas.push(`${nombre}: «${unidad}» cambió en EN; el lock guarda otro hash`)
+      }
+    }
+    for (const unidad of observado.keys()) {
+      if (!porUnidad.has(unidad)) problemas.push(`${nombre}: falta «${unidad}»`)
+    }
+    return porUnidad
+  }
+
+  const enLock = revisar('lock.json', lock)
+  const enTraduccion = revisar('traduccion.lock.json', traduccion)
+
+  // Los dos archivos reparten responsabilidades, pero cubren las MISMAS entradas
+  // con los mismos hashes: si divergen, uno de los dos miente.
+  for (const [unidad, a] of enLock) {
+    const b = enTraduccion.get(unidad)
+    if (b && (a.hashEs !== b.hashEs || a.hashEn !== b.hashEn)) {
+      problemas.push(`los dos locks no coinciden en «${unidad}»`)
+    }
+  }
+
+  return problemas
+}
