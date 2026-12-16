@@ -13,7 +13,15 @@
  */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, describe, it } from 'node:test'
@@ -49,7 +57,10 @@ const clavesDe = (cv: unknown): string[] =>
     .map((u) => claveUnidad(u.contexto, u.texto))
     .sort()
 
-const directorio = mkdtempSync(join(tmpdir(), 'cv-traduccion-'))
+// Dentro del repositorio (build/ está ignorado) porque el CLI solo escribe en su
+// workspace; fuera de él la salida se rechaza a propósito.
+mkdirSync(join(raizRuta, 'build'), { recursive: true })
+const directorio = mkdtempSync(join(raizRuta, 'build', 'cv-traduccion-'))
 after(() => rmSync(directorio, { recursive: true, force: true }))
 
 interface RespuestaCLI {
@@ -233,11 +244,17 @@ describe('el mock', () => {
     await assert.rejects(traductor.traducir(unidad), esError('CV_TRAD_FIXTURE_INCOHERENTE'))
   })
 
-  it('el mock no se construye en producción', () => {
-    assert.throws(
-      () => crearTraductorMock({ entorno: 'production' }),
-      esError('CV_TRAD_MOCK_EN_PRODUCCION'),
-    )
+  it('el mock no se construye en producción, con cualquier grafía', () => {
+    for (const entorno of ['production', 'PRODUCTION', ' Production ', 'prod', 'PROD']) {
+      assert.throws(
+        () => crearTraductorMock({ entorno }),
+        esError('CV_TRAD_MOCK_EN_PRODUCCION'),
+        entorno,
+      )
+    }
+    for (const entorno of ['test', 'development', '']) {
+      assert.doesNotThrow(() => crearTraductorMock({ entorno }), entorno)
+    }
   })
 
   it('el mock no publica', () => {
@@ -249,7 +266,10 @@ describe('el mock', () => {
 })
 
 describe('sin red', () => {
-  it('la capa de traducción no importa ni llama a nada de red', () => {
+  // ESCANEO ESTÁTICO de las fuentes, no aislamiento en ejecución: demuestra que
+  // el código no nombra APIs de red, no que el proceso no pueda abrir un socket.
+  // La prueba de ejecución sería `unshare -n`, que este sandbox no permite.
+  it('escaneo estático: la capa de traducción no nombra APIs de red', () => {
     const fuentes = [
       'app/cv/traduccion/tipos.ts',
       'app/cv/traduccion/hash.ts',
@@ -317,6 +337,57 @@ describe('el CLI', () => {
     assert.deepEqual(readFileSync(enReal), antes)
   })
 
+  it('un symlink que apunta a content/cv se rechaza y no cambia el EN real', () => {
+    const enReal = new URL('content/cv/en.json', raiz)
+    const antes = readFileSync(enReal)
+    const dir = mkdtempSync(join(raizRuta, 'build', 'cv-symlink-'))
+    try {
+      const enlace = join(dir, 'cv')
+      symlinkSync(new URL('content/cv', raiz), enlace)
+      const r = cli(['--proveedor', 'mock', '--salida', join(enlace, 'en.json')])
+      assert.equal(r.estado, 1, r.error)
+      assert.match(r.error, /CV_TRAD_RUTA_PROHIBIDA/)
+      assert.deepEqual(readFileSync(enReal), antes)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('un symlink roto en el camino se rechaza con nombre, no con ENOENT', () => {
+    const dir = mkdtempSync(join(raizRuta, 'build', 'cv-roto-'))
+    try {
+      const enlace = join(dir, 'roto')
+      symlinkSync(join(dir, 'no-existe'), enlace)
+      const r = cli(['--proveedor', 'mock', '--salida', join(enlace, 'en.json')])
+      assert.equal(r.estado, 1)
+      assert.match(r.error, /CV_TRAD_RUTA_PROHIBIDA/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+  it('un .. que sale del repositorio se rechaza', () => {
+    const r = cli(['--proveedor', 'mock', '--salida', 'build/cv/../../../fuera.json'])
+    assert.equal(r.estado, 1)
+    assert.match(r.error, /CV_TRAD_RUTA_PROHIBIDA/)
+  })
+
+  it('una salida absoluta fuera del repositorio se rechaza', () => {
+    const fuera = join(tmpdir(), 'cv-traduccion-fuera.json')
+    const r = cli(['--proveedor', 'mock', '--salida', fuera])
+    assert.equal(r.estado, 1)
+    assert.match(r.error, /CV_TRAD_RUTA_PROHIBIDA/)
+    assert.ok(!existsSync(fuera))
+  })
+
+  it('una salida absoluta a content/cv se rechaza y no toca el EN', () => {
+    const enReal = new URL('content/cv/en.json', raiz)
+    const antes = readFileSync(enReal)
+    const r = cli(['--proveedor', 'mock', '--salida', join(raizRuta, 'content/cv/en.json')])
+    assert.equal(r.estado, 1)
+    assert.match(r.error, /CV_TRAD_RUTA_PROHIBIDA/)
+    assert.deepEqual(readFileSync(enReal), antes)
+  })
+
   it('un proveedor desconocido falla y menciona CV-14', () => {
     const r = cli(['--proveedor', 'openai-compatible', '--salida', join(directorio, 'x.json')])
     assert.equal(r.estado, 1)
@@ -324,12 +395,14 @@ describe('el CLI', () => {
     assert.match(r.error, /CV-14/)
   })
 
-  it('en producción el mock se niega', () => {
-    const r = cli(['--proveedor', 'mock', '--salida', join(directorio, 'prod.json')], {
-      NODE_ENV: 'production',
-    })
-    assert.equal(r.estado, 1)
-    assert.match(r.error, /CV_TRAD_MOCK_EN_PRODUCCION/)
+  it('en producción el mock se niega, con cualquier grafía', () => {
+    for (const valor of ['production', 'PRODUCTION', 'prod']) {
+      const r = cli(['--proveedor', 'mock', '--salida', join(directorio, 'prod.json')], {
+        NODE_ENV: valor,
+      })
+      assert.equal(r.estado, 1, valor)
+      assert.match(r.error, /CV_TRAD_MOCK_EN_PRODUCCION/)
+    }
   })
 
   it('pedir publicar con el mock se niega', () => {

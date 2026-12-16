@@ -5,18 +5,24 @@
  *   node --experimental-strip-types verificacion/cv-traducir.mjs \
  *     --proveedor mock --salida build/cv/en.mock.json [--check] [--publicar]
  *
- * ═══ NUNCA ESCRIBE EL EN REAL ═══
+ * ═══ NUNCA ESCRIBE EL EN REAL (POR SU RUTA REAL) ═══
  *
- * La salida va a build/ o a un archivo destino, jamás a content/cv/. El guard no
- * es cosmético: content/cv/en.json es la traducción HUMANA que se publica, y un
- * mock que la pisara cambiaría el CV del sitio por texto de juguete. Se rechaza
- * cualquier ruta bajo content/cv, no solo ese archivo, porque el lock y el ES
- * viven al lado y también se pisarían.
+ * La salida vive dentro del repositorio, jamás bajo content/cv/. El guard no es
+ * cosmético: content/cv/en.json es la traducción HUMANA que se publica, y un mock
+ * que la pisara cambiaría el CV del sitio por texto de juguete.
+ *
+ * La comprobación es sobre la ruta REAL, no sobre el texto tecleado: con
+ * `ln -s content/cv build`, `--salida build/en.json` es léxicamente build/ pero
+ * escribe en content/cv/en.json. Por eso se resuelve el ancestro existente más
+ * profundo con realpath y solo entonces se compara. Queda el TOCTOU entre la
+ * comprobación y la escritura (ver el documento de CV-13).
  *
  * ═══ MOCK PROHIBIDO DONDE ENGAÑA ═══
  *
- * Con NODE_ENV=production o con --publicar, el mock no se construye (lo decide
- * app/cv/traduccion/mock.ts). El proveedor real OpenAI-compatible es CV-14.
+ * Con NODE_ENV=production (o su alias defensivo prod) o con --publicar, el mock
+ * no se construye (lo decide app/cv/traduccion/mock.ts). NODE_ENV lo controla
+ * quien lanza el proceso, así que es un aviso, no una frontera de seguridad:
+ * --publicar es la segunda barrera. El proveedor real es CV-14.
  *
  * ═══ --CHECK ═══
  *
@@ -24,8 +30,15 @@
  * existe. Es el modo del gate: demuestra que el archivo versionado/construido es
  * el que produce el código de hoy, no el de ayer.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, relative, resolve } from 'node:path'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs'
+import { basename, dirname, isAbsolute, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { crearTraductorMock, PROVEEDOR_MOCK } from '../app/cv/traduccion/mock.ts'
@@ -40,11 +53,11 @@ const USO = `uso: cv-traducir.mjs --proveedor <mock> --salida <ruta.json> [opcio
 
   --proveedor  traductor a usar. Hoy solo «mock» (el real es CV-14)
   --entrada    CV de origen (por defecto: content/cv/es.json)
-  --salida     archivo de destino; nunca bajo content/cv/ (por defecto no hay)
+  --salida     archivo de destino DENTRO del repositorio; nunca bajo content/cv/
   --check      no escribe: compara con --salida y falla si difiere
   --publicar   pide publicar; el mock se niega
 
-Entorno: NODE_ENV=production prohíbe el mock.
+Entorno: NODE_ENV=production (o prod) prohíbe el mock; --publicar también.
 `
 
 function salirConUso(mensaje) {
@@ -52,22 +65,87 @@ function salirConUso(mensaje) {
   process.exit(2)
 }
 
-/** La ruta de salida, comprobada contra las que no se pueden pisar. */
+/**
+ * Rechaza un enlace ROTO en la parte del camino que todavía no existe.
+ *
+ * \`realpath\` solo resuelve lo que existe: un enlace roto no aparece con
+ * \`existsSync\` y se colaría como un componente literal. Escribir a través de él
+ * hoy falla con ENOENT, pero si su destino se crea entre la comprobación y la
+ * escritura, redirige la escritura. Se rechaza con nombre en vez de confiar.
+ */
+function sinEnlacesRotos(ruta) {
+  let actual = ruta
+  while (!existsSync(actual)) {
+    let info = null
+    try {
+      info = lstatSync(actual)
+    } catch {
+      info = null
+    }
+    if (info?.isSymbolicLink()) {
+      throw new ErrorTraduccion(
+        'CV_TRAD_RUTA_PROHIBIDA',
+        `«${REL(actual)}» es un enlace roto: no se escribe a través de él`,
+      )
+    }
+    const padre = dirname(actual)
+    if (padre === actual) return
+    actual = padre
+  }
+}
+
+/**
+ * La ruta REAL de un destino que puede no existir todavía: se resuelve con
+ * realpath el ancestro existente más profundo y se le añade el resto literal.
+ * Así un enlace en cualquier componente del camino se resuelve también.
+ */
+function rutaReal(ruta) {
+  let actual = ruta
+  const resto = []
+  while (!existsSync(actual)) {
+    const padre = dirname(actual)
+    if (padre === actual) break
+    resto.unshift(basename(actual))
+    actual = padre
+  }
+  return resolve(realpathSync(actual), ...resto)
+}
+
+/** ¿`ruta` está DENTRO de `baseReal`? (La igualdad no cuenta: base es un directorio.) */
+function dentroDe(baseReal, ruta) {
+  const rel = relative(baseReal, ruta)
+  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
+}
+
+/**
+ * La ruta de salida, comprobada por su camino REAL contra las que no se pueden
+ * pisar. El texto tecleado no decide nada: `build/en.json` con `build` apuntando
+ * a content/cv es el EN real con otro nombre.
+ */
 function destinoSeguro(rutaEntrada, rutaSalida) {
-  const entrada = resolve(RAIZ, rutaEntrada)
-  const salida = resolve(RAIZ, rutaSalida)
-  const relativa = relative(RAIZ, salida)
+  const raizReal = realpathSync(RAIZ)
+  const cvReal = resolve(raizReal, 'content/cv')
+  const entrada = rutaReal(resolve(RAIZ, rutaEntrada))
+  sinEnlacesRotos(resolve(RAIZ, rutaSalida))
+  const salida = rutaReal(resolve(RAIZ, rutaSalida))
   if (salida === entrada) {
     throw new ErrorTraduccion(
       'CV_TRAD_RUTA_PROHIBIDA',
       `la salida no puede ser la entrada (${REL(salida)})`,
     )
   }
-  if (relativa === 'content/cv' || relativa.startsWith('content/cv/')) {
+  if (salida === cvReal || dentroDe(cvReal, salida)) {
     throw new ErrorTraduccion(
       'CV_TRAD_RUTA_PROHIBIDA',
-      `«${relativa}» está bajo content/cv/: el EN real es de una persona, no del mock; ` +
-        'usa build/ o un archivo destino',
+      `«${REL(salida)}» resuelve a content/cv/: el EN real es de una persona, no del mock; ` +
+        'usa build/',
+    )
+  }
+  if (!dentroDe(raizReal, salida)) {
+    throw new ErrorTraduccion(
+      'CV_TRAD_RUTA_PROHIBIDA',
+      `«${REL(salida)}» resuelve fuera del repositorio (${REL(raizReal)}); ` +
+        'la salida vive dentro del workspace del proyecto',
     )
   }
   return salida

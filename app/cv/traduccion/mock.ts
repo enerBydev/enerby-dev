@@ -18,9 +18,12 @@
  *
  * ═══ PROHIBIDO DONDE EL MOCK NO TIENE SENTIDO ═══
  *
- * En producción (NODE_ENV=production) o cuando se pide publicar, el mock no se
- * construye: un build de release con traducciones de juguete sería peor que no
- * tener traducción. El proveedor real es CV-14.
+ * En producción (NODE_ENV=production, o su alias defensivo prod en cualquier
+ * grafía: mayúsculas y espacios incluidos) o cuando se pide publicar, el mock no
+ * se construye: un build de release con traducciones de juguete sería peor que no
+ * tener traducción. NODE_ENV lo controla quien lanza el proceso, así que la
+ * guarda avisa pero no aísla; `publicar` es la segunda barrera, y la que no
+ * depende del entorno. El proveedor real es CV-14.
  */
 import { FIXTURES_MOCK } from './fixtures/mock.ts'
 import { hashUnidad } from './hash.ts'
@@ -50,13 +53,29 @@ export function entornoActual(): string | undefined {
   return global.process?.env?.NODE_ENV
 }
 
+/**
+ * Normaliza un entorno: sin espacios y en minúsculas.
+ *
+ * `prod` se acepta como alias DEFENSIVO, no porque exista: este repositorio no
+ * declara ningún entorno «prod». Una guarda que solo reconoce la grafía exacta se
+ * salta cambiando una mayúscula, y aquí ser amplio no cuesta nada porque el mock
+ * no debe correr en ningún despliegue.
+ */
+export function normalizarEntorno(valor: string | undefined): string | undefined {
+  const limpio = valor?.trim().toLowerCase()
+  return limpio === '' ? undefined : limpio
+}
+
+/** Los nombres de entorno que prohíben el mock. */
+export const ENTORNOS_PROHIBIDOS: ReadonlySet<string> = new Set(['production', 'prod'])
+
 /** Construye el mock, o falla si el entorno lo prohíbe. */
 export function crearTraductorMock(opciones: OpcionesMock = {}): Traductor {
-  const entorno = opciones.entorno ?? entornoActual()
-  if (entorno === 'production') {
+  const entorno = normalizarEntorno(opciones.entorno ?? entornoActual())
+  if (entorno !== undefined && ENTORNOS_PROHIBIDOS.has(entorno)) {
     throw new ErrorTraduccion(
       'CV_TRAD_MOCK_EN_PRODUCCION',
-      'el mock no se usa en producción; configura un proveedor real (CV-14)',
+      `el mock no se usa en producción (NODE_ENV=${entorno}); configura un proveedor real (CV-14)`,
     )
   }
   if (opciones.publicar === true) {
