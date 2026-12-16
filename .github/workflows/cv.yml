@@ -1,59 +1,33 @@
-# Regenera los PDF del CV cuando cambian sus datos.
+# CONGELADO durante la campaña LaTeX (CV-01).
 #
-# ═══ POR QUÉ AQUÍ Y NO EN EL BUILD DE CLOUDFLARE ═══
+# El pipeline anterior se disparaba en push a main y hacía git commit + git push
+# de public/cv/*.pdf. Durante la campaña eso es un segundo escritor sobre main,
+# justo la rama que solo debe moverse con el release aprobado (CV-22), y además
+# publicaría PDFs del generador viejo mientras se sustituye.
 #
-# Generar el PDF necesita un navegador, y la imagen de build de Pages no trae uno.
-# Instalarlo en cada despliegue añadiría medio minuto a TODOS los builds para algo
-# que solo hace falta cuando cambia el CV. Aquí se instala solo cuando toca.
+# Este archivo queda reducido a un verificador MANUAL y de SOLO LECTURA:
+#   - solo workflow_dispatch;
+#   - contents: read;
+#   - no commitea, no empuja y no abre PRs;
+#   - el resultado se sube como artefacto, no al repositorio.
 #
-# ═══ POR QUÉ NO SE MUERDE LA COLA ═══
+# La reescritura completa (PRs a develop, jobs separados de traducción,
+# compilación, verificación y artefactos) es CV-12. El workflow está además
+# deshabilitado en GitHub (disabled_manually, id 343502054).
 #
-# Este workflow escribe en public/cv/*.pdf, y solo se dispara con cambios en
-# content/cv.json y en la maquetación de la hoja. Su propia escritura no vuelve a
-# activarlo. Sin ese filtro sería un bucle infinito, que es el error clásico de los
-# workflows que escriben en su propio repositorio.
-name: CV
+# Se conservan los pasos de generación para poder inspeccionar a mano el estado
+# del pipeline viejo durante la transición.
+name: CV (congelado, solo lectura)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      # Todo lo que compone la hoja. Un filtro incompleto no da error: simplemente
-      # no dispara, y los PDF se quedan mintiendo para siempre.
-      #
-      # Ya pasó dos veces. La primera con `perfil.ts` y `cv.ts`, que alimentan la
-      # cabecera: cambiar la dirección de contacto dejaba los PDF con la vieja.
-      # La segunda con los PROYECTOS, y esa la dejó abierta el arreglo de la
-      # primera: la hoja saca nombre, año, repo y stack de los destacados desde
-      # `content/proyectos.json` (HojaCV.vue:101-108), y ese archivo no estaba
-      # aquí. Medido: el commit 1e54214 tocó solo ese JSON y este workflow NO se
-      # disparó. Editar un proyecto desde el panel actualizaba /cv y dejaba los
-      # PDF viejos, que es justo el archivo que se manda en una candidatura.
-      - "content/cv.json"
-      - "content/proyectos.json"
-      - "app/data/perfil.ts"
-      - "app/data/cv.ts"
-      - "app/data/proyectos.ts"
-      - "app/data/contrato-proyecto.ts"
-      - "app/components/HojaCV.vue"
-      # Y lo que decide CÓMO se imprime, que no se alcanza desde los imports de la
-      # hoja y sin embargo cambia el PDF: el layout esconde del papel lo que no se
-      # imprime, `main.css` trae el `@media print` sin el cual el CV salía con un
-      # marco negro, y las dos páginas son literalmente lo que se imprime.
-      - "app/layouts/hoja.vue"
-      - "app/assets/css/main.css"
-      - "app/pages/cv/index.vue"
-      - "app/pages/cv/en.vue"
-      - "verificacion/cv.mjs"
-  # También a mano, para regenerar tras un cambio de maquetación.
   workflow_dispatch:
 
 concurrency:
-  group: cv-${{ github.ref }}
+  group: cv-congelado-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   pdf:
@@ -72,8 +46,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # La versión de los navegadores va atada a la del paquete: por eso playwright
-      # está clavado sin rango en package.json, y por eso aquí no se pone un número.
+      # La versión de los navegadores va atada a la del paquete: por eso
+      # playwright está clavado sin rango en package.json.
       - run: pnpm exec playwright install --with-deps chromium
 
       - run: pnpm run build
@@ -81,22 +55,18 @@ jobs:
       - name: Servir el build y generar los PDF
         run: |
           (cd dist && python3 -m http.server 8099 --bind 127.0.0.1 &)
-          # Esperar a que responda, en vez de dormir un número mágico: en un runner
-          # cargado, un `sleep 1` a veces no basta y el fallo parece aleatorio.
-          for i in $(seq 1 30); do
+          # Esperar a que responda, en vez de dormir un número mágico.
+          for _ in $(seq 1 30); do
             curl -sf -o /dev/null http://127.0.0.1:8099/cv/ && break
             sleep 1
           done
           node verificacion/cv.mjs
 
-      - name: Publicar los PDF si cambiaron
-        run: |
-          if git diff --quiet -- public/cv; then
-            echo "Los PDF no cambiaron. Nada que publicar."
-            exit 0
-          fi
-          git config user.name  "enerby-cv[bot]"
-          git config user.email "cv-bot@enerby.dev"
-          git add public/cv
-          git commit -m "cv: regenerar los PDF desde content/cv.json"
-          git push
+      # NO hay write-back: el PDF se revisa como artefacto y desaparece solo.
+      - name: Publicar los PDF como artefacto (no en el repositorio)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cv-pdf-${{ github.run_id }}
+          path: public/cv/*.pdf
+          if-no-files-found: error
+          retention-days: 7
