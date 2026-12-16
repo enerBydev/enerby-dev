@@ -224,7 +224,10 @@ const MAPA_ESCAPE: Record<string, string> = {
   $: '\\textdollar{}',
   '&': '\\&',
   '#': '\\#',
-  '%': '\\%',
+  // \\% pide una fuente matemática (cmmi) a tamaño 20pt y el bundle no la
+  // trae: «Font OML/cmm/m/it/20 not loadable». \\char"0025 es el mismo glifo
+  // del texto, sin matemáticas. Medido en el corpus adversarial.
+  '%': '\\char"0025{}',
   _: '\\_',
   '^': '\\textasciicircum{}',
   '~': '\\textasciitilde{}',
@@ -289,6 +292,13 @@ export function exigirURI(valor: string, uso: UsoURI = 'url'): string {
     }
     if (/\s/.test(caracter)) {
       throw new ErrorTeX('CV_TEX_URI_CARACTER', `espacio o salto en la URI, posición ${posicion}`)
+    }
+    if (cp >= 0xd800 && cp <= 0xdfff) {
+      // El mismo rechazo que normalizarDato: un subrogado suelto no es texto.
+      throw new ErrorTeX(
+        'CV_TEX_SUBROGADO_SUELTO',
+        `subrogado suelto ${hex(cp)} en la URI, posición ${posicion}`,
+      )
     }
     if (CONTROLES_BIDI.has(cp) || cp === 0xfffd) {
       throw new ErrorTeX('CV_TEX_URI_CARACTER', `${hex(cp)} en la URI, posición ${posicion}`)

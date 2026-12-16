@@ -304,7 +304,7 @@ describe('marcado seguro (CV-08)', () => {
   it('una interpolación de texto se escapa y una ya marcada no se re-escapa', () => {
     const marcado = tex.dato('\\input')
     assert.equal(tex`a${marcado}b`.texto, 'a\\textbackslash{}inputb')
-    assert.equal(tex`${'%'}`.texto, '\\%')
+    assert.equal(tex`${'%'}`.texto, '\\char"0025{}')
     assert.equal(tex`${marcado}`.texto, marcado.texto)
   })
 
@@ -355,6 +355,13 @@ describe('marcado seguro (CV-08)', () => {
     // Con espacios: el límite global, no el de palabra.
     assert.equal(tex.dato('a '.repeat(LIMITE_DATO / 2)).texto.length, LIMITE_DATO)
     rechaza('a '.repeat(LIMITE_DATO / 2) + 'a', 'CV_TEX_LONGITUD')
+  })
+
+  it('mide la amplificación del escape en el límite de palabra', () => {
+    // La entrada se limita, no la salida: cada especial se multiplica.
+    assert.equal(tex.dato('\\'.repeat(LIMITE_PALABRA)).texto.length, LIMITE_PALABRA * 16)
+    assert.equal(tex.dato('{'.repeat(LIMITE_PALABRA)).texto.length, LIMITE_PALABRA * 16)
+    rechaza('\\'.repeat(LIMITE_PALABRA + 1), 'CV_TEX_PALABRA_LARGA')
   })
 
   it('rechaza una racha sin espacios que XeTeX no sabe partir', () => {
@@ -422,6 +429,19 @@ describe('URLs (CV-08)', () => {
       () => tex.enlace('javascript:alert(1)', 'malo'),
       (error: unknown) => error instanceof ErrorTeX && error.codigo === 'CV_TEX_URI_ESQUEMA',
     )
+  })
+
+  it('rechaza un subrogado suelto igual que el texto (no hay dos políticas)', () => {
+    for (const uri of ['https://x.dev/a\ud800b', 'mailto:a\udc00@b.dev']) {
+      assert.throws(
+        () => tex.url(uri),
+        (error: unknown) => error instanceof ErrorTeX && error.codigo === 'CV_TEX_SUBROGADO_SUELTO',
+      )
+      assert.throws(
+        () => tex.enlace(uri, 'texto'),
+        (error: unknown) => error instanceof ErrorTeX && error.codigo === 'CV_TEX_SUBROGADO_SUELTO',
+      )
+    }
   })
 
   it('respeta el límite de longitud de la URI', () => {
@@ -597,6 +617,18 @@ describe('estructural: las fuentes TeX no interpolan crudo (CV-08)', () => {
         `${ruta}: el escáner ve muy pocas plantillas`,
       )
     }
+  })
+
+  it('el gate del PDF compila con --untrusted (se fija la invocación)', () => {
+    // En Tectonic 0.17.0 --untrusted no cambia nada observable sobre estos
+    // documentos (no bloquea \input ni \openout; el shell escape ya está
+    // desactivado por defecto). Se fija la INVOCACIÓN para que quitarlo rompa
+    // esta prueba en vez de pasar desapercibido. Ver CV-08-SEGURIDAD-TEX.md §8.
+    // La invocación real, no un comentario que la mencione.
+    assert.match(
+      fuente('pruebas/cv-tex-pdf.mjs'),
+      /correr\(\s*'tectonic',[\s\S]{0,300}?--untrusted/,
+    )
   })
 
   it('mutación: una plantilla sin etiqueta tex se detecta', () => {

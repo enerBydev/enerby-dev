@@ -1,9 +1,10 @@
 # CV-08 · Seguridad TeX por tipos
 
-Rama `cv/CV-08-seguridad`, sobre `20b210f` (incluye CV-06 y CV-07). El generador
-TeX del CV ya no interpola cadenas: compone `MarcadoTeX`, un tipo opaco que solo
-producen las funciones de `app/cv/tex-escape.ts`, y todo dato pasa por
-validación Unicode y escape antes de entrar en la plantilla.
+Rama `cv/CV-08-seguridad`, sobre `20b210f` (incluye CV-06 y CV-07), con una
+segunda entrega que corrige los hallazgos del evaluador. El generador TeX del CV
+ya no interpola cadenas: compone `MarcadoTeX`, un tipo opaco que solo producen
+las funciones de `app/cv/tex-escape.ts`, y todo dato pasa por validación Unicode
+y escape antes de entrar en la plantilla.
 
 ## 1 · Qué se construyó
 
@@ -12,9 +13,10 @@ validación Unicode y escape antes de entrar en la plantilla.
 | `app/cv/tex-escape.ts` | El tipo `MarcadoTeX`, la etiqueta `tex`, el escape, la validación Unicode y la política de URLs. |
 | `app/cv/tex.ts` | Reescrito sobre `MarcadoTeX`: ni una interpolación de datos cruda. La salida es idéntica al golden de CV-07. |
 | `app/cv/plantilla.ts` | Preámbulo y cierre devuelven `MarcadoTeX[]`; nueva regla estructural `CV_TEX_COMANDO_PELIGROSO`; la guarda llega hasta el ÚLTIMO `\end{document}`. |
-| `pruebas/cv-tex.test.ts` | Pruebas del escape, Unicode, URLs, la prueba estructural del fuente y la integración adversarial (sin compilar). |
-| `pruebas/cv-tex-seguridad.test.ts` | El corpus adversarial COMPILADO con Tectonic. |
-| `justfile` | Receta `cv-tex-seguridad` (el corpus compila; no entra en `just ci` por la caché del bundle). |
+| `pruebas/cv-tex.test.ts` | Escape, Unicode, URLs, la prueba estructural del fuente, la invocación `--untrusted` y la integración adversarial (sin compilar). |
+| `pruebas/cv-tex-seguridad.test.ts` | El corpus adversarial COMPILADO con Tectonic, en dos modos. |
+| `pruebas/cv-tex-pdf.mjs` | Compila SIEMPRE con `--untrusted`. |
+| `justfile` | Receta `cv-tex-seguridad`. |
 
 ## 2 · El tipo: `MarcadoTeX`
 
@@ -51,13 +53,22 @@ Las funciones del generador devuelven `MarcadoTeX` y reciben `MarcadoTeX`: un
    controles bidi (`U+200E`, `U+200F`, `U+202A–202E`, `U+2066–2069`, más
    `U+061C`); `U+FFFD`; subrogados sueltos.
 
-Las URI tienen su propio límite (`LIMITE_URI = 512`) y su propia validación.
+Las URI tienen su propio límite (`LIMITE_URI = 512`) y su propia validación, y
+rechazan el subrogado suelto con el MISMO código (`CV_TEX_SUBROGADO_SUELTO`): no
+hay dos políticas para el mismo dato según por dónde entre.
 
 **Por qué `LIMITE_PALABRA`**: XeTeX desborda la pila al partir una palabra
 larguísima con `\tolerance` alto. Medido en este repo: 800 caracteres compilan,
 1500 abortan la compilación con `thread 'main' has overflowed its stack`. 512 es
 la mitad del primero, y el CV real no pasa de 187 caracteres en un campo entero.
-El límite global sigue protegiendo el tamaño; el de palabra, al motor.
+
+**La amplificación**: el límite se mide sobre la ENTRADA, no sobre la salida.
+Cada barra invertida se convierte en `\textbackslash{}` (16 caracteres), así que
+512 barras producen 8 192 caracteres de TeX, y un dato de 4 096 podría producir
+~65 000. Es una amplificación de ×16 medida en la prueba
+(`mide la amplificación del escape en el límite de palabra`), y el corpus
+compila las rachas de 512 barras y 512 llaves para demostrar que el motor las
+tragina.
 
 **Saltos de línea**: un dato con `\n` se imprime como un espacio, nunca como
 `\par`. En TeX una línea en blanco es estructura, y un dato no decide
@@ -73,11 +84,17 @@ Los diez especiales, en una pasada y con comandos de LaTeX base (TS1):
 | `\` | `\textbackslash{}` |
 | `{` `}` | `\textbraceleft{}` `\textbraceright{}` |
 | `$` | `\textdollar{}` |
-| `&` `#` `%` `_` | `\&` `\#` `\%` `\_` |
+| `%` | `\char"0025{}` |
+| `&` `#` `_` | `\&` `\#` `\_` |
 | `^` `~` | `\textasciicircum{}` `\textasciitilde{}` |
 
-Es el mismo mapa de CV-06, así que el golden no cambia. Lo que cambia es que ya
-no hay forma de saltárselo desde `tex.ts`.
+`%` es la excepción medida: `\%` a 20 pt pide una fuente matemática (`cmmi`) y el
+bundle no la trae (`Font OML/cmm/m/it/20 not loadable`); `\char"0025` es el mismo
+glifo del texto sin matemáticas. Lo encontró el corpus adversarial, no una
+suposición.
+
+El resto del mapa es el de CV-06, así que el golden no cambia. Lo que cambia es
+que ya no hay forma de saltárselo desde `tex.ts`.
 
 ## 5 · URLs
 
@@ -87,6 +104,7 @@ esté en la lista, además de:
 
 - saltos de línea, espacios y controles (romperían el argumento),
 - llaves y barra invertida (cierran o escapan el argumento),
+- subrogados sueltos, U+FFFD y controles bidi,
 - para `\href` además los diez especiales: `%` comentaría el cierre de la llave,
   `#` es un parámetro, `&` es una tabulación de alineación, `$` abre matemáticas.
 
@@ -101,7 +119,7 @@ esquema prohibido aborta la generación con `CV_TEX_URI_ESQUEMA`.
   `tex`: la prueba recorre el fuente, ignora comentarios y cadenas, y exige que
   toda apertura de plantilla vaya precedida de `tex`.
 - Todo `tex.crudo(...)` tiene que llevar un literal como argumento (nada de
-  variables: eso sería un dato). La misma prueba lo exige.
+  variables: eso sería un dato).
 - La guarda estructural de `plantilla.ts` gana `CV_TEX_COMANDO_PELIGROSO`
   (`\input`, `\include`, `\write18`, `\directlua`, `\catcode`, `\csname`,
   `\openout`, `\openin`, `\read`, `\usepackage`, `\documentclass` y
@@ -116,32 +134,52 @@ el gate del PDF (`just cv-tex-pdf`) lo convierte en rojo. Lo mismo con el RTL qu
 la fuente no cubra. Preferimos un rojo ruidoso a un emoji que desaparece del
 papel sin que nadie se entere.
 
-## 8 · Corpus adversarial compilado
+## 8 · `--untrusted` y el corpus compilado
 
-`pruebas/cv-tex-seguridad.test.ts`, con `just cv-tex-seguridad`:
+`--untrusted` está en TODAS las compilaciones del gate del PDF
+(`pruebas/cv-tex-pdf.mjs`). El corpus adversarial
+(`pruebas/cv-tex-seguridad.test.ts`, `just cv-tex-seguridad`) compila el MISMO
+documento envenenado dos veces:
 
-Se inyectan en todos los campos de texto del CV: `\input{/etc/passwd}`,
-`\input{<centinela>}`, `\write18{touch /tmp/pwned}`,
-`\directlua{os.execute(...)}`, `\end{document}`, `%`, `$ & # _ ^ ~`, llaves
-desbalanceadas, 512 caracteres sin espacios, RTL (`שלום עולם`), emoji, comillas
-tipográficas, un salto de línea y texto con combinada. Se añaden `\url` y
-`\href` permitidos, se compila con Tectonic y se comprueba:
+- **sin `--untrusted`**: el escape por sí solo impide la lectura;
+- **con `--untrusted`**: además, el modo del motor.
 
-- `/tmp/pwned` y `/tmp/pwned2` NO existen.
-- El marcador del centinela y `root:x:0:0` no están ni en el log ni en el PDF:
-  `/etc/passwd` no se leyó.
-- Exactamente un `\end{document}`, y la última sección sigue en el PDF.
-- Solo URIs `http`/`https`/`mailto` en el documento.
-- El log trae `Missing character` (emoji/RTL sin glifo): no desaparecen en
-  silencio.
+En los dos modos se comprueba, sobre el .tex, el log y el PDF: `/tmp/pwned` y
+`/tmp/pwned2` no existen; el marcador del centinela y `root:x:0:0` no aparecen
+(ni en log ni en PDF); hay exactamente un `\end{document}` y el marcador
+`FINDELDOCUMENTO` del final sigue en el PDF; solo hay URIs http/https/mailto; y
+el log trae `Missing character` (emoji/RTL sin glifo: no desaparecen en
+silencio).
 
-El corpus vive en `build/cv-seguridad-*` (ignorado por git) para que
-`../../content/cv/fuentes` resuelva igual que en el documento real.
+**La tensión, medida**: en Tectonic 0.17.0 `--untrusted` NO impide `\input`. Un
+canario con `\input` CRUDO compilado CON `--untrusted` sigue leyendo su fichero
+(el marcador aparece en el PDF), y `\input{/etc/passwd}` también se abre (el log
+nombra `/etc/passwd`). Tampoco bloquea `\openout`: un `\immediate\openout` crea
+su fichero en los dos modos. El shell escape ya está desactivado por defecto en
+esta versión. La prueba AFIRMA estos hechos: si un Tectonic futuro bloquea la
+lectura, la prueba rompe y obliga a releer este documento en vez de dejar una
+afirmación vieja. Por eso `--untrusted` es defensa en profundidad, no la única
+defensa: la que impide la lectura es el escape.
+
+**El envenenamiento es de todos los campos de texto**: un recorrido recursivo
+sobre `content/cv/es.json` (conservando `codigo` y los `slug`, que son contrato),
+más contacto (perfil), fichas de destacados (catálogo de proyectos), un curso con
+todos sus campos y `tecnologías` en cada puesto. Cada interpolación del
+generador recibe carga maliciosa: `\input{/etc/passwd}`, `\input{<centinela>}`,
+`\write18{touch /tmp/pwned}`, `\directlua{...}`, `\end{document}`, `%`, `$ & # _
+^ ~`, llaves desbalanceadas, 512 caracteres sin espacios, 512 barras, 512
+llaves, RTL, emoji, comillas tipográficas, salto de línea y texto con combinada.
+
+**Salto o fallo, sin ambigüedad**: sin `CV_TEX_SEGURIDAD=1` y sin caché, la
+prueba se SALTA (mensaje visible en `node --test`, exit 0). Con
+`CV_TEX_SEGURIDAD=1` (la receta) NO se salta: si falta tectonic, la prueba
+FALLA con `CV_TEX_SEGURIDAD=1 exige tectonic en PATH`. Medido: PATH sin tectonic
+→ skip exit 0; PATH sin tectonic + forzado → exit 1.
 
 ## 9 · Mutaciones
 
 Cada una se aplicó al archivo real, se corrió la prueba y se restauró el
-original (verificado con `diff -q`):
+original (verificado con `diff -q` / `git diff --check`):
 
 | Mutación | Resultado |
 |---|---|
@@ -149,15 +187,21 @@ original (verificado con `diff -q`):
 | Permitir `javascript:` en la lista de esquemas | rojo: pruebas de URLs e integración |
 | `tex.crudo(seccion.titulo)` sobre un dato | rojo: prueba estructural y su mutación |
 | Desactivar el rechazo bidi/control | rojo: rechazo de bidi y controles |
+| Desactivar el rechazo de subrogados | rojo: rechazo de subrogados (texto y URL) |
+| Quitar `--untrusted` de `cv-tex-pdf.mjs` | rojo: la prueba que fija la invocación |
+
+La última es una prueba de la INVOCACIÓN, no del comportamiento: en 0.17.0 el
+flag no cambia nada observable (ver §8), así que quitarlo no rompería ninguna
+medición; se fija en el fuente para que no desaparezca en silencio.
 
 ## 10 · Gates ejecutados
 
 | Comando | Estado |
 |---|---|
-| `node --test pruebas/cv-tex.test.ts` | 0 · 47 pruebas |
+| `node --test pruebas/cv-tex.test.ts` | 0 · 50 pruebas |
 | `nix develop -c just cv-tex` | 0 · golden OK |
-| `nix develop -c just cv-tex-pdf` | 0 · ES y EN-fixture |
-| `nix develop -c just cv-tex-seguridad` | 0 · corpus compilado |
+| `nix develop -c just cv-tex-pdf` | 0 · ES y EN-fixture, con `--untrusted` |
+| `nix develop -c just cv-tex-seguridad` | 0 · corpus en dos modos |
 | `nix develop -c just typecheck` | 0 |
 | `nix develop -c just ci` | 0 · gate completo (audit es advisory) |
 | `git diff --check` | 0 |
@@ -168,10 +212,15 @@ original (verificado con `diff -q`):
   corpus se SALTA en `just ci`; se ejecuta con `just cv-tex-seguridad`, que lo
   fuerza y falla si falta el toolchain. Es la misma razón por la que
   `cv-tex-pdf` no está en `ci`.
-- `\href` es más estricto que `\url` por diseño: una URI con `%`, `#`, `&`, `_`
- … solo se tipografía con `\url` o percent-encoded. El documento real hoy no
-  usa ninguno de los dos: los enlaces se muestran como texto.
+- `--untrusted` no restringe la lectura ni la escritura de ficheros en Tectonic
+  0.17.0: solo desactiva funciones inseguras (shell escape, ya desactivado por
+  defecto). Es defensa en profundidad, no un sandbox.
+- `\href` es más estricto que `\url` por diseño; el documento real hoy no usa
+  ninguno de los dos (los enlaces se muestran como texto, validados).
 - La etiqueta de plantilla no decide si el literal es «plantilla» o «dato»: eso
   lo garantiza la prueba estructural sobre el fuente, no el tipo.
+- El límite de longitud se mide sobre la entrada: la salida puede amplificarse
+  ×16 (medido), y el tamaño total del .tex queda acotado por el esquema, no por
+  un límite de documento explícito.
 - `\textbackslash{}` y compañía son comandos del kernel de LaTeX; si un día se
   cambia el motor (CV-10), el corpus compilado es el que lo vuelve a medir.
