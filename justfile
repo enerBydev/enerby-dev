@@ -211,6 +211,61 @@ cv:
     node verificacion/cv.mjs
     ls -la public/cv/
 
+# ── CV LaTeX (CV-02) ─────────────────────────────────────────────────────────────
+
+# Toolchain de la campaña CV LaTeX: versiones EXACTAS del devShell y validación de
+# las fuentes vendorizadas. No compila (eso es `just cv-hola`), así que es barato y
+# no sale a la red.
+#
+# Si falta un binario, falla nombrando el que falta y recordando `nix develop`: el
+# toolchain sale del flake de este repo, no de lo que haya instalado en la máquina.
+cv-toolchain:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    faltan=0
+    for cmd in tectonic pdffonts pdfinfo qpdf mutool actionlint shellcheck; do
+      if ! command -v "$cmd" >/dev/null 2>&1; then
+        echo "cv-toolchain: falta '$cmd' en PATH; entra con 'nix develop' (flake.nix)" >&2
+        faltan=1
+      fi
+    done
+    (( faltan == 0 )) || exit 1
+    echo "tectonic:   $(tectonic --version)"
+    echo "poppler:    $(pdfinfo -v 2>&1 | head -1)"
+    echo "qpdf:       $(qpdf --version | head -1)"
+    echo "mupdf:      $(mutool -v 2>&1 | head -1)"
+    echo "actionlint: $(actionlint --version | head -1)"
+    echo "shellcheck: $(shellcheck --version | awk '/^version:/{print $2}')"
+    fuentes=content/cv/fuentes
+    requeridas=(Jost-300-Light Jost-400-Book Jost-500-Medium JetBrainsMono-Regular)
+    for f in "${requeridas[@]}"; do
+      archivo="$fuentes/$f.ttf"
+      [[ -s "$archivo" ]] || { echo "cv-toolchain: falta $archivo" >&2; exit 1; }
+      magia="$(od -An -tx1 -N4 "$archivo" | tr -d ' \n')"
+      [[ "$magia" == "00010000" ]] || {
+        echo "cv-toolchain: $archivo no es un TTF válido (magic $magia)" >&2
+        exit 1
+      }
+    done
+    for licencia in OFL-Jost.txt OFL-JetBrainsMono.txt; do
+      [[ -s "$fuentes/$licencia" ]] || {
+        echo "cv-toolchain: falta la licencia $fuentes/$licencia" >&2
+        exit 1
+      }
+    done
+    echo "fuentes:    OK (${#requeridas[@]} TTF + licencias OFL en $fuentes)"
+
+# Compila el documento mínimo con las fuentes vendorizadas (hola.tex se genera en
+# build/cv-hola/, no versionado):
+#
+#   just cv-hola              # --only-cached: exige la caché ya preparada
+#   just cv-hola --prefetch   # una vez con red para llenar la caché del bundle
+#
+# El bundle de Tectonic está fijado por el binario del flake y se cachea en
+# .cache/tectonic/ (ignorado por git). Ver docs/trabajo/cv-latex/CV-02-TOOLCHAIN.md.
+cv-hola *ARGS:
+    bash verificacion/cv-hola.sh {{ARGS}}
+
 # El CABLEADO del endpoint de contacto, en workerd real.
 #
 # Existe porque las pruebas cubren las FUNCIONES y el defecto vive en el CABLE: una
