@@ -20,6 +20,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { COBERTURA_CV, construirModelo, ErrorCVTex, revisarCobertura } from '../app/cv/modelo.ts'
+import { revisarEstructura } from '../app/cv/plantilla.ts'
 import { escaparTeX, generarTeX } from '../app/cv/tex.ts'
 import type { CV } from '../app/data/cv-esquema.ts'
 import type { Proyecto } from '../app/data/proyectos.ts'
@@ -195,5 +196,100 @@ describe('escape', () => {
     const tex = texDe(mutado)
     assert.equal(tex.split('\\end{document}').length - 1, 1)
     assert.match(tex, /\\textbackslash\{\}end\\textbraceleft\{\}document\\textbraceright\{\}/)
+  })
+})
+
+describe('plantilla visual (CV-07)', () => {
+  it('A4, márgenes de 13–14 mm y una sola columna sin tablas ni imágenes en el cuerpo', () => {
+    const tex = texDe(cvEs)
+    assert.match(tex, /\\documentclass\[10pt,a4paper\]\{article\}/)
+    const geometria = /\\usepackage\[([^\]]*)\]\{geometry\}/.exec(tex)?.[1] ?? ''
+    for (const margen of ['a4paper', 'top=13mm', 'bottom=13mm', 'left=14mm', 'right=14mm']) {
+      assert.ok(geometria.includes(margen), `geometry sin ${margen}: ${geometria}`)
+    }
+    const cuerpo = tex.slice(tex.indexOf('\\begin{document}'), tex.indexOf('\\end{document}'))
+    for (const prohibido of ['\\begin{multicols}', '\\begin{tabular}', '\\includegraphics']) {
+      assert.ok(!cuerpo.includes(prohibido), `el cuerpo no puede llevar ${prohibido}`)
+    }
+  })
+
+  it('usa las cuatro fuentes vendorizadas por fontspec, con ruta relativa', () => {
+    const tex = texDe(cvEs)
+    for (const fuente of [
+      'Jost-300-Light',
+      'Jost-400-Book',
+      'Jost-500-Medium',
+      'JetBrainsMono-Regular',
+    ]) {
+      assert.ok(tex.includes(fuente), `falta ${fuente}`)
+    }
+    assert.match(tex, /Path=\.\.\/\.\.\/content\/cv\/fuentes\//)
+  })
+
+  it('metadatos del PDF: hidelinks, título, autor, asunto, idioma y palabras clave', () => {
+    const tex = texDe(cvEs)
+    assert.match(tex, /\\usepackage\[hidelinks,unicode,/)
+    assert.match(tex, /pdftitle=\{CV · Rene de Jesus Mendoza Saucedo\}/)
+    assert.match(tex, /pdfauthor=\{Rene de Jesus Mendoza Saucedo\}/)
+    assert.match(
+      tex,
+      /pdfsubject=\{Desarrollador de Software Fullstack · especializado en backend con Rust\}/,
+    )
+    assert.match(tex, /pdflang=\{es-MX\}/)
+    assert.match(tex, /pdfkeywords=\{CV, desarrollo de software/)
+  })
+
+  it('NO activa \\XeTeXgenerateactualtext: medido, rompe la extracción con Tectonic 0.17.0', () => {
+    assert.match(texDe(cvEs), /^\\XeTeXgenerateactualtext=0$/m)
+    assert.doesNotMatch(texDe(cvEs), /^\\XeTeXgenerateactualtext=1$/m)
+  })
+
+  it('el cuerpo de ES y del fixture EN pasa la guarda estructural', () => {
+    assert.deepEqual(revisarEstructura(texDe(cvEs)), [])
+    assert.deepEqual(revisarEstructura(texDe(cvEn)), [])
+  })
+
+  it('una multicolumna inyectada en una copia se rechaza', () => {
+    const lineas = texDe(cvEs).split('\n')
+    const i = lineas.lastIndexOf('\\end{document}')
+    lineas.splice(i, 0, '\\begin{multicols}{2}', 'texto', '\\end{multicols}')
+    const problemas = revisarEstructura(lineas.join('\n'))
+    assert.deepEqual(
+      problemas.map((p) => p.codigo),
+      ['CV_TEX_MULTICOLUMNA'],
+    )
+  })
+
+  it('texto blanco inyectado en una copia se rechaza', () => {
+    const lineas = texDe(cvEs).split('\n')
+    const i = lineas.lastIndexOf('\\end{document}')
+    lineas.splice(i, 0, '\\textcolor{white}{TEXTO INVISIBLE}')
+    const problemas = revisarEstructura(lineas.join('\n'))
+    assert.deepEqual(
+      problemas.map((p) => p.codigo),
+      ['CV_TEX_TEXTO_BLANCO'],
+    )
+  })
+})
+
+describe('fixture EN (la plantilla, no CV-09)', () => {
+  it('usa babel english y pdflang en-US', () => {
+    const tex = texDe(cvEn)
+    assert.match(tex, /\\usepackage\[english\]\{babel\}/)
+    assert.match(tex, /pdflang=\{en-US\}/)
+    assert.doesNotMatch(tex, /spanish/)
+  })
+
+  it('pinta las mismas secciones y en el mismo orden que el modelo EN', () => {
+    const modelo = construirModelo(cvEn, proyectos)
+    const titulos = [...texDe(cvEn).matchAll(/^\\section\{(.*)\}$/gm)].map((m) => m[1])
+    assert.deepEqual(
+      titulos,
+      modelo.secciones.map((s) => escaparTeX(s.titulo)),
+    )
+  })
+
+  it('es determinista', () => {
+    assert.equal(texDe(cvEn), texDe(cvEn))
   })
 })

@@ -276,6 +276,15 @@ cv-hola *ARGS:
 cv-tex:
     node --experimental-strip-types verificacion/cv-tex.mjs --idioma es --salida build/cv/es.tex --check
 
+# Compila el PDF del CV (ES y fixture EN) y mide lo que un .tex no puede
+# prometer: A4, 2–3 páginas, fuentes embebidas, qpdf, orden de secciones, spans
+# blancos y las mutaciones de la plantilla. NO es la verificación ATS (CV-11).
+#
+#   just cv-tex-pdf              # --only-cached: exige la caché preparada
+#   just cv-tex-pdf --prefetch   # una vez con red para llenar la caché
+cv-tex-pdf *ARGS:
+    node --experimental-strip-types pruebas/cv-tex-pdf.mjs {{ARGS}}
+
 # El CABLEADO del endpoint de contacto, en workerd real.
 #
 # Existe porque las pruebas cubren las FUNCIONES y el defecto vive en el CABLE: una
