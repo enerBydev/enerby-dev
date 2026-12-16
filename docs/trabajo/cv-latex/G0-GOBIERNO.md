@@ -167,3 +167,27 @@ Por eso el namespace de issues es `cv/CV-XX-<slug>`.
 - [x] `BACKLOG.md` y `SEGUIMIENTO.md` creados.
 - [ ] PR de prueba contra `feature/cv-latex`: se abrirá tras APPROVE; no se declara ejecutada en CV-01.
 - [x] `actionlint` y `just ci` verdes: `actionlint` exit 0; `nix develop -c just ci` exit 0 (2026-12-16, ver informe de CV-01).
+
+## 8. Incidente CI · PR #59 (`recorrido`)
+
+- **PR #59** (`cv/CV-01-gobierno` → `feature/cv-latex`), HEAD aprobado `3b2f2a7`.
+- **Checks:** `gate` ✔, `cableado` ✔, `veredicto` ✔, Cloudflare Pages ✔, **`recorrido` ✘** (3m18s).
+- **Error exacto del job:**
+  ```text
+  browserType.launch: Executable doesn't exist at .../playwright-browsers/firefox-1532/firefox/firefox
+  ```
+- **Causa (infraestructura/toolchain):** el justfile obtenía los navegadores con
+  `nix build ... nixpkgs#playwright-driver.browsers` **sin** `--inputs-from .`, así que
+  resolvía el nixpkgs global:
+  - global: `playwright-driver` **1.64.1** → `chromium-1248`, `firefox-1555`, `webkit-2370`;
+  - proyecto (`flake.lock`): `playwright-driver` **1.61.1** → `chromium-1228`, `firefox-1532`, `webkit-2311`.
+  El paquete npm es `playwright 1.61.1`, que busca exactamente `firefox-1532`.
+- **Clasificación:** fallo de **infraestructura**, no de implementación CV. El job estaba **ROJO**:
+  no se clasifica como verde.
+- **Corrección:** `--inputs-from .` en las tres recetas (`recorrido`, `miniaturas`, `cv`) y
+  guarda estática en `pruebas/gobierno.test.ts`.
+- **Verificación local:** sirviendo `dist` en 8099, `nix develop -c just recorrido` →
+  `RECORRIDO: TODO OK` (exit 0). Una primera ejecución local falló por un `NUXT_E7002`
+  transitorio (carga de payload, Firefox móvil); la segunda, idéntica, pasó completa.
+  Se registra el flake, no se presenta la primera como verde.
+- Sin push: la nueva evaluación se hará sobre el commit local.

@@ -39,6 +39,26 @@ describe('CI del gobierno', () => {
   })
 })
 
+describe('navegadores de Playwright', () => {
+  it('se obtienen del flake.lock, no del canal global', () => {
+    // El paquete npm fija la revisión exacta (firefox-1532 con playwright
+    // 1.61.1). Sin --inputs-from ., nix resuelve el nixpkgs global y entrega
+    // otra revisión (firefox-1555): el navegador no existe y el recorrido
+    // muere en browserType.launch.
+    const obtenciones = leer('justfile')
+      .split('\n')
+      .filter((linea) => linea.includes('playwright-driver.browsers'))
+    assert.ok(obtenciones.length >= 3, `solo ${obtenciones.length} obtenciones de navegadores`)
+    for (const linea of obtenciones) {
+      assert.match(
+        linea,
+        /nix build --inputs-from \. --no-link --print-out-paths nixpkgs#playwright-driver\.browsers/,
+        `navegador sin --inputs-from .: ${linea.trim()}`,
+      )
+    }
+  })
+})
+
 describe('CODEOWNERS', () => {
   const owners = leer('.github/CODEOWNERS')
 

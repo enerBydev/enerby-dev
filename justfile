@@ -163,7 +163,8 @@ recorrido *ARGS:
     #!/usr/bin/env bash
     set -euo pipefail
     mkdir -p verificacion/capturas
-    export PLAYWRIGHT_BROWSERS_PATH="$(nix build --no-link --print-out-paths nixpkgs#playwright-driver.browsers)"
+    # --inputs-from .: el navegador sale del flake.lock, no del canal global.
+    export PLAYWRIGHT_BROWSERS_PATH="$(nix build --inputs-from . --no-link --print-out-paths nixpkgs#playwright-driver.browsers)"
     export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1
     node verificacion/recorrido.mjs {{ARGS}}
 
@@ -189,7 +190,8 @@ recorrido *ARGS:
 miniaturas:
     #!/usr/bin/env bash
     set -euo pipefail
-    export PLAYWRIGHT_BROWSERS_PATH="$(nix build --no-link --print-out-paths nixpkgs#playwright-driver.browsers)"
+    # --inputs-from .: el navegador sale del flake.lock, no del canal global.
+    export PLAYWRIGHT_BROWSERS_PATH="$(nix build --inputs-from . --no-link --print-out-paths nixpkgs#playwright-driver.browsers)"
     export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1
     node verificacion/miniaturas.mjs
     ls -la public/miniaturas/ 2>/dev/null || true
@@ -203,7 +205,8 @@ cv:
     (cd dist && python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1) &
     trap 'fuser -k 8099/tcp 2>/dev/null || true' EXIT
     sleep 1
-    export PLAYWRIGHT_BROWSERS_PATH="$(nix build --no-link --print-out-paths nixpkgs#playwright-driver.browsers)"
+    # --inputs-from .: el navegador sale del flake.lock, no del canal global.
+    export PLAYWRIGHT_BROWSERS_PATH="$(nix build --inputs-from . --no-link --print-out-paths nixpkgs#playwright-driver.browsers)"
     export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1
     node verificacion/cv.mjs
     ls -la public/cv/
