@@ -57,6 +57,11 @@ import { chromium, firefox, request } from 'playwright'
 const BASE = (process.env.BASE || 'http://127.0.0.1:8099').replace(/\/$/, '')
 const DIR = process.env.DIR || './verificacion/capturas'
 const MOTORES = (process.env.MOTORES || 'firefox,chromium').split(',')
+// SOLO_MOVIL=1 salta lo que no es la parte móvil. Lo usa la prueba de
+// repeticiones del payload (verificacion/payload-reps.mjs): repetir el recorrido
+// entero diez veces tarda media hora y lo único que se quiere cansar es la parte
+// donde vive la carrera.
+const SOLO_MOVIL = process.env.SOLO_MOVIL === '1'
 
 // El selector es la prueba de que la página montó, y no es el mismo en todas: el
 // CV usa un armazón propio sin la cabecera del sitio, así que no tiene #contenido.
@@ -127,7 +132,7 @@ for (const nombreMotor of MOTORES) {
     args: nombreMotor === 'chromium' ? ['--no-sandbox', '--disable-dev-shm-usage'] : [],
   })
 
-  for (const [nombre, ruta, selector] of paginas) {
+  for (const [nombre, ruta, selector] of SOLO_MOVIL ? [] : paginas) {
     const errores = []
     const ajenos = []
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
@@ -244,6 +249,97 @@ for (const nombreMotor of MOTORES) {
   // Móvil: sin desbordamiento horizontal y con el menú abierto y opaco.
   const mov = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
 
+  // ── LOS PAYLOADS DE NUXT, ESPERADOS EN VEZ DE ABORTADOS ─────────────────────
+  //
+  // Nuxt pide `_payload.json` al navegar a una ruta prerrenderizada y también al
+  // precargar los enlaces que entran en pantalla. Si una navegación nueva empieza
+  // antes de que esa petición acabe, el navegador la cancela y Nuxt lo reporta
+  // como NUXT_E7002 en consola, que este recorrido cuenta como error.
+  //
+  // Medido el 2026-12-16 sirviendo dist en 8099: 10 recorridos completos dieron
+  // dos rojos por NUXT_E7002 sin un solo 404 en el servidor. Con los payloads
+  // retrasados 1,5 s, TODA navegación que empezaba con uno en vuelo lo abortaba
+  // (NS_BINDING_ABORTED), y abrir el menú móvil dispara la precarga de todos sus
+  // enlaces: la ventana no es exótica, es cada apertura seguida de la siguiente
+  // acción.
+  //
+  // La espera es por una condición REAL y dentro de la página: cuántos fetch de
+  // payload hay sin resolver. No vale `networkidle`: los payloads servidos de
+  // caché no aparecen como peticiones para Playwright y seguían abortándose
+  // (medido: TypeError: NetworkError en /portafolio/_payload.json justo al
+  // desmontar el documento). Este contador los ve a todos.
+  await mov.addInitScript(() => {
+    const original = window.fetch.bind(window)
+    let enVuelo = 0
+    Object.defineProperty(window, '__payloadsEnVuelo', { get: () => enVuelo })
+    // Los dos datos que Nuxt pide por fetch y cuyo aborto reporta como error de
+    // consola: el payload de la ruta y el manifiesto de la app.
+    const esDato = (u) => u.includes('/_payload.json') || u.includes('/_nuxt/builds/meta/')
+    window.fetch = (...args) => {
+      const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url ?? '')
+      if (!esDato(url)) return original(...args)
+      enVuelo++
+      return original(...args).finally(() => {
+        enVuelo--
+      })
+    }
+  })
+
+  /**
+   * Lo que NO es del sitio: un payload que falta o que falla de verdad.
+   *
+   * Un aborto de navegación no es un defecto del sitio, pero tampoco se ignora:
+   * con la espera de abajo no debe ocurrir, y si ocurre se apunta aquí para que
+   * el informe diga qué payload fue en vez de dejar solo un NUXT_E7002 mudo.
+   */
+  const vigilarPayload = (page) => {
+    const problemas = []
+    const esPayload = (u) => /\/_payload\.json(\?|$)/.test(u)
+    page.on('requestfailed', (r) => {
+      if (esPayload(r.url()))
+        problemas.push(`abortado (${r.failure()?.errorText ?? '?'}): ${r.url()}`)
+    })
+    page.on('response', (r) => {
+      if (esPayload(r.url()) && r.status() >= 400) problemas.push(`HTTP ${r.status()}: ${r.url()}`)
+    })
+    return problemas
+  }
+  const problemasPayload = vigilarPayload(mov)
+
+  /**
+   * Espera a que los datos de Nuxt estén resueltos, con plazo.
+   *
+   * Dos condiciones, y las dos son reales: primero una vuelta por el bucle de
+   * inactividad (NuxtLink dispara sus prefetch desde requestIdleCallback, así que
+   * cuando el nuestro corre ya se han encolado los suyos), y después el contador
+   * de fetch en vuelo en cero.
+   *
+   * El plazo no es un reintento: si vence, se apunta el fallo y se sigue, para
+   * que el recorrido informe del problema en vez de colgarse.
+   */
+  const esperarPayloads = async (etiqueta) => {
+    try {
+      await mov.evaluate(
+        () =>
+          new Promise((listo) => {
+            if (typeof requestIdleCallback === 'function')
+              requestIdleCallback(() => listo(), { timeout: 2000 })
+            else setTimeout(listo, 300)
+          }),
+      )
+      await mov.waitForFunction(() => (window.__payloadsEnVuelo ?? 0) === 0, null, {
+        timeout: 10000,
+      })
+      return true
+    } catch {
+      fallos++
+      console.log(
+        `${nombreMotor.padEnd(8)} ${etiqueta.padEnd(22)} MAL quedan payloads sin resolver a los 10 s`,
+      )
+      return false
+    }
+  }
+
   /**
    * Ir a una página y esperar su ancla, SIN llevarse el recorrido por delante.
    *
@@ -267,6 +363,7 @@ for (const nombreMotor of MOTORES) {
    * Proteger a medias no protege.
    */
   const pulsar = async (selector, espera, etiqueta) => {
+    await esperarPayloads(etiqueta)
     try {
       await mov.locator(selector).first().click({ timeout: 6000 })
       if (espera) await mov.waitForSelector(espera, { timeout: 8000 })
@@ -281,6 +378,7 @@ for (const nombreMotor of MOTORES) {
   }
 
   const irA = async (ruta, ancla, etiqueta) => {
+    await esperarPayloads(etiqueta)
     try {
       await mov.goto(`${BASE}${ruta}`, { waitUntil: 'load' })
       await mov.waitForSelector(ancla, { timeout: 8000 })
@@ -391,6 +489,7 @@ for (const nombreMotor of MOTORES) {
   // que este mismo archivo documenta más arriba —«un gate que se rinde a la primera
   // cubre menos de lo que dice cubrir»— y este PR la había reintroducido.
   const abrirMenu = async (etiqueta) => {
+    await esperarPayloads(etiqueta)
     try {
       await mov.click('button[aria-controls="menu-movil"]', { timeout: 4000 })
       await mov.waitForTimeout(400)
@@ -410,6 +509,7 @@ for (const nombreMotor of MOTORES) {
   }
 
   const probarSalida = async (etiqueta) => {
+    await esperarPayloads(etiqueta)
     const caja = await panelCubre()
     const tapado = await quienRecibeElToque()
     // El `try` envuelve SOLO el clic. Con la aserción dentro, un cambio de API de
@@ -764,9 +864,11 @@ for (const nombreMotor of MOTORES) {
     ? { sinQuery: false, conQuery: false }
     : await (async () => {
         const sinQuery = TELEFONO.test(await mov.evaluate(() => document.body.innerText))
+        await esperarPayloads('CV: teléfono solo al imprimir')
         await mov.goto(`${BASE}/cv/?imprimir=1`, { waitUntil: 'load' }).catch(() => undefined)
         await mov.waitForTimeout(600)
         const conQuery = TELEFONO.test(await mov.evaluate(() => document.body.innerText))
+        await esperarPayloads('CV: teléfono solo al imprimir')
         await mov.goto(`${BASE}/cv/`, { waitUntil: 'load' }).catch(() => undefined)
         await mov.waitForTimeout(400)
         return { sinQuery, conQuery }
@@ -928,6 +1030,7 @@ for (const nombreMotor of MOTORES) {
   // CV en el otro idioma en vez de salir. La comprobación de arriba NO lo distingue
   // —el arreglo de `useVolver` la deja verde igual—, así que sin este caso el
   // `replace` sería código sin nada que lo respalde.
+  await esperarPayloads('CV: atrás no rebota')
   await mov.goBack().catch(() => undefined)
   await mov.waitForTimeout(700)
   const trasAtras = new URL(mov.url()).pathname
@@ -983,13 +1086,22 @@ for (const nombreMotor of MOTORES) {
     )
   }
 
-  const okMov = mm.desborde === 0 && errMov.length === 0 && panel.opaco && panel.cubre
+  await esperarPayloads('móvil: cierre')
+  const okMov =
+    mm.desborde === 0 &&
+    errMov.length === 0 &&
+    panel.opaco &&
+    panel.cubre &&
+    problemasPayload.length === 0
   if (!okMov) fallos++
   console.log(
     `${nombreMotor.padEnd(8)} ${'móvil'.padEnd(22)} ${okMov ? 'OK ' : 'MAL'}${ajenosMov.length ? ` (+${ajenosMov.length} de terceros)` : ''} ${JSON.stringify({ ...mm, ...panel })} errores=${errMov.length}`,
   )
   errMov.slice(0, 3).forEach((e) => {
     console.log(`         console.error: ${e.slice(0, 170)}`)
+  })
+  problemasPayload.slice(0, 4).forEach((p) => {
+    console.log(`         payload: ${p.slice(0, 170)}`)
   })
 
   await browser.close()
@@ -1114,7 +1226,7 @@ if (!BASE.includes('127.0.0.1') && !BASE.includes('localhost')) {
 // mira `if (window.turnstile)` ANTES de insertar el `<script>`, así que un doble
 // instalado con `addInitScript` gana sin tocar la red. Y `route()` intercepta el
 // POST, así que nada sale a internet ni escribe en ninguna base.
-{
+if (!SOLO_MOVIL) {
   const DOBLE = `
     window.__tsFalso = { renders: 0, resets: 0, removes: 0, opciones: null, lanzar: false }
     window.turnstile = {
