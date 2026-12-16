@@ -20,39 +20,52 @@
  *
  *   modo carrera (por defecto)  las N repeticiones verdes: sin NUXT_E7002, sin
  *                               payloads rotos y la línea «móvil» en OK.
+ *   DELAY=0 (modo natural)      lo mismo, sin retraso artificial: mide la tasa
+ *                               real del flake, no la sensibilidad del banco.
  *   MUTAR=404                   payload ausente de verdad: el recorrido TIENE
  *                               que ponerse rojo y decir qué payload faltó.
  *   MUTAR=reset                 el servidor corta la conexión a media respuesta:
  *                               también tiene que ponerse rojo.
+ *   MUTAR=sin-espera            MUTACIÓN DEL ARNÉS: se copia recorrido.mjs a un
+ *                               temporal con la espera neutralizada y el banco
+ *                               TIENE que cazarla (rojo de móvil, E7002 o
+ *                               payload roto). Si la copia mutada sale verde, el
+ *                               banco no prueba nada y sale en rojo.
  *
  * La mutación es la mitad que importa: una espera que se traga los fallos reales
  * deja el gate verde para siempre, y eso es peor que el flake.
  *
  *   nix develop -c node verificacion/payload-reps.mjs
- *   REPS=10 nix develop -c node verificacion/payload-reps.mjs
+ *   DELAY=0 nix develop -c node verificacion/payload-reps.mjs
  *   MUTAR=404 nix develop -c node verificacion/payload-reps.mjs
+ *   MUTAR=sin-espera nix develop -c node verificacion/payload-reps.mjs
  *
  * Necesita `dist/` construido y el mismo entorno que `just recorrido`
  * (PLAYWRIGHT_BROWSERS_PATH, PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS).
  */
 import { spawn } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join, normalize } from 'node:path'
 
 const DIST = process.env.DIST || './dist'
 const PUERTO = Number(process.env.PUERTO || 8098)
 const BASE = `http://127.0.0.1:${PUERTO}`
-const REPS = Number(process.env.REPS || 5)
 const MOTOR = process.env.MOTOR || 'firefox'
+const MUTAR = process.env.MUTAR || ''
+const MUTAR_RUTA = process.env.MUTAR_RUTA || '/cv/en/_payload.json'
+// En la mutación del arnés se repite hasta cazarla: un no-op rojo es determinista,
+// pero la carrera que destapa depende de la carga, así que una sola vuelta podría
+// dar un falso «no se cazó».
+const REPS = Number(process.env.REPS || (MUTAR === 'sin-espera' ? 3 : MUTAR ? 1 : 10))
 // El payload que se retrasa en el modo carrera. /servicios se precarga al abrir
 // el menú móvil y no se navega en este tramo, así que la petición queda en vuelo
 // justo antes de las navegaciones que la abortaban, y el retraso no altera
 // ninguna comprobación que dependa de llegar a esa ruta.
-const DELAY = Number(process.env.DELAY || 1500)
+// `??` y no `||`: DELAY=0 es el modo natural (sin retraso), y con `||` el cero
+// se convertiría en 1500 sin avisar.
+const DELAY = Number(process.env.DELAY ?? 1500)
 const DELAY_RUTA = process.env.DELAY_RUTA || '/servicios/_payload.json'
-const MUTAR = process.env.MUTAR || ''
-const MUTAR_RUTA = process.env.MUTAR_RUTA || '/cv/en/_payload.json'
 
 if (!process.env.PLAYWRIGHT_BROWSERS_PATH) {
   console.error('payload-reps: falta PLAYWRIGHT_BROWSERS_PATH; ejecútalo como `just recorrido`')
@@ -82,7 +95,8 @@ const servidor = createServer(async (req, res) => {
   if (ruta.endsWith('/')) ruta += 'index.html'
   const esPayload = ruta.endsWith('_payload.json')
 
-  if (esPayload && MUTAR && url.pathname === MUTAR_RUTA) {
+  // 'sin-espera' no toca el servidor: muta el ARNÉS (una copia del recorrido).
+  if (esPayload && (MUTAR === '404' || MUTAR === 'reset') && url.pathname === MUTAR_RUTA) {
     await dormir(DELAY)
     if (MUTAR === '404') {
       res.writeHead(404, { 'content-type': 'text/plain' })
@@ -125,18 +139,47 @@ const servidor = createServer(async (req, res) => {
 })
 
 await new Promise((r) => servidor.listen(PUERTO, '127.0.0.1', r))
-console.log(
-  `payload-reps: ${BASE} · modo ${MUTAR ? `mutación ${MUTAR} en ${MUTAR_RUTA}` : `carrera (retraso ${DELAY} ms en ${DELAY_RUTA})`} · ${REPS} repetición(es) · ${MOTOR}`,
-)
+const modo =
+  MUTAR === 'sin-espera'
+    ? 'mutación del arnés (espera quitada en una copia)'
+    : MUTAR
+      ? `mutación ${MUTAR} en ${MUTAR_RUTA}`
+      : DELAY > 0
+        ? `carrera (retraso ${DELAY} ms en ${DELAY_RUTA})`
+        : 'natural (sin retraso)'
+console.log(`payload-reps: ${BASE} · ${modo} · ${REPS} repetición(es) · ${MOTOR}`)
+
+// La mutación del arnés se hace sobre una COPIA, nunca sobre el original: el banco
+// tiene que demostrar que detecta la espera quitada sin dejar el árbol modificado
+// si algo revienta a medias. La copia vive junto al original para que sus rutas
+// relativas (`../content/...`) sigan resolviendo igual.
+let copiaMutada = ''
+if (MUTAR === 'sin-espera') {
+  const fuente = await readFile('verificacion/recorrido.mjs', 'utf8')
+  const ancla = 'const esperarPayloads = async (etiqueta) => {'
+  if (!fuente.includes(ancla)) {
+    console.error(
+      `payload-reps: no encuentro «${ancla}» en recorrido.mjs; la mutación no se puede aplicar`,
+    )
+    process.exit(2)
+  }
+  copiaMutada = 'verificacion/.recorrido-sin-espera.mjs'
+  await writeFile(
+    copiaMutada,
+    fuente.replace(ancla, `${ancla}\n    return true // MUTACIÓN: la espera quitada`),
+  )
+}
+const RECORRIDO = copiaMutada || 'verificacion/recorrido.mjs'
 
 let rojos = 0
+let cazadaMutacion = false
 try {
   for (let i = 1; i <= REPS; i++) {
     // Asíncrono, no spawnSync: el servidor de este mismo proceso tiene que seguir
     // atendiendo mientras el recorrido corre. Con spawnSync se bloquea el bucle de
     // eventos y la primera navegación muere de TimeoutError.
     const r = await new Promise((resolver) => {
-      const hijo = spawn('node', ['verificacion/recorrido.mjs'], {
+      const hijo = spawn('node', [RECORRIDO], {
         env: { ...process.env, BASE, MOTORES: MOTOR, SOLO_MOVIL: '1' },
       })
       let salida = ''
@@ -162,10 +205,33 @@ try {
         .split('\n')
         .find((l) => new RegExp(`^${MOTOR}\\s+móvil\\s+(OK|MAL)\\b`).test(l.trim())) ?? ''
     const movilOk = /\bOK\b/.test(movil)
+    // El veredicto del tramo afectado: sin E7002, sin payloads rotos y la línea
+    // «móvil» en OK. Es lo que exige el modo carrera y lo que la mutación tiene
+    // que romper. No se exige el exit completo a propósito: con un payload
+    // retrasado, comprobaciones ajenas (las que miden a 600 ms de una navegación)
+    // fallan por el retraso artificial y no por el defecto. El recorrido entero,
+    // sin retraso, es otro gate (just recorrido).
+    const bien = e7002 === 0 && rotos.length === 0 && movilOk
 
-    if (MUTAR) {
-      // La mutación está bien cazada si el recorrido se pone rojo Y lo atribuye
-      // a un payload: un rojo genérico no prueba que el gate vea el payload.
+    if (MUTAR === 'sin-espera') {
+      // La copia sin espera TIENE que ponerse roja en el tramo afectado. Si sale
+      // verde, el banco no está midiendo la espera y no sirve de nada.
+      if (bien) {
+        console.log(
+          `  MAL mutación sin-espera NO cazada · repetición ${i}/${REPS} · exit ${r.status} · E7002=${e7002} · payloads rotos=${rotos.length} · ${movil.trim() || 'sin línea móvil'}`,
+        )
+        for (const linea of salida.split('\n').filter((l) => /MAL|payload:/.test(l)))
+          console.log(`      ${linea.trim()}`)
+      } else {
+        cazadaMutacion = true
+        console.log(
+          `  OK  mutación sin-espera cazada · repetición ${i}/${REPS} · exit ${r.status} · E7002=${e7002} · payloads rotos=${rotos.length} · ${movil.trim() || 'sin línea móvil'}`,
+        )
+        break
+      }
+    } else if (MUTAR) {
+      // La mutación del servidor está bien cazada si el recorrido se pone rojo Y
+      // lo atribuye a un payload: un rojo genérico no prueba que el gate lo vea.
       const cazada = r.status !== 0 && (rotos.length > 0 || !movilOk)
       if (!cazada) rojos++
       console.log(
@@ -176,11 +242,6 @@ try {
           console.log(`      ${linea.trim()}`)
       }
     } else {
-      // Lo que se exige es el VEREDICTO AFECTADO, no el exit completo: con un
-      // payload retrasado a propósito, comprobaciones ajenas (las que miden a
-      // 600 ms de una navegación) fallan por el retraso artificial y no por el
-      // defecto. El recorrido entero, sin retraso, es otro gate (just recorrido).
-      const bien = e7002 === 0 && rotos.length === 0 && movilOk
       if (!bien) rojos++
       console.log(
         `  ${bien ? 'OK ' : 'MAL'} repetición ${i}/${REPS} · exit ${r.status} · E7002=${e7002} · payloads rotos=${rotos.length} · ${movil.trim() || 'sin línea móvil'}`,
@@ -195,10 +256,20 @@ try {
   servidor.close()
   // Las conexiones keep-alive del navegador no deben dejar el proceso colgado.
   servidor.closeAllConnections?.()
+  if (copiaMutada) await rm(copiaMutada, { force: true })
 }
 
+if (MUTAR === 'sin-espera' && !cazadaMutacion) rojos++
 if (rojos) {
-  console.error(`\nPAYLOAD-REPS: ${rojos} de ${REPS} en rojo`)
+  console.error(
+    MUTAR
+      ? `\nPAYLOAD-REPS: la mutación «${MUTAR}» NO se cazó`
+      : `\nPAYLOAD-REPS: ${rojos} de ${REPS} en rojo`,
+  )
   process.exit(1)
 }
-console.log(`\nPAYLOAD-REPS: TODO OK (${REPS}/${REPS})`)
+console.log(
+  MUTAR
+    ? `\nPAYLOAD-REPS: mutación «${MUTAR}» cazada`
+    : `\nPAYLOAD-REPS: TODO OK (${REPS}/${REPS})`,
+)

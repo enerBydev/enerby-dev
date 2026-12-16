@@ -273,68 +273,156 @@ for (const nombreMotor of MOTORES) {
     let enVuelo = 0
     Object.defineProperty(window, '__payloadsEnVuelo', { get: () => enVuelo })
     // Los dos datos que Nuxt pide por fetch y cuyo aborto reporta como error de
-    // consola: el payload de la ruta y el manifiesto de la app.
-    const esDato = (u) => u.includes('/_payload.json') || u.includes('/_nuxt/builds/meta/')
+    // consola: el payload de la ruta y los manifiestos de la app (meta y latest).
+    const esDato = (u) => u.includes('/_payload.json') || u.includes('/_nuxt/builds/')
+    // Los fallos se acumulan para que el recorrido los pueda imprimir con su URL:
+    // un NUXT_E7002 mudo no dice QUÉ se abortó. Se guardan en la ventana y no en
+    // una clausura para que la espera los recoja y los vacíe entre navegación y
+    // navegación, que es lo que hace que sobrevivan al cambio de documento.
+    window.__payloadsFallidos = []
     window.fetch = (...args) => {
       const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url ?? '')
       if (!esDato(url)) return original(...args)
       enVuelo++
-      return original(...args).finally(() => {
-        enVuelo--
-      })
+      return original(...args)
+        .then(
+          (respuesta) => {
+            if (respuesta.status >= 400)
+              window.__payloadsFallidos.push(`HTTP ${respuesta.status}: ${url}`)
+            return respuesta
+          },
+          (error) => {
+            window.__payloadsFallidos.push(`rechazado (${error?.name ?? '?'}): ${url}`)
+            throw error
+          },
+        )
+        .finally(() => {
+          enVuelo--
+        })
     }
   })
 
   /**
-   * Lo que NO es del sitio: un payload que falta o que falla de verdad.
+   * Las peticiones de datos de Nuxt vistas desde PLAYWRIGHT, no desde la página.
    *
-   * Un aborto de navegación no es un defecto del sitio, pero tampoco se ignora:
-   * con la espera de abajo no debe ocurrir, y si ocurre se apunta aquí para que
-   * el informe diga qué payload fue en vez de dejar solo un NUXT_E7002 mudo.
+   * El contador de dentro de la página solo ve lo que pasa por `window.fetch`:
+   * una petición que nace después de la comprobación, una que no pasa por ahí o
+   * una que el navegador cancela al navegar pueden quedar fuera. Estos eventos
+   * las ven todas, incluidas las abortadas y las que se cortan al cerrar, que
+   * son justo la clase que produce el NUXT_E7002.
+   *
+   * `iniciadas` es la generación: si una petición nueva nace durante la ventana
+   * de quiescencia, la espera vuelve a empezar en vez de dar por bueno el hueco.
    */
-  const vigilarPayload = (page) => {
+  const crearRastreadorPayloads = (page) => {
+    const enVuelo = new Set()
     const problemas = []
-    const esPayload = (u) => /\/_payload\.json(\?|$)/.test(u)
+    let iniciadas = 0
+    const esDato = (u) =>
+      /\/_payload\.json(\?|$)/.test(u) || /\/_nuxt\/builds\/[^?]*\.json(\?|$)/.test(u)
+    page.on('request', (r) => {
+      if (!esDato(r.url())) return
+      enVuelo.add(r)
+      iniciadas++
+    })
+    page.on('requestfinished', (r) => {
+      enVuelo.delete(r)
+    })
+    // Un aborto de navegación no es un defecto del sitio, pero tampoco se ignora:
+    // con la espera de abajo no debe ocurrir, y si ocurre se apunta para que el
+    // informe diga qué payload fue en vez de dejar solo un NUXT_E7002 mudo.
     page.on('requestfailed', (r) => {
-      if (esPayload(r.url()))
-        problemas.push(`abortado (${r.failure()?.errorText ?? '?'}): ${r.url()}`)
+      if (!esDato(r.url())) return
+      enVuelo.delete(r)
+      problemas.push(`abortada (${r.failure()?.errorText ?? '?'}): ${r.url()}`)
     })
     page.on('response', (r) => {
-      if (esPayload(r.url()) && r.status() >= 400) problemas.push(`HTTP ${r.status()}: ${r.url()}`)
+      if (esDato(r.url()) && r.status() >= 400) problemas.push(`HTTP ${r.status()}: ${r.url()}`)
     })
-    return problemas
+    return {
+      enVuelo,
+      problemas,
+      get iniciadas() {
+        return iniciadas
+      },
+    }
   }
-  const problemasPayload = vigilarPayload(mov)
+  const rastreo = crearRastreadorPayloads(mov)
+  const problemasPayload = rastreo.problemas
 
   /**
-   * Espera a que los datos de Nuxt estén resueltos, con plazo.
+   * Espera a que los datos de Nuxt estén QUIETOS, no solo a que un contador diga
+   * cero.
    *
-   * Dos condiciones, y las dos son reales: primero una vuelta por el bucle de
-   * inactividad (NuxtLink dispara sus prefetch desde requestIdleCallback, así que
-   * cuando el nuestro corre ya se han encolado los suyos), y después el contador
-   * de fetch en vuelo en cero.
+   * Tres condiciones, y ninguna sobra:
    *
-   * El plazo no es un reintento: si vence, se apunta el fallo y se sigue, para
-   * que el recorrido informe del problema en vez de colgarse.
+   *   1. DOS vueltas por el bucle de inactividad. NuxtLink encola sus prefetch en
+   *      `requestIdleCallback`; con una sola vuelta no se garantiza ir DESPUÉS de
+   *      la suya, porque puede encolarse detrás de la nuestra.
+   *   2. Los dos contadores a cero: el de la página (ve los fetch servidos de
+   *      caché, que Playwright no ve) y el de Playwright (ve lo que no pasa por
+   *      `window.fetch` y lo que se aborta).
+   *   3. Una ventana de quiescencia sin NINGUNA petición nueva. Si nace una, se
+   *      vuelve a empezar: el contador puede quedarse corto si la petición nace
+   *      justo después de la comprobación, y ésa es exactamente la carrera que
+   *      quedaba.
+   *
+   * El plazo no es un reintento: si vence, se apunta el fallo con lo que quedó en
+   * vuelo y se sigue, para que el recorrido informe en vez de colgarse.
    */
+  const QUIESCENCIA = Number(process.env.QUIESCENCIA ?? 600)
+  const PLAZO_PAYLOADS = Number(process.env.PLAZO_PAYLOADS ?? 20000)
   const esperarPayloads = async (etiqueta) => {
+    const limite = Date.now() + PLAZO_PAYLOADS
     try {
-      await mov.evaluate(
-        () =>
-          new Promise((listo) => {
-            if (typeof requestIdleCallback === 'function')
-              requestIdleCallback(() => listo(), { timeout: 2000 })
-            else setTimeout(listo, 300)
-          }),
-      )
-      await mov.waitForFunction(() => (window.__payloadsEnVuelo ?? 0) === 0, null, {
-        timeout: 10000,
-      })
-      return true
-    } catch {
+      for (;;) {
+        await mov.evaluate(
+          () =>
+            new Promise((listo) => {
+              if (typeof requestIdleCallback !== 'function') return setTimeout(listo, 300)
+              requestIdleCallback(() => requestIdleCallback(() => listo(), { timeout: 500 }), {
+                timeout: 500,
+              })
+            }),
+        )
+        // Tres fotogramas. El IntersectionObserver de NuxtLink entrega sus avisos
+        // en el paso de renderizado, DESPUÉS de los rAF de ese mismo fotograma:
+        // tres fotogramas garantizan que un enlace recién hecho visible ya avisó
+        // (y su prefetch, si toca, ya nació o está a punto).
+        await mov.evaluate(
+          () =>
+            new Promise((listo) => {
+              let n = 0
+              const paso = () => (++n >= 3 ? listo() : requestAnimationFrame(paso))
+              requestAnimationFrame(paso)
+            }),
+        )
+        await mov.waitForFunction(() => (window.__payloadsEnVuelo ?? 0) === 0, null, {
+          timeout: Math.max(500, limite - Date.now()),
+        })
+        const generacion = rastreo.iniciadas
+        await mov.waitForTimeout(QUIESCENCIA)
+        // Lo que la página vio fallar se recoge SIEMPRE, también cuando la espera
+        // sale bien: un fetch rechazado no se resuelve por esperar.
+        const fallidos = await mov.evaluate(() => {
+          const f = window.__payloadsFallidos ?? []
+          window.__payloadsFallidos = []
+          return f
+        })
+        problemasPayload.push(...fallidos)
+        const enPagina = await mov.evaluate(() => window.__payloadsEnVuelo ?? 0)
+        if (enPagina === 0 && rastreo.enVuelo.size === 0 && rastreo.iniciadas === generacion)
+          return true
+        if (Date.now() > limite) throw new Error('plazo')
+      }
+    } catch (e) {
       fallos++
+      const enVuelo = [...rastreo.enVuelo]
+        .map((r) => r.url())
+        .slice(0, 3)
+        .join(', ')
       console.log(
-        `${nombreMotor.padEnd(8)} ${etiqueta.padEnd(22)} MAL quedan payloads sin resolver a los 10 s`,
+        `${nombreMotor.padEnd(8)} ${etiqueta.padEnd(22)} MAL los payloads no quedaron quietos en ${PLAZO_PAYLOADS / 1000} s (${e.message})${enVuelo ? ` · en vuelo: ${enVuelo}` : ''}`,
       )
       return false
     }
@@ -505,6 +593,10 @@ for (const nombreMotor of MOTORES) {
       console.log(`${nombreMotor.padEnd(8)} ${etiqueta.padEnd(22)} MAL el menú no llegó a abrirse`)
       return false
     }
+    // Abrir el menú hace visibles TODOS sus enlaces y dispara sus prefetch. Se
+    // esperan antes de devolver porque quien llama suele pulsar un enlace justo
+    // después, y esa pulsación abortaría cualquier payload que siguiera en vuelo.
+    await esperarPayloads(etiqueta)
     return true
   }
 
@@ -740,6 +832,8 @@ for (const nombreMotor of MOTORES) {
     try {
       await irA('/cv/', '#hoja', 'CV: inglés va al escrito')
       await mov.locator('[data-cortesia] button').last().click()
+      // El segundo clic NAVEGA a /cv/en: esperar antes, como en cualquier goto.
+      await esperarPayloads('CV: inglés va al escrito')
       await mov.locator('[data-cortesia] button', { hasText: 'English' }).click()
       await mov.waitForURL(/\/cv\/en\/?$/, { timeout: 8000 })
       destino = new URL(mov.url()).pathname
@@ -1104,6 +1198,10 @@ for (const nombreMotor of MOTORES) {
     console.log(`         payload: ${p.slice(0, 170)}`)
   })
 
+  // La espera de arriba es también la de este cierre: entre ella y aquí no hay
+  // ningún `await` que pueda dejar una petición nueva en vuelo desde la página,
+  // y cerrar sin esperar aborta lo que quede y puede escribir un E7002 tardío.
+  await mov.close()
   await browser.close()
 }
 
