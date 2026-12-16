@@ -21,7 +21,8 @@ import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { COBERTURA_CV, construirModelo, ErrorCVTex, revisarCobertura } from '../app/cv/modelo.ts'
 import { revisarEstructura } from '../app/cv/plantilla.ts'
-import { escaparTeX, generarTeX } from '../app/cv/tex.ts'
+import { generarTeX } from '../app/cv/tex.ts'
+import { ErrorTeX, LIMITE_DATO, LIMITE_PALABRA, LIMITE_URI, tex } from '../app/cv/tex-escape.ts'
 import type { CV } from '../app/data/cv-esquema.ts'
 import type { Proyecto } from '../app/data/proyectos.ts'
 
@@ -182,11 +183,11 @@ describe('secciones opcionales', () => {
 describe('escape', () => {
   it('escapa todos los caracteres TeX peligrosos', () => {
     assert.equal(
-      escaparTeX('\\input{/etc/passwd}'),
+      tex.dato('\\input{/etc/passwd}').texto,
       '\\textbackslash{}input\\textbraceleft{}/etc/passwd\\textbraceright{}',
     )
     for (const caracter of ['\\', '{', '}', '$', '&', '#', '%', '_', '^', '~']) {
-      assert.notEqual(escaparTeX(caracter), caracter, `«${caracter}» no se escapó`)
+      assert.notEqual(tex.dato(caracter).texto, caracter, `«${caracter}» no se escapó`)
     }
   })
 
@@ -285,11 +286,415 @@ describe('fixture EN (la plantilla, no CV-09)', () => {
     const titulos = [...texDe(cvEn).matchAll(/^\\section\{(.*)\}$/gm)].map((m) => m[1])
     assert.deepEqual(
       titulos,
-      modelo.secciones.map((s) => escaparTeX(s.titulo)),
+      modelo.secciones.map((s) => tex.dato(s.titulo).texto),
     )
   })
 
   it('es determinista', () => {
     assert.equal(texDe(cvEn), texDe(cvEn))
+  })
+})
+describe('marcado seguro (CV-08)', () => {
+  it('la etiqueta tex conserva las partes literales crudas (raw, no cooked)', () => {
+    // Si la etiqueta usara el valor cocinado, \n sería un salto y \s no existiría.
+    assert.equal(tex`\section{x}`.texto, '\\section{x}')
+    assert.equal(tex`\nuevo`.texto, '\\nuevo')
+  })
+
+  it('una interpolación de texto se escapa y una ya marcada no se re-escapa', () => {
+    const marcado = tex.dato('\\input')
+    assert.equal(tex`a${marcado}b`.texto, 'a\\textbackslash{}inputb')
+    assert.equal(tex`${'%'}`.texto, '\\%')
+    assert.equal(tex`${marcado}`.texto, marcado.texto)
+  })
+
+  it('no se puede falsificar un MarcadoTeX con un objeto cualquiera', () => {
+    const falso = { texto: '\\input{/etc/passwd}' }
+    assert.equal(tex.esMarcado(falso), false)
+    assert.throws(
+      () => tex.unir([falso as unknown as ReturnType<typeof tex.vacio>]),
+      (error: unknown) => error instanceof ErrorTeX && error.codigo === 'CV_TEX_VALOR_NO_MARCADO',
+    )
+  })
+
+  it('normaliza a NFC antes de escapar', () => {
+    assert.equal(tex.dato('e\u0301').texto, 'é')
+    assert.equal(tex.dato('A\u030a').texto, 'Å')
+  })
+
+  it('un salto de línea es un espacio, nunca un párrafo', () => {
+    assert.equal(tex.dato('uno\ndos').texto, 'uno dos')
+    assert.equal(tex.dato('uno\r\ndos').texto, 'uno dos')
+    assert.equal(tex.dato('uno\u2028dos').texto, 'uno dos')
+    assert.equal(tex.dato('a\n\nb').texto, 'a  b')
+  })
+
+  const rechaza = (valor: string, codigo: string): void => {
+    assert.throws(
+      () => tex.dato(valor),
+      (error: unknown) => error instanceof ErrorTeX && error.codigo === codigo,
+      `«${JSON.stringify(valor)}» debería ser ${codigo}`,
+    )
+  }
+
+  it('rechaza NUL, controles C0/C1 (salvo \\n y \\t), bidi, U+FFFD y subrogados sueltos', () => {
+    rechaza('\u0000', 'CV_TEX_CARACTER_NULO')
+    for (const control of ['\u0001', '\u0007', '\u000b', '\u000c', '\u007f', '\u0085', '\u009f']) {
+      rechaza(control, 'CV_TEX_CONTROL_PROHIBIDO')
+    }
+    for (const bidi of ['\u200e', '\u200f', '\u202a', '\u202e', '\u2066', '\u2069', '\u061c']) {
+      rechaza(bidi, 'CV_TEX_CONTROL_BIDI')
+    }
+    rechaza('\ufffd', 'CV_TEX_CARACTER_REEMPLAZO')
+    rechaza('\ud800', 'CV_TEX_SUBROGADO_SUELTO')
+    // \t y \n sí pasan.
+    assert.equal(tex.dato('a\tb').texto, 'a\tb')
+  })
+
+  it('respeta el límite de longitud', () => {
+    // Con espacios: el límite global, no el de palabra.
+    assert.equal(tex.dato('a '.repeat(LIMITE_DATO / 2)).texto.length, LIMITE_DATO)
+    rechaza('a '.repeat(LIMITE_DATO / 2) + 'a', 'CV_TEX_LONGITUD')
+  })
+
+  it('rechaza una racha sin espacios que XeTeX no sabe partir', () => {
+    // Con espacios el texto largo es normal; sin ellos, XeTeX desborda la pila.
+    assert.ok(tex.dato('a '.repeat(LIMITE_DATO / 2)).texto.length > LIMITE_PALABRA)
+    rechaza('A'.repeat(LIMITE_PALABRA + 1), 'CV_TEX_PALABRA_LARGA')
+  })
+})
+
+describe('URLs (CV-08)', () => {
+  it('acepta http, https y mailto', () => {
+    for (const buena of ['https://enerby.dev', 'http://x.dev/a', 'mailto:hola@enerby.dev']) {
+      assert.equal(tex.url(buena).texto, `\\url{${buena}}`)
+    }
+  })
+
+  it('rechaza javascript:, data:, file:, vbscript:, ftp: y las que no tienen esquema', () => {
+    for (const mala of [
+      'javascript:alert(1)',
+      'data:text/html,<script>',
+      'file:///etc/passwd',
+      'vbscript:msgbox(1)',
+      'ftp://x.dev',
+      'x.dev/sin-esquema',
+    ]) {
+      assert.throws(
+        () => tex.url(mala),
+        (error: unknown) => error instanceof ErrorTeX && error.codigo === 'CV_TEX_URI_ESQUEMA',
+        `«${mala}» debería rechazarse`,
+      )
+    }
+  })
+
+  it('rechaza lo que rompería el argumento: saltos, espacios, llaves y barra', () => {
+    for (const rota of [
+      'https://x.dev/a b',
+      'https://x.dev/a\nb',
+      'https://x.dev/a{b}',
+      'https://x.dev/a\\b',
+      'https://x.dev/a\u0001b',
+    ]) {
+      assert.throws(
+        () => tex.url(rota),
+        (error: unknown) => error instanceof ErrorTeX && error.codigo === 'CV_TEX_URI_CARACTER',
+      )
+    }
+  })
+
+  it('\\href es más estricto que \\url: sin % ni # en el primer argumento', () => {
+    assert.equal(tex.url('https://x.dev/a%20b#f').texto, '\\url{https://x.dev/a%20b#f}')
+    for (const rota of ['https://x.dev/a%20b', 'https://x.dev/a#f']) {
+      assert.throws(
+        () => tex.enlace(rota, 'texto'),
+        (error: unknown) => error instanceof ErrorTeX && error.codigo === 'CV_TEX_URI_CARACTER',
+      )
+    }
+  })
+
+  it('el texto del enlace se escapa y la URI se valida', () => {
+    assert.equal(
+      tex.enlace('https://x.dev', '\\input').texto,
+      '\\href{https://x.dev}{\\textbackslash{}input}',
+    )
+    assert.throws(
+      () => tex.enlace('javascript:alert(1)', 'malo'),
+      (error: unknown) => error instanceof ErrorTeX && error.codigo === 'CV_TEX_URI_ESQUEMA',
+    )
+  })
+
+  it('respeta el límite de longitud de la URI', () => {
+    const larga = `https://x.dev/${'a'.repeat(LIMITE_URI)}`
+    assert.throws(
+      () => tex.url(larga),
+      (error: unknown) => error instanceof ErrorTeX && error.codigo === 'CV_TEX_URI_LONGITUD',
+    )
+  })
+})
+
+describe('estructural: las fuentes TeX no interpolan crudo (CV-08)', () => {
+  const fuente = (ruta: string): string => readFileSync(new URL(ruta, raiz), 'utf8')
+
+  /**
+   * Recorre el fuente y devuelve las posiciones de las plantillas que se ABREN
+   * (las que no están dentro de otra plantilla), ignorando comentarios y
+   * cadenas. Una apertura tiene que ir precedida del identificador `tex`.
+   */
+  const plantillasAbiertas = (codigo: string): number[] => {
+    const aperturas: number[] = []
+    let i = 0
+    let estado: 'codigo' | 'linea' | 'bloque' | 'simple' | 'doble' | 'plantilla' = 'codigo'
+    while (i < codigo.length) {
+      const c = codigo[i]
+      const d = codigo[i + 1]
+      if (estado === 'codigo') {
+        if (c === '/' && d === '/') {
+          estado = 'linea'
+          i += 2
+          continue
+        }
+        if (c === '/' && d === '*') {
+          estado = 'bloque'
+          i += 2
+          continue
+        }
+        if (c === "'") estado = 'simple'
+        else if (c === '"') estado = 'doble'
+        else if (c === '`') {
+          aperturas.push(i)
+          estado = 'plantilla'
+        }
+        i++
+        continue
+      }
+      if (estado === 'linea') {
+        if (c === '\n') estado = 'codigo'
+        i++
+        continue
+      }
+      if (estado === 'bloque') {
+        if (c === '*' && d === '/') {
+          estado = 'codigo'
+          i += 2
+          continue
+        }
+        i++
+        continue
+      }
+      if (estado === 'simple' || estado === 'doble') {
+        if (c === '\\') {
+          i += 2
+          continue
+        }
+        if ((estado === 'simple' && c === "'") || (estado === 'doble' && c === '"'))
+          estado = 'codigo'
+        i++
+        continue
+      }
+      // plantilla: hasta la comilla invertida de cierre
+      if (c === '\\') {
+        i += 2
+        continue
+      }
+      if (c === '`') estado = 'codigo'
+      i++
+    }
+    return aperturas
+  }
+
+  /** Quita comentarios de línea y de bloque conservando el resto del texto. */
+  const sinComentarios = (codigo: string): string => {
+    let salida = ''
+    let i = 0
+    let estado: 'codigo' | 'linea' | 'bloque' | 'simple' | 'doble' | 'plantilla' = 'codigo'
+    while (i < codigo.length) {
+      const c = codigo[i]
+      const d = codigo[i + 1]
+      if (estado === 'codigo') {
+        if (c === '/' && d === '/') {
+          estado = 'linea'
+          i += 2
+          continue
+        }
+        if (c === '/' && d === '*') {
+          estado = 'bloque'
+          i += 2
+          continue
+        }
+        if (c === "'") estado = 'simple'
+        else if (c === '"') estado = 'doble'
+        else if (c === '`') estado = 'plantilla'
+        salida += c
+        i++
+        continue
+      }
+      if (estado === 'linea') {
+        if (c === '\n') {
+          estado = 'codigo'
+          salida += c
+        }
+        i++
+        continue
+      }
+      if (estado === 'bloque') {
+        if (c === '*' && d === '/') {
+          estado = 'codigo'
+          i += 2
+          continue
+        }
+        i++
+        continue
+      }
+      salida += c
+      if (c === '\\') {
+        salida += codigo[i + 1] ?? ''
+        i += 2
+        continue
+      }
+      if (
+        (estado === 'simple' && c === "'") ||
+        (estado === 'doble' && c === '"') ||
+        (estado === 'plantilla' && c === '`')
+      ) {
+        estado = 'codigo'
+      }
+      i++
+    }
+    return salida
+  }
+
+  /** Los problemas de una fuente: plantilla sin `tex` y `tex.crudo` no literal. */
+  const problemasDeFuente = (codigo: string): string[] => {
+    const problemas: string[] = []
+    const limpio = sinComentarios(codigo)
+    // Las posiciones se miden sobre el texto sin comentarios: el escáner
+    // recorre ESA cadena para que los índices coincidan.
+    for (const posicion of plantillasAbiertas(limpio)) {
+      const antes = limpio.slice(0, posicion)
+      if (!/(?:^|[^\w$])tex\s*$/.test(antes)) {
+        problemas.push(`plantilla sin la etiqueta tex en la posición ${posicion}`)
+      }
+    }
+    for (const llamada of limpio.matchAll(/tex\.crudo\(/g)) {
+      const resto = limpio.slice((llamada.index ?? 0) + llamada[0].length)
+      if (!/^\s*'(?:[^'\\]|\\.)*'\s*\)/.test(resto)) {
+        problemas.push(
+          `tex.crudo() con un argumento que no es un literal en la posición ${llamada.index}`,
+        )
+      }
+    }
+    return problemas
+  }
+
+  it('tex.ts y plantilla.ts: todas las plantillas van con tex y todo crudo es literal', () => {
+    for (const ruta of ['app/cv/tex.ts', 'app/cv/plantilla.ts']) {
+      const codigo = fuente(ruta)
+      assert.deepEqual(problemasDeFuente(codigo), [], ruta)
+      // No vacío: si el escáner dejara de ver plantillas, el verde no significaría nada.
+      assert.ok(
+        plantillasAbiertas(codigo).length >= 10,
+        `${ruta}: el escáner ve muy pocas plantillas`,
+      )
+    }
+  })
+
+  it('mutación: una plantilla sin etiqueta tex se detecta', () => {
+    const codigo = fuente('app/cv/tex.ts')
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: se compara el fuente como texto
+    const original = 'tex`\\section{${texto}}`'
+    assert.ok(codigo.includes(original), 'no se encontró la plantilla a mutar')
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: se compara el fuente como texto
+    const mutado = codigo.replace(original, '`\\section{${texto}}`')
+    assert.notEqual(mutado, codigo)
+    assert.ok(problemasDeFuente(mutado).some((p) => p.includes('sin la etiqueta tex')))
+  })
+
+  it('mutación: tex.crudo() sobre un dato se detecta', () => {
+    const codigo = fuente('app/cv/tex.ts')
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: se compara el fuente como texto
+    const original = 'tituloSeccion(tex`${seccion.titulo}`)'
+    assert.ok(codigo.includes(original), 'no se encontró la interpolación a mutar')
+    const mutado = codigo.replace(original, 'tituloSeccion(tex.crudo(seccion.titulo))')
+    assert.notEqual(mutado, codigo)
+    assert.ok(problemasDeFuente(mutado).some((p) => p.includes('no es un literal')))
+  })
+})
+
+describe('integración: datos adversariales en el documento (CV-08)', () => {
+  const MALICIOSOS = [
+    '\\input{/etc/passwd}',
+    '\\write18{touch /tmp/pwned}',
+    '\\directlua{os.execute("touch /tmp/pwned2")}',
+    '\\end{document}',
+    '% comento la línea siguiente',
+    'precio $100 & 50% #1 _x_ ^y^ ~z~',
+    '{{{ llaves }}} desbalanceadas',
+    'RTL: שלום עולם',
+    'emoji: 🚀',
+    'comillas “tipográficas” y guion —',
+    'e\u0301 combinada',
+    'A'.repeat(LIMITE_PALABRA),
+    'línea uno\nlínea dos\n\nlínea cuatro',
+  ]
+
+  const cvAdversario = (): CV => {
+    const mutado = clonar(cvEs)
+    mutado.resumen = MALICIOSOS.join(' ')
+    mutado.destacados[0].lineas = MALICIOSOS
+    mutado.experiencia[0].puntos = MALICIOSOS
+    mutado.habilidades[0].lineas = MALICIOSOS
+    mutado.blandas = MALICIOSOS
+    mutado.formacion[0].nota = MALICIOSOS.join(' ')
+    mutado.idiomas = MALICIOSOS
+    mutado.adicional = MALICIOSOS.map((valor, i) => ({ k: `clave${i}`, v: valor }))
+    return mutado
+  }
+
+  it('nada del dato se convierte en estructura: un solo cierre y la guarda limpia', () => {
+    const documento = texDe(cvAdversario())
+    assert.equal(documento.split('\\end{document}').length - 1, 1)
+    assert.doesNotMatch(documento, /\\input\{/)
+    assert.doesNotMatch(documento, /\\write18/)
+    assert.doesNotMatch(documento, /\\directlua/)
+    assert.match(
+      documento,
+      /\\textbackslash\{\}input\\textbraceleft\{\}\/etc\/passwd\\textbraceright\{\}/,
+    )
+    assert.deepEqual(revisarEstructura(documento), [])
+  })
+
+  it('el emoji y el RTL no desaparecen en silencio: llegan al .tex (el gate del PDF los mide)', () => {
+    const documento = texDe(cvAdversario())
+    assert.ok(documento.includes('🚀'))
+    assert.ok(documento.includes('שלום'))
+    // NFC: la e combinada sale compuesta.
+    assert.ok(documento.includes('é'))
+  })
+
+  it('un \\end{document} o un \\input inyectado en el documento los ve la guarda', () => {
+    const lineas = texDe(cvEs).split('\n')
+    const cierreFalso = lineas.findLastIndex((l) => l.includes('\\end{document}'))
+    lineas.splice(cierreFalso, 0, '\\input{/etc/passwd}')
+    const problemas = revisarEstructura(lineas.join('\n'))
+    assert.deepEqual(
+      problemas.map((p) => p.codigo),
+      ['CV_TEX_COMANDO_PELIGROSO'],
+    )
+    const lineas2 = texDe(cvEs).split('\n')
+    const cierre2 = lineas2.findLastIndex((l) => l.includes('\\end{document}'))
+    lineas2.splice(cierre2, 0, '\\end{document}')
+    assert.ok(
+      revisarEstructura(lineas2.join('\n')).some((p) => p.codigo === 'CV_TEX_COMANDO_PELIGROSO'),
+    )
+  })
+
+  it('una URI no permitida en el modelo aborta la generación', () => {
+    const modelo = construirModelo(cvEs, proyectos)
+    modelo.contacto.enlaces = [{ texto: 'malo', href: 'javascript:alert(1)' }]
+    assert.throws(
+      () => generarTeX(modelo),
+      (error: unknown) => error instanceof ErrorTeX && error.codigo === 'CV_TEX_URI_ESQUEMA',
+    )
   })
 })
