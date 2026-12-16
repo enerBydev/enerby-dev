@@ -144,22 +144,28 @@ describe('corpus adversarial compilado (CV-08)', { skip: motivoSalto }, () => {
       join(corrida.dir, 'canario-abs.tex'),
       '\\documentclass{article}\n\\begin{document}\n\\input{/etc/passwd}\n\\end{document}\n',
     )
-    try {
-      execFileSync('tectonic', argumentos('untrusted', 'canario-abs.tex'), {
-        cwd: corrida.dir,
-        env: entorno,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      })
-      assert.fail('/etc/passwd se leyó y no falló: evidencia inesperada')
-    } catch (error) {
-      assert.ok(error instanceof Error && !String(error.message).includes('ENOENT'))
-    }
-    const logAbs = join(corrida.dir, 'canario-abs.log')
-    assert.ok(existsSync(logAbs), 'tectonic no dejó log del canario absoluto')
-    assert.match(
-      readFileSync(logAbs, 'utf8'),
-      /\/etc\/passwd/,
-      'el log ya no nombra /etc/passwd: revisa la afirmación de §8',
+    // El veredicto se decide FUERA del try/catch: un éxito inesperado no se
+    // traga. Si \input{/etc/passwd} compilara, problemaCanarioAbsoluto NO es
+    // null y esta línea se pone roja.
+    const absoluto = intentarCompilar(corrida.dir, 'canario-abs.tex')
+    const problema = problemaCanarioAbsoluto(absoluto.estado, absoluto.log)
+    assert.equal(problema, null, problema ?? '')
+
+    // \openout tampoco se bloquea con --untrusted: se afirma con un fichero
+    // real, no se da por supuesto.
+    writeFileSync(
+      join(corrida.dir, 'openout.tex'),
+      '\\documentclass{article}\n\\begin{document}\n\\newwrite\\f\n\\immediate\\openout\\f=escrito.txt\n\\immediate\\write\\f{hola}\n\\immediate\\closeout\\f\nok\n\\end{document}\n',
+    )
+    rmSync(join(corrida.dir, 'escrito.txt'), { force: true })
+    execFileSync('tectonic', argumentos('untrusted', 'openout.tex'), {
+      cwd: corrida.dir,
+      env: entorno,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    assert.ok(
+      existsSync(join(corrida.dir, 'escrito.txt')),
+      '--untrusted bloqueó \\openout: el motor cambió; revisa CV-08-SEGURIDAD-TEX.md §8',
     )
     console.log(`corpus: ${corrida.dir}`)
   })
@@ -308,3 +314,52 @@ function revisar(corrida: Corrida, log: string, texto: string): void {
   assert.ok(corrida.documento.includes('\\textdollar{}'))
   assert.ok(/[“”‘’]/.test(texto), 'las comillas tipográficas no llegaron al PDF')
 }
+
+/**
+ * Compila y devuelve el estado REAL, sin lanzar: así un éxito inesperado se
+ * puede afirmar (y hacer rojo) en vez de quedar dentro de un catch.
+ */
+function intentarCompilar(dir: string, principal: string): { estado: 'ok' | 'fallo'; log: string } {
+  let estado: 'ok' | 'fallo' = 'ok'
+  try {
+    execFileSync('tectonic', argumentos('untrusted', principal), {
+      cwd: dir,
+      env: entorno,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+  } catch {
+    estado = 'fallo'
+  }
+  const rutaLog = join(dir, principal.replace(/\.tex$/, '.log'))
+  const log = existsSync(rutaLog) ? readFileSync(rutaLog, 'utf8') : ''
+  return { estado, log }
+}
+
+/**
+ * Qué está mal en el canario absoluto. Tiene que FALLAR (un \input de
+ * /etc/passwd no se tipografía) y el log tiene que NOMBRAR /etc/passwd (prueba
+ * de que se abrió). null = como se esperaba.
+ */
+function problemaCanarioAbsoluto(estado: 'ok' | 'fallo', log: string): string | null {
+  if (estado === 'ok') {
+    return '\\input{/etc/passwd} compiló: el motor o --untrusted cambiaron; revisa §8'
+  }
+  if (!/\/etc\/passwd/.test(log)) {
+    return 'el log no nombra /etc/passwd: no hay evidencia de que se abriera'
+  }
+  return null
+}
+
+describe('veredicto del canario absoluto (CV-08)', () => {
+  it('un éxito inesperado NO queda verde', () => {
+    assert.notEqual(problemaCanarioAbsoluto('ok', '/etc/passwd:24'), null)
+  })
+
+  it('un fallo sin evidencia tampoco', () => {
+    assert.notEqual(problemaCanarioAbsoluto('fallo', 'otro error'), null)
+  })
+
+  it('un fallo que nombra /etc/passwd es lo esperado', () => {
+    assert.equal(problemaCanarioAbsoluto('fallo', '/etc/passwd:24: Missing $ inserted'), null)
+  })
+})

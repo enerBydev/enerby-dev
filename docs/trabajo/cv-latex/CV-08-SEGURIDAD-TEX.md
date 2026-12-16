@@ -154,8 +154,10 @@ silencio).
 **La tensión, medida**: en Tectonic 0.17.0 `--untrusted` NO impide `\input`. Un
 canario con `\input` CRUDO compilado CON `--untrusted` sigue leyendo su fichero
 (el marcador aparece en el PDF), y `\input{/etc/passwd}` también se abre (el log
-nombra `/etc/passwd`). Tampoco bloquea `\openout`: un `\immediate\openout` crea
-su fichero en los dos modos. El shell escape ya está desactivado por defecto en
+nombra `/etc/passwd`). Tampoco bloquea `\openout`: el canario del corpus hace un
+`\immediate\openout` y COMPRUEBA que el fichero existe tras compilar con
+`--untrusted`. El veredicto del canario absoluto se decide fuera del
+`try/catch`: un éxito inesperado no queda verde por tragarse el `assert`. El shell escape ya está desactivado por defecto en
 esta versión. La prueba AFIRMA estos hechos: si un Tectonic futuro bloquea la
 lectura, la prueba rompe y obliga a releer este documento en vez de dejar una
 afirmación vieja. Por eso `--untrusted` es defensa en profundidad, no la única
@@ -189,6 +191,8 @@ original (verificado con `diff -q` / `git diff --check`):
 | Desactivar el rechazo bidi/control | rojo: rechazo de bidi y controles |
 | Desactivar el rechazo de subrogados | rojo: rechazo de subrogados (texto y URL) |
 | Quitar `--untrusted` de `cv-tex-pdf.mjs` | rojo: la prueba que fija la invocación |
+| Forzar que el canario absoluto (`\input{/etc/passwd}`) compile | rojo: «compiló» no es null |
+| Desactivar el canario de `\openout` (escribe otro fichero) | rojo: el fichero esperado no existe |
 
 La última es una prueba de la INVOCACIÓN, no del comportamiento: en 0.17.0 el
 flag no cambia nada observable (ver §8), así que quitarlo no rompería ninguna
@@ -201,7 +205,7 @@ medición; se fija en el fuente para que no desaparezca en silencio.
 | `node --test pruebas/cv-tex.test.ts` | 0 · 50 pruebas |
 | `nix develop -c just cv-tex` | 0 · golden OK |
 | `nix develop -c just cv-tex-pdf` | 0 · ES y EN-fixture, con `--untrusted` |
-| `nix develop -c just cv-tex-seguridad` | 0 · corpus en dos modos |
+| `nix develop -c just cv-tex-seguridad` | 0 · corpus en dos modos (5 pruebas) |
 | `nix develop -c just typecheck` | 0 |
 | `nix develop -c just ci` | 0 · gate completo (audit es advisory) |
 | `git diff --check` | 0 |
