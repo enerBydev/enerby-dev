@@ -6,9 +6,7 @@
  * Todo dato del documento pasa por `escaparTeX` antes de entrar en la plantilla.
  * No hay una sola interpolación cruda: si un campo del JSON trae `\input`,
  * `%`, llaves o `$`, sale como texto. La lista de caracteres es conservadora a
- * propósito; CV-08 la endurece (Unicode, controles, URLs) y CV-07 es quien
- * diseña la plantilla completa. Aquí solo hay una plantilla MÍNIMA que compila
- * con Tectonic y las fuentes vendorizadas.
+ * propósito; CV-08 la endurece (Unicode, controles, URLs).
  *
  * ═══ DETERMINISTA ═══
  *
@@ -21,11 +19,17 @@
  * a la raíz del repo. Se compila desde esa carpeta (`cd build/cv && tectonic
  * --only-cached es.tex`). Una ruta absoluta haría el documento dependiente de la
  * máquina y rompería el determinismo.
+ *
+ * ═══ EL SISTEMA VISUAL VIVE EN plantilla.ts ═══
+ *
+ * Aquí solo se decide QUÉ se pinta y en qué orden; CÓMO se pinta (geometría,
+ * fuentes, colores, listas, metadatos) está en `app/cv/plantilla.ts`. Así la
+ * guarda estructural (`revisarEstructura`) y el preámbulo son la misma fuente
+ * de verdad para las pruebas y para el documento.
  */
 
 import type { ModeloCV, SeccionCV } from './modelo.ts'
-
-const FUENTES = '../../content/cv/fuentes/'
+import { cierre, type IdiomaCV, type MetadatosCV, preambulo } from './plantilla.ts'
 
 /**
  * Carácter → sustitución TeX. En UNA pasada: encadenar `replace` sobre el
@@ -55,34 +59,49 @@ export function escaparTeX(valor: string): string {
   return salida
 }
 
-// ── Piezas de la plantilla ───────────────────────────────────────────────────
+// ── Piezas del documento ────────────────────────────────────────────────────
 
+/** Tamaños en un solo sitio: el cuerpo y sus dos voces auxiliares. */
+const CUERPO = '\\fontsize{9.6pt}{12.2pt}\\selectfont'
+const META = '\\cvmono\\fontsize{7.6pt}{9.4pt}\\selectfont\\color{cvgris}'
+const MONO = '\\cvmono\\fontsize{7.6pt}{9.4pt}\\selectfont'
+
+/** Una sección de verdad: título, filete (titlesec) y salto de página digno. */
 function tituloSeccion(texto: string): string[] {
-  return [
-    `\\vspace{4pt}{\\cvmedium\\fontsize{10pt}{12pt}\\selectfont ${escaparTeX(texto)}}\\par`,
-    '\\vspace{1pt}\\hrule height 0.4pt\\vspace{2pt}',
-  ]
+  // Cuatro líneas: el encabezado no se queda solo al pie de página. El
+  // `\needspace` de cada entrada protege la entrada; este, la sección.
+  return ['\\needspace{4\\baselineskip}', `\\section{${escaparTeX(texto)}}`]
 }
 
 /** Título de una entrada con su metadato (periodo, año) alineado a la derecha. */
-function entrada(titulo: string, meta?: string): string {
-  const derecha = meta
-    ? `\\hfill{\\cvmono\\fontsize{8pt}{10pt}\\selectfont ${escaparTeX(meta)}}`
-    : ''
-  return `{\\cvmedium ${escaparTeX(titulo)}}${derecha}\\par`
+function entrada(titulo: string, meta?: string): string[] {
+  const derecha = meta ? `\\hfill{${META} ${escaparTeX(meta)}}` : ''
+  return [
+    // Media entrada arriba y media abajo es el defecto más común de un CV.
+    '\\needspace{3\\baselineskip}',
+    `{\\cvmedium\\fontsize{10.2pt}{12.4pt}\\selectfont ${escaparTeX(titulo)}}${derecha}\\par`,
+  ]
 }
 
+/** La segunda línea de una entrada: organización, centro, emisor. */
 function sub(texto: string): string {
-  return `{\\cvbook\\itshape ${escaparTeX(texto)}}\\par`
+  return `{\\cvbook\\fontsize{9.2pt}{11.6pt}\\selectfont\\color{cvgris} ${escaparTeX(texto)}}\\par`
 }
 
+/** La línea técnica: stack, tecnologías, enlaces en mono. */
 function mono(texto: string): string {
-  return `{\\cvmono\\fontsize{8pt}{10pt}\\selectfont ${escaparTeX(texto)}}\\par`
+  return `{${MONO}\\color{cvgris} ${escaparTeX(texto)}}\\par`
 }
 
-/** Una viñeta. El guion es ASCII y el diseño de la marca es CV-07. */
-function vineta(texto: string): string {
-  return `- ${escaparTeX(texto)}\\par`
+/** Un grupo de viñetas como UNA lista real (enumitem), no guiones sueltos. */
+function lista(items: readonly string[], compacta = false): string[] {
+  if (items.length === 0) return []
+  const entorno = compacta ? 'itemize' : 'itemize'
+  return [
+    `\\begin{${entorno}}`,
+    ...items.map((item) => `\\item ${escaparTeX(item)}`),
+    `\\end{${entorno}}`,
+  ]
 }
 
 // ── Secciones ───────────────────────────────────────────────────────────────
@@ -92,79 +111,132 @@ function renderSeccion(seccion: SeccionCV, rotulos: ModeloCV['rotulos']): string
 
   switch (seccion.tipo) {
     case 'perfil':
-      lineas.push(`${escaparTeX(seccion.resumen)}\\par`)
+      lineas.push(`{${CUERPO} ${escaparTeX(seccion.resumen)}}\\par`)
       break
 
     case 'destacados':
       for (const grupo of seccion.grupos) {
         lineas.push(
-          `\\vspace{2pt}{\\cvmono\\fontsize{8pt}{10pt}\\selectfont ${escaparTeX(grupo.titulo)}}\\par`,
+          `{\\cvmono\\fontsize{7.8pt}{9.6pt}\\selectfont\\color{cvgris}\\MakeUppercase{${escaparTeX(grupo.titulo)}}}\\par`,
         )
         for (const d of grupo.destacados) {
-          lineas.push(entrada(d.nombre, d.anio))
+          lineas.push(...entrada(d.nombre, d.anio))
           const enlaces = [d.repo, d.demo].filter((u): u is string => Boolean(u))
           if (enlaces.length > 0) {
             lineas.push(mono(enlaces.map((u) => u.replace(/^https?:\/\//, '')).join(' | ')))
           }
-          for (const linea of d.lineas) lineas.push(vineta(linea))
+          lineas.push(...lista(d.lineas))
           lineas.push(mono(`${rotulos.stack}: ${d.stack.join(' · ')}`))
+          lineas.push('\\vspace{2pt}')
         }
       }
       break
 
     case 'experiencia':
       for (const puesto of seccion.puestos) {
-        lineas.push(entrada(puesto.rol, puesto.periodo))
+        lineas.push(...entrada(puesto.rol, puesto.periodo))
         lineas.push(
-          `{\\cvbook\\itshape ${escaparTeX(puesto.org)}}` +
-            `\\hfill{\\cvmono\\fontsize{8pt}{10pt}\\selectfont ${escaparTeX(puesto.lugar)}}\\par`,
+          `{\\cvbook\\fontsize{9.2pt}{11.6pt}\\selectfont\\color{cvgris} ${escaparTeX(puesto.org)}}` +
+            `\\hfill{${META} ${escaparTeX(puesto.lugar)}}\\par`,
         )
-        for (const punto of puesto.puntos) lineas.push(vineta(punto))
+        lineas.push(...lista(puesto.puntos))
         if (puesto.tecnologias) lineas.push(mono(puesto.tecnologias))
+        lineas.push('\\vspace{2pt}')
       }
       break
 
     case 'habilidades':
       for (const grupo of seccion.grupos) {
-        lineas.push(`{\\cvmedium ${escaparTeX(grupo.titulo)}}\\par`)
-        for (const linea of grupo.lineas) lineas.push(`${escaparTeX(linea)}\\par`)
+        lineas.push('\\needspace{2\\baselineskip}')
+        lineas.push(
+          `{\\cvmedium\\fontsize{9.4pt}{11.6pt}\\selectfont ${escaparTeX(grupo.titulo)}}\\par`,
+        )
+        for (const linea of grupo.lineas) lineas.push(`{${CUERPO} ${escaparTeX(linea)}}\\par`)
       }
       break
 
     case 'blandas':
-      for (const item of seccion.items) lineas.push(vineta(item))
+      lineas.push(...lista(seccion.items))
       break
 
     case 'formacion':
       for (const estudio of seccion.estudios) {
-        lineas.push(entrada(estudio.titulo, estudio.periodo))
+        lineas.push(...entrada(estudio.titulo, estudio.periodo))
         lineas.push(sub(estudio.centro))
-        lineas.push(`${escaparTeX(estudio.nota)}\\par`)
+        lineas.push(`{${CUERPO} ${escaparTeX(estudio.nota)}}\\par`)
+        lineas.push('\\vspace{2pt}')
       }
       break
 
     case 'cursos':
       for (const curso of seccion.cursos) {
-        lineas.push(entrada(curso.titulo, curso.periodo))
+        lineas.push(...entrada(curso.titulo, curso.periodo))
         lineas.push(sub(curso.credencial ? `${curso.emisor} | ${curso.credencial}` : curso.emisor))
       }
       break
 
     case 'idiomas':
-      for (const item of seccion.items) lineas.push(vineta(item))
+      lineas.push(...lista(seccion.items))
       break
 
     case 'adicional':
       for (const fila of seccion.filas) {
         lineas.push(
-          `{\\cvmono\\fontsize{8pt}{10pt}\\selectfont ${escaparTeX(fila.k)}}: ` +
-            `${escaparTeX(fila.v)}\\par`,
+          `{${MONO}\\color{cvgris} ${escaparTeX(fila.k)}}: {${CUERPO} ${escaparTeX(fila.v)}}\\par`,
         )
       }
       break
   }
 
   return lineas
+}
+
+// ── La cabecera ────────────────────────────────────────────────────────────
+
+function cabecera(modelo: ModeloCV): string[] {
+  const e = escaparTeX
+  // La cabecera se centra como en la hoja web; el CUERPO sigue \raggedright.
+  // Es la única excepción y es deliberada: el glifo y el nombre forman el
+  // membrete, no un párrafo.
+  const lineas = [
+    '\\begin{center}',
+    '{\\cvglifo}\\par',
+    '\\vspace{1pt}',
+    `{\\cvmedium\\fontsize{20pt}{23pt}\\selectfont\\color{cvtinta} ${e(modelo.contacto.nombre)}}\\par`,
+    '\\vspace{1pt}',
+    `{\\cvbook\\fontsize{10.5pt}{13pt}\\selectfont\\color{cvgris} ${e(modelo.titular)}}\\par`,
+    '\\vspace{2pt}',
+    mono([modelo.contacto.ubicacion, modelo.contacto.email, modelo.contacto.telefono].join(' | ')),
+  ]
+
+  if (modelo.contacto.enlaces.length > 0) {
+    lineas.push(mono(modelo.contacto.enlaces.map((enlace) => enlace.texto).join(' | ')))
+  }
+
+  lineas.push('\\end{center}', '{\\color{cvtinta}\\hrule height 0.8pt}', '\\vspace{2pt}')
+  return lineas
+}
+
+// ── Metadatos del PDF ──────────────────────────────────────────────────────
+
+const PALABRAS_CLAVE: Record<IdiomaCV, string> = {
+  es: 'CV, desarrollo de software, Rust, TypeScript, backend',
+  en: 'resume, software development, Rust, TypeScript, backend',
+}
+
+/**
+ * Los metadatos que hyperref escribe en el PDF. Los tres campos que vienen del
+ * modelo se escapan como cualquier otro dato; `pdflang` y las palabras clave
+ * los fija la plantilla.
+ */
+export function metadatosPDF(modelo: ModeloCV): MetadatosCV {
+  return {
+    idioma: modelo.idioma,
+    titulo: escaparTeX(`CV · ${modelo.contacto.nombre}`),
+    autor: escaparTeX(modelo.contacto.nombre),
+    asunto: escaparTeX(modelo.titular),
+    palabrasClave: PALABRAS_CLAVE[modelo.idioma],
+  }
 }
 
 // ── El documento ────────────────────────────────────────────────────────────
@@ -174,40 +246,19 @@ function renderSeccion(seccion: SeccionCV, rotulos: ModeloCV['rotulos']): string
  * función no lee nada, no mira el reloj y no conoce el entorno.
  */
 export function generarTeX(modelo: ModeloCV): string {
-  const e = escaparTeX
   const lineas: string[] = [
     `% Generado por app/cv/tex.ts desde content/cv/${modelo.idioma}.json. NO EDITAR A MANO.`,
     '% Regenerar: nix develop -c just cv-tex',
-    '\\documentclass[11pt,a4paper]{article}',
-    '\\usepackage{fontspec}',
-    '\\setlength{\\parindent}{0pt}',
-    '\\setlength{\\parskip}{4pt}',
-    // Válvula de seguridad de TeX: sin patrones de partición en español (babel
-    // llega con la plantilla de CV-07) una palabra larga puede desbordar la caja.
-    '\\setlength{\\emergencystretch}{3em}',
-    `\\newfontfamily\\cvbook{Jost-400-Book}[Path=${FUENTES}, Extension=.ttf]`,
-    `\\newfontfamily\\cvmedium{Jost-500-Medium}[Path=${FUENTES}, Extension=.ttf]`,
-    `\\newfontfamily\\cvmono{JetBrainsMono-Regular}[Path=${FUENTES}, Extension=.ttf]`,
-    `\\setmainfont{Jost-400-Book}[Path=${FUENTES}, Extension=.ttf]`,
-    '\\begin{document}',
+    ...preambulo(metadatosPDF(modelo)),
     '',
-    // Cabecera: nombre, titular y contacto. El teléfono va aquí a propósito: es
-    // el PDF que alguien descarga, no el HTML indexado (CV-11 lo verifica).
-    `{\\cvmedium\\fontsize{20pt}{24pt}\\selectfont ${e(modelo.contacto.nombre)}}\\par`,
-    `{\\cvbook\\fontsize{11pt}{14pt}\\selectfont ${e(modelo.titular)}}\\par`,
-    mono([modelo.contacto.ubicacion, modelo.contacto.email, modelo.contacto.telefono].join(' | ')),
+    ...cabecera(modelo),
+    '',
   ]
-
-  if (modelo.contacto.enlaces.length > 0) {
-    lineas.push(mono(modelo.contacto.enlaces.map((enlace) => enlace.texto).join(' | ')))
-  }
-
-  lineas.push('\\vspace{2pt}\\hrule height 0.8pt\\vspace{4pt}', '')
 
   for (const seccion of modelo.secciones) {
     lineas.push(...renderSeccion(seccion, modelo.rotulos), '')
   }
 
-  lineas.push('\\end{document}')
+  lineas.push(...cierre())
   return `${lineas.join('\n')}\n`
 }
