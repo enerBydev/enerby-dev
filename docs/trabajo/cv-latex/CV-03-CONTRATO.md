@@ -106,8 +106,10 @@ defectos juntos y el build falla. No hay un CV a medias que prerrenderizar.
 Mientras dure:
 
 1. `content/cv.json` sigue existiendo y es exactamente `{ es, en }`.
-2. Los consumidores no migrados (panel, hoja, páginas, endpoint de publicación)
-   siguen leyendo el agregado. Migrarlos es **CV-04**.
+2. El ÚNICO consumidor que todavía lee el agregado es
+   `verificacion/recorrido.mjs` (lo migra INFRA-01 en paralelo). El panel, la
+   hoja, las páginas y el endpoint de publicación ya leen los dos archivos por
+   idioma desde CV-04.
 3. ~~Si el panel publica, escribe SOLO `content/cv.json`.~~ **Desde CV-04** el
    panel escribe `content/cv/es.json`, `content/cv/en.json` y el agregado exacto
    `{ es, en }`, los tres en el mismo commit. Si el agregado y los idiomas se
@@ -224,7 +226,7 @@ verdad se edita.
 | Comando | Exit |
 |---|---|
 | `pnpm install --frozen-lockfile` (para tener node_modules) | 0 |
-| `node --test --experimental-strip-types pruebas/cv*.test.ts` | 0 (36 pruebas de CV: 21 de `cv-contrato` + 15 de `cv.test`; el glob también arrastra `cv-workflow`, ajeno a este issue) |
+| `node --test --experimental-strip-types pruebas/cv*.test.ts` | 0 (70 pruebas de CV: `cv-contrato`, `cv.test`, `cv-datos` y `cv-workflow`; hoy el mismo glob suma además `cv-tex`, de CV-07) |
 | `pnpm exec vue-tsc --build --force` | 0 |
 | `nix develop -c just ci` | 0 |
 | `git diff --check` | 0 |
@@ -242,8 +244,10 @@ inválidos y ausencia de `en.json`. Todas ponen rojo un caso concreto.
   lock inicial; CV-15 decide granularidad fina, glosario y revisión humana.
 - **Sin lógica incremental:** no se detecta qué cambió entre dos versiones ni se
   reutiliza traducción por similitud. Solo estructura, siembra y validación.
-- **La ventana del agregado depende de que el panel no escriba los divididos**
-  hasta CV-04/CV-05. La prueba de igualdad lo detecta, pero no lo impide.
+- **La ventana del agregado depende de `verificacion/recorrido.mjs`**, el último
+  consumidor. El panel ya escribe los dos idiomas y el agregado en el mismo
+  commit (CV-04) y lo hace con comprobación de concurrencia (CV-05); la prueba de
+  igualdad detecta cualquier desfase, pero no puede impedirlo.
 - **La paridad ES/EN es una prueba del documento completo**, no del validador de
   un idioma: cada archivo se valida contra su propio contrato y su `codigo`.
 - **Colisión de hash por unidad:** el script aborta si dos unidades tienen el

@@ -9,8 +9,12 @@
 
     · cada cambio del portafolio es un COMMIT, con fecha, diff y marcha atrás
     · el contenido nunca sale de tu repositorio
+    · se publica en `develop`, no en `main`: el despliegue de esa rama se
+      actualiza, pero PRODUCCIÓN no cambia hasta el release
     · publicar tarda lo que tarda un despliegue (~2 min 30 s), y ese retraso es
       margen para arrepentirse, no un coste
+    · si la rama se movió mientras editabas, la publicación se rechaza (409) en
+      vez de pisar lo que otro escribió: recargar y volver a aplicar es el camino
 
   ═══ LA CERRADURA ═══
 
@@ -64,6 +68,19 @@ const proyectos = ref<Proyecto[]>([])
 const noSonFichas = ref<unknown[]>([])
 const cv = ref<{ es: CV; en: CV } | null>(null)
 const cargado = ref(false)
+
+/**
+ * De dónde salió lo que se está editando, para no publicar sobre otra cosa.
+ *
+ * `baseSha` es la punta de rama que se cargó y `huellas` la huella de cada
+ * archivo leído. El endpoint las comprueba contra el repositorio antes de
+ * commitear; si algo cambió, 409 y no se escribe. Sin `baseSha` (GitHub no
+ * respondió al cargar) no se publica: a ciegas es como se pisa trabajo ajeno.
+ */
+const baseSha = ref('')
+const huellas = ref<Record<string, string>>({})
+/** La rama de publicación, servida por la API para no repetir el literal. */
+const rama = ref('develop')
 
 // ── mensajes del formulario ───────────────────────────────────────────────────
 interface Mensaje {
@@ -133,16 +150,22 @@ async function cargar(t: string) {
   // desaparecer al publicar. Declararlo `Proyecto[]` sería una afirmación, no una
   // comprobación — `vue-tsc` la aceptaría y todo el formulario operaría sobre una
   // garantía que ya no existe.
-  const datos = await $fetch<{ proyectos: unknown[]; cv: { es: CV; en: CV } }>(
-    '/panel/api/contenido',
-    { headers: autorizacion(t) },
-  )
+  const datos = await $fetch<{
+    proyectos: unknown[]
+    cv: { es: CV; en: CV }
+    rama: string
+    baseSha: string
+    huellas: Record<string, string>
+  }>('/panel/api/contenido', { headers: autorizacion(t) })
   // El reparto vive en `~/utils/fichas` y no aquí: dentro del componente no se
   // puede probar sin levantar un navegador, y lo que no se prueba se afirma.
   const reparto = repartirFichas<Proyecto>(datos.proyectos, proyectoNuevo)
   proyectos.value = reparto.editables
   noSonFichas.value = reparto.noSonFichas
   cv.value = datos.cv
+  rama.value = datos.rama ?? rama.value
+  baseSha.value = datos.baseSha ?? ''
+  huellas.value = datos.huellas ?? {}
   cargado.value = true
   await cargarMensajes(t)
   await cargarSalud(t)
@@ -201,6 +224,8 @@ function salir() {
   cargado.value = false
   proyectos.value = []
   cv.value = null
+  baseSha.value = ''
+  huellas.value = {}
 }
 
 const comprobando = ref(true)
@@ -401,14 +426,39 @@ async function publicar() {
       `Arregla el archivo en el repositorio y vuelve a entrar.`
     return
   }
+  // Sin punta de rama no hay comprobación posible, y publicar sin ella es
+  // exactamente lo que este cambio quita: mejor no dejar el botón hacer nada.
+  if (!baseSha.value) {
+    errorPublicar.value =
+      'No se pudo comprobar la rama al cargar el panel (¿GitHub no respondió?). ' +
+      'Recarga antes de publicar: sin eso no se sabe si pisarías trabajo ajeno.'
+    return
+  }
   publicando.value = true
   try {
-    const r = await $fetch<{ sha: string; url: string }>('/panel/api/publicar', {
-      method: 'POST',
-      headers: autorizacion(token.value),
-      body: { proyectos: proyectos.value, cv: cv.value, mensaje: mensaje.value },
-    })
+    // `cv.value` y `proyectos.value` ENTEROS, tal como se cargaron: nada se
+    // reconstruye campo a campo. Una reconstrucción perdería las claves que el
+    // formulario no conoce, que es justo lo que este panel no puede hacer.
+    const r = await $fetch<{ sha: string; url: string; huellas: Record<string, string> }>(
+      '/panel/api/publicar',
+      {
+        method: 'POST',
+        headers: autorizacion(token.value),
+        body: {
+          proyectos: proyectos.value,
+          cv: cv.value,
+          mensaje: mensaje.value,
+          baseSha: baseSha.value,
+          huellas: huellas.value,
+        },
+      },
+    )
     resultado.value = r
+    // Lo publicado es la punta nueva: se puede seguir editando y publicando sin
+    // recargar. Las huellas las devuelve el servidor porque son las del contenido
+    // que acaba de quedar escrito, no las de lo que había al cargar.
+    baseSha.value = r.sha
+    huellas.value = { ...huellas.value, ...r.huellas }
     mensaje.value = ''
   } catch (e) {
     const err = e as { statusCode?: number; data?: { message?: string }; message?: string }
@@ -920,10 +970,24 @@ function recargar() {
               ayuda="Va en el mensaje del commit. Dentro de un mes lo agradecerás."
             />
           </div>
-          <button type="button" class="btn-señal shrink-0" :disabled="publicando" @click="publicar">
+          <button
+            type="button"
+            class="btn-señal shrink-0"
+            :disabled="publicando || !baseSha"
+            @click="publicar"
+          >
             {{ publicando ? 'Publicando…' : 'Publicar' }}
           </button>
         </div>
+
+        <p v-if="cargado && !baseSha" class="text-[0.88rem] leading-relaxed text-[#E8A33D]">
+          No se pudo comprobar la rama de publicación. Recarga antes de publicar: sin eso no
+          se sabe si pisarías trabajo ajeno.
+        </p>
+        <p v-else class="text-[0.85rem] leading-relaxed text-muted">
+          Se publica en <code>{{ rama }}</code>, no en producción: el sitio cambia cuando se
+          hace el release. Si la rama se movió mientras editabas, se rechaza en vez de pisar.
+        </p>
 
         <p v-if="errorPublicar" class="text-[0.88rem] leading-relaxed text-[#E8A33D]">
           {{ errorPublicar }}
@@ -931,7 +995,8 @@ function recargar() {
 
         <div v-if="resultado" class="flex flex-col gap-2 border-t border-filete-suave pt-4">
           <p class="text-[0.9rem] text-light/85">
-            Publicado. El despliegue tarda unos dos minutos y medio.
+            Publicado en <code>{{ rama }}</code>. Producción no cambia hasta el release; el
+            despliegue de esa rama tarda unos dos minutos y medio.
           </p>
           <a
             :href="resultado.url"

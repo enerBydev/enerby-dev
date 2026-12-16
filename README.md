@@ -88,8 +88,9 @@ Las capturas quedan en `verificacion/capturas/` (no se versionan).
 ## Desplegar
 
 No se despliega a mano. El proyecto de Pages está **git-conectado** a `main`: cada push
-dispara el build. El comando y el directorio de salida viven en la configuración del
-proyecto, no en un script del repo:
+dispara el build de producción. El panel publica en `develop`, que genera un despliegue
+de rama — visible para probar, pero sin tocar producción hasta el release. El comando y el
+directorio de salida viven en la configuración del proyecto, no en un script del repo:
 
 | | |
 |---|---|
@@ -120,8 +121,9 @@ docs/           el estado del proyecto y los dos tableros HTML
 
 `enerby.dev/panel`, detrás de Cloudflare Access. Entras con tu correo — no hay contraseña
 que teclear ni que rotar — y desde ahí editas los proyectos y el CV. **Publicar hace un
-commit** en `content/*.json`, y el despliegue de siempre se encarga del resto. También
-muestra los mensajes que llegan por el formulario de Servicios.
+commit** en `content/*.json` en la rama `develop`, y el despliegue de esa rama se encarga
+del resto: producción no cambia hasta el release. También muestra los mensajes que llegan
+por el formulario de Servicios.
 
 En desarrollo local no hay Access delante, así que el panel pide un token de reserva:
 

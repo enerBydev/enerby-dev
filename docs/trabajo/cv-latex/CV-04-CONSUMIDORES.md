@@ -44,6 +44,10 @@ reconstruye campo a campo).
    apunta a un proyecto inexistente.
 4. Escribe **tres archivos en el mismo commit**: `content/cv/es.json`,
    `content/cv/en.json` y `content/cv.json` = `{ es, en }` exacto.
+5. Desde CV-05 la rama de destino es `develop`, no `main`: el commit llega al
+   despliegue de esa rama y **no cambia producción hasta el release**. La
+   publicación además exige `baseSha` y las huellas de lo leído, y responde 409
+   si la rama o un archivo se movieron mientras editabas.
 
 La serialización del agregado vive en una sola función (`serializarAgregadoCV`,
 en `app/data/cv-esquema.ts`) que usan el script de mantenimiento y el panel: no

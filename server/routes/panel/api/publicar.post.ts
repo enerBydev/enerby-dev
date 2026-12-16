@@ -22,6 +22,12 @@ interface Cuerpo {
   proyectos?: Proyecto[]
   cv?: { es: CV; en: CV }
   mensaje?: string
+  /**
+   * La punta de rama que el panel cargó, y la huella de cada archivo que leyó.
+   * Las pone `/panel/api/contenido`; el panel las devuelve sin tocarlas.
+   */
+  baseSha?: unknown
+  huellas?: unknown
 }
 
 /** Comprobación mínima: lo que rompería el sitio si llegara mal. */
@@ -196,6 +202,54 @@ function validarDestacados(
   }
 }
 
+/**
+ * La prueba de que el panel no publica sobre una rama que ya no es la que leyó.
+ *
+ * Sin esto, dos publicaciones a la vez se pisan: la segunda crea un commit con el
+ * árbol viejo ENCIMA del de la primera, y como es un descendiente directo GitHub
+ * lo acepta sin force. El trabajo ajeno desaparece sin un solo error.
+ *
+ * `baseSha` es obligatorio a propósito. Un valor por defecto («la punta actual»)
+ * convertiría la comprobación en decoración: siempre coincidiría.
+ */
+function validarLectura(
+  cuerpo: Cuerpo,
+  archivos: { ruta: string }[],
+): { baseSha: string; huellas: Record<string, string> } {
+  const baseSha = cuerpo.baseSha
+  if (typeof baseSha !== 'string' || !/^[0-9a-f]{40}$/.test(baseSha)) {
+    throw createError({
+      statusCode: 400,
+      message:
+        'baseSha: falta la punta de rama que cargaste (o no es un SHA de commit). ' +
+        'Recarga el panel antes de publicar: sin ella no se puede saber si la rama se movió.',
+    })
+  }
+  if (!cuerpo.huellas || typeof cuerpo.huellas !== 'object' || Array.isArray(cuerpo.huellas)) {
+    throw createError({
+      statusCode: 400,
+      message: 'huellas: falta el mapa de huellas de los archivos que leíste. Recarga el panel.',
+    })
+  }
+  const huellas = cuerpo.huellas as Record<string, unknown>
+  for (const [ruta, valor] of Object.entries(huellas)) {
+    if (typeof valor !== 'string') {
+      throw createError({ statusCode: 400, message: `huellas.${ruta}: debe ser texto` })
+    }
+  }
+  for (const archivo of archivos) {
+    // El agregado es derivado: se regenera de `es` y `en`, que sí llevan huella.
+    if (archivo.ruta === 'content/cv.json') continue
+    if (!huellas[archivo.ruta]) {
+      throw createError({
+        statusCode: 400,
+        message: `huellas: falta la de ${archivo.ruta}. Recarga el panel antes de publicar.`,
+      })
+    }
+  }
+  return { baseSha, huellas: huellas as Record<string, string> }
+}
+
 export default defineEventHandler(async (evento) => {
   const quien = await exigirPanel(evento)
 
@@ -241,6 +295,7 @@ export default defineEventHandler(async (evento) => {
     ? `contenido: ${cuerpo.mensaje.trim()}`
     : `contenido: ${que} desde el panel`
 
-  const commit = await commitear(evento, archivos, mensaje, quien)
+  const lectura = validarLectura(cuerpo, archivos)
+  const commit = await commitear(evento, archivos, mensaje, lectura, quien)
   return { ok: true, ...commit, archivos: archivos.map((a) => a.ruta) }
 })
