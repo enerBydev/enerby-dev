@@ -1,0 +1,132 @@
+% Generado por app/cv/tex.ts desde content/cv/es.json. NO EDITAR A MANO.
+% Regenerar: nix develop -c just cv-tex
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{3em}
+\newfontfamily\cvbook{Jost-400-Book}[Path=../../content/cv/fuentes/, Extension=.ttf]
+\newfontfamily\cvmedium{Jost-500-Medium}[Path=../../content/cv/fuentes/, Extension=.ttf]
+\newfontfamily\cvmono{JetBrainsMono-Regular}[Path=../../content/cv/fuentes/, Extension=.ttf]
+\setmainfont{Jost-400-Book}[Path=../../content/cv/fuentes/, Extension=.ttf]
+\begin{document}
+
+{\cvmedium\fontsize{20pt}{24pt}\selectfont Rene de Jesus Mendoza Saucedo}\par
+{\cvbook\fontsize{11pt}{14pt}\selectfont Desarrollador de Software Fullstack · especializado en backend con Rust}\par
+{\cvmono\fontsize{8pt}{10pt}\selectfont Nuevo Laredo, México · remoto | hola@enerby.dev | +52 867 272 8017}\par
+{\cvmono\fontsize{8pt}{10pt}\selectfont github.com/enerBydev | linkedin.com/in/enerbydev | enerby.dev}\par
+\vspace{2pt}\hrule height 0.8pt\vspace{4pt}
+
+\vspace{4pt}{\cvmedium\fontsize{10pt}{12pt}\selectfont Perfil profesional}\par
+\vspace{1pt}\hrule height 0.4pt\vspace{2pt}
+Desarrollador de software con el peso en el backend, que aprende construyendo. Diseño, desarrollo y despliego proyectos reales con Rust y TypeScript, apoyándome en flujos de trabajo [...]\par
+
+\vspace{4pt}{\cvmedium\fontsize{10pt}{12pt}\selectfont Proyectos destacados}\par
+\vspace{1pt}\hrule height 0.4pt\vspace{2pt}
+\vspace{2pt}{\cvmono\fontsize{8pt}{10pt}\selectfont Desarrollo de software}\par
+{\cvmedium NEXUS AI Gateway}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont 2025}\par
+{\cvmono\fontsize{8pt}{10pt}\selectfont github.com/enerBydev/nexus-ai-gateway}\par
+- Proxy en Rust que intercepta y enruta tráfico de APIs de LLM (Claude, OpenAI) hacia backends alternativos (NVIDIA NIM, Ollama, OpenRouter).\par
+- Transformación de peticiones, reintentos, circuit breaker y concurrencia acotada con streaming SSE.\par
+{\cvmono\fontsize{8pt}{10pt}\selectfont Stack: Rust · Tokio · Axum · SSE · Docker · Linux}\par
+{\cvmedium Nexus Beacon Receiver}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont 2026}\par
+{\cvmono\fontsize{8pt}{10pt}\selectfont github.com/enerBydev/nexus-beacon-receiver}\par
+- Microservicio serverless que recibe señales diarias de las instancias del gateway, las almacena en Cloudflare D1 y expone estadísticas agregadas de uso.\par
+- Worker en Rust compilado a WebAssembly: escalado automático y coste cero en reposo.\par
+{\cvmono\fontsize{8pt}{10pt}\selectfont Stack: Rust · WebAssembly · Cloudflare Workers · D1}\par
+\vspace{2pt}{\cvmono\fontsize{8pt}{10pt}\selectfont Desarrollo web}\par
+{\cvmedium enerby.dev}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont 2026}\par
+{\cvmono\fontsize{8pt}{10pt}\selectfont enerby.dev}\par
+- Portafolio propio en Nuxt 4 sobre Cloudflare Pages: trece rutas prerrenderizadas, identidad y sistema de iconos propios.\par
+- Un solo gate reproducible que el CI ejecuta en vez de repetir, con escaneo de secretos bloqueante.\par
+{\cvmono\fontsize{8pt}{10pt}\selectfont Stack: Nuxt 4 · TypeScript · Tailwind 4 · Cloudflare Pages · Nix}\par
+
+\vspace{4pt}{\cvmedium\fontsize{10pt}{12pt}\selectfont Experiencia laboral}\par
+\vspace{1pt}\hrule height 0.4pt\vspace{2pt}
+{\cvmedium Desarrollador de Software Fullstack · especializado en backend con Rust}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont ENE 2025 – Actualidad}\par
+{\cvbook\itshape enerBydev — Proyectos propios y trabajos por contrato}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont Nuevo Laredo, Tamaulipas (Remoto / Presencial)}\par
+- Desarrollo de servicios en el backend con Rust (Tokio, Axum), y de interfaces con Dioxus y TypeScript (Nuxt, Vue).\par
+- NEXUS-AI-Gateway: proxy en Rust que enruta tráfico de LLM hacia endpoints compatibles con OpenAI, con manejo de concurrencia por semáforos, streaming SSE y circuit breaker.\par
+- Despliegue y operación en Cloudflare (Pages, Workers, D1), Railway y Google Cloud, con pipelines reproducibles en local y en CI.\par
+- Diseño UI/UX, desarrollo web, branding y producción audiovisual.\par
+{\cvmono\fontsize{8pt}{10pt}\selectfont Rust · Tokio · Axum · Dioxus · TypeScript · Nuxt · Cloudflare · Google Cloud · Railway · Docker · Git · Linux}\par
+{\cvmedium Técnico Instalador de Sistemas de Seguridad y Multimedia}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont FEB 2023 – MAY 2024}\par
+{\cvbook\itshape SeCe}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont Nuevo Laredo, Tamaulipas}\par
+- Instalación y configuración de sistemas CCTV (análogo e IP), paneles de alarma y control de acceso en entornos residenciales y corporativos.\par
+- Diagnóstico y resolución de fallas técnicas en campo con multímetro y herramientas de red.\par
+- Lectura de planos eléctricos y manuales técnicos; atención directa a clientes y documentación de trabajos.\par
+{\cvmedium Gestor de Cobranza / Ejecutivo de Cobranza}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont 19 JUL 2022 – 16 DIC 2022}\par
+{\cvbook\itshape Financiera Independencia S.A.B. de C.V.}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont Nuevo Laredo, Tamaulipas}\par
+- Gestión de cartera vencida mediante plataformas internas de cobranza y sistemas CRM.\par
+- Negociación telefónica y cierre de acuerdos de pago bajo metas semanales de recuperación.\par
+- Registro y seguimiento de compromisos de pago; manejo de objeciones y técnicas de cierre.\par
+{\cvmedium Creador de Contenido / Community Manager / Emprendedor}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont FEB 2018 – DIC 2022}\par
+{\cvbook\itshape XLEAN (Proyecto propio)}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont Nuevo Laredo, Tamaulipas}\par
+- Producción de contenido audiovisual (foto, vídeo, motion graphics) para redes sociales.\par
+- Gestión de comunidades digitales y análisis de métricas de interacción.\par
+- Estrategias de contenido, campañas de marketing digital e identidades visuales para clientes.\par
+{\cvmedium Diseñador Web · Capturista de Datos · Auxiliar de Bodega}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont 03 FEB 2020 – 11 MAY 2020}\par
+{\cvbook\itshape OverseasTrade}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont Nuevo Laredo, Tamaulipas}\par
+- Diseño y mantenimiento del sitio corporativo de una empresa de comercio internacional.\par
+- Captura, validación y organización de datos de inventario en sistemas digitales.\par
+- Apoyo operativo en bodega: recepción, clasificación y despacho de mercancía.\par
+{\cvmedium Maquilador}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont 25 NOV 2019 – 13 FEB 2020}\par
+{\cvbook\itshape Industrias Tri-Con de México · Prosegur}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont Nuevo Laredo, Tamaulipas}\par
+- Materialista de producción (Tri-Con): control y distribución de materiales e inventario físico en planta.\par
+- Guardia de seguridad privada (Prosegur): custodia, control de acceso y reporte de incidencias.\par
+
+\vspace{4pt}{\cvmedium\fontsize{10pt}{12pt}\selectfont Habilidades técnicas}\par
+\vspace{1pt}\hrule height 0.4pt\vspace{2pt}
+{\cvmedium Desarrollo de software}\par
+Rust · Python · C\# · TypeScript · JavaScript · HTML/CSS · Bash\par
+Tokio · Axum · Dioxus (Rust/WASM) · Vue · Nuxt · React · Angular\par
+Claude API · OpenAI API · NVIDIA NIM · Ollama\par
+Proxy servers · Streaming SSE · Circuit breaker · Concurrencia · APIs REST\par
+{\cvmedium Infraestructura y operación}\par
+Cloudflare · Google Cloud · Railway · AWS\par
+Docker · Podman · Nix · GitHub Actions · Git · SSH\par
+Linux (Pop!\_OS, Ubuntu, Ubuntu Server) · Bases de datos relacionales\par
+{\cvmedium Diseño digital}\par
+Adobe Photoshop · Illustrator · Premiere Pro · After Effects · DaVinci Resolve · Affinity\par
+UX/UI · Diseño responsive · Identidad visual y logotipos · Motion graphics\par
+Diseño de tiendas en línea ·Landing Pages · WebApps · Legacy (WordPress · Elementor)\par
+{\cvmedium Sistemas técnicos}\par
+CCTV análogo e IP · Paneles de alarma · Control de acceso · Sistemas AV\par
+Mantenimiento preventivo y correctivo a sistemas de computo · Redes básicas\par
+Diagnóstico de fallas · Multímetro · Lectura de planos eléctricos\par
+
+\vspace{4pt}{\cvmedium\fontsize{10pt}{12pt}\selectfont Habilidades blandas}\par
+\vspace{1pt}\hrule height 0.4pt\vspace{2pt}
+- Adaptabilidad y aprendizaje rápido\par
+- Trabajo autónomo y bajo presión\par
+- Resolución de problemas técnicos\par
+- Atención al detalle y precisión\par
+- Comunicación efectiva con clientes\par
+- Gestión del tiempo y priorización\par
+- Orientación a resultados\par
+- Capacidad de negociación\par
+
+\vspace{4pt}{\cvmedium\fontsize{10pt}{12pt}\selectfont Formación académica}\par
+\vspace{1pt}\hrule height 0.4pt\vspace{2pt}
+{\cvmedium Licenciatura en Ingeniería en Desarrollo de Software}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont Proceso de admisión 2026}\par
+{\cvbook\itshape Universidad Abierta y a Distancia de México (UnADM) · En línea}\par
+En proceso de admisión (convocatoria 2026); pendiente de resultados. Programa con validez oficial (SEP).\par
+{\cvmedium Técnico Superior en Desarrollo de Negocios Area Mercadotecnia}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont 2015 – 2018 (trunca)}\par
+{\cvbook\itshape Universidad Tecnológica de Nuevo Laredo (UTNLD)}\par
+Estudios cursados sin titulación. Materias relevantes: mercadotecnia, publicidad, gestión comercial y emprendimiento.\par
+{\cvmedium PTB en Informática — Bachillerato Técnico}\hfill{\cvmono\fontsize{8pt}{10pt}\selectfont 2012 – 2015}\par
+{\cvbook\itshape CONALEP Nuevo Laredo}\par
+Concluido. Especialidad en programación, mantenimiento de equipos y redes básicas.\par
+
+\vspace{4pt}{\cvmedium\fontsize{10pt}{12pt}\selectfont Idiomas}\par
+\vspace{1pt}\hrule height 0.4pt\vspace{2pt}
+- Español — nativo.\par
+- Inglés — lectura técnica avanzada, conversación en desarrollo.\par
+
+\vspace{4pt}{\cvmedium\fontsize{10pt}{12pt}\selectfont Información adicional}\par
+\vspace{1pt}\hrule height 0.4pt\vspace{2pt}
+{\cvmono\fontsize{8pt}{10pt}\selectfont Disponibilidad}: Inmediata\par
+{\cvmono\fontsize{8pt}{10pt}\selectfont Modalidad}: Remoto o presencial en Nuevo Laredo\par
+{\cvmono\fontsize{8pt}{10pt}\selectfont Esquemas}: Tiempo completo · Por proyectos\par
+
+\end{document}
