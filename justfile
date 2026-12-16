@@ -266,6 +266,16 @@ cv-toolchain:
 cv-hola *ARGS:
     bash verificacion/cv-hola.sh {{ARGS}}
 
+# Genera el .tex del CV en español y comprueba la cobertura del esquema y el golden.
+#
+# La cobertura recorre content/cv/es.json ENTERO: cada hoja tiene que estar
+# clasificada en app/cv/modelo.ts. Un campo nuevo sin clasificar sale rojo en vez
+# de desaparecer del documento. El golden vive en pruebas/fixtures/cv/es.tex.
+#
+# No sirve el sitio ni toca el puerto 8099: eso es `just cv`, que sigue igual.
+cv-tex:
+    node --experimental-strip-types verificacion/cv-tex.mjs --idioma es --salida build/cv/es.tex --check
+
 # El CABLEADO del endpoint de contacto, en workerd real.
 #
 # Existe porque las pruebas cubren las FUNCIONES y el defecto vive en el CABLE: una
