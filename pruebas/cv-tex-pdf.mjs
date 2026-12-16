@@ -84,10 +84,18 @@ function correr(cmd, args, opciones = {}) {
 }
 
 function compilar(tex, directorio, etiqueta) {
-  const r = correr('tectonic', [...(SOLO_CACHE ? ['--only-cached'] : []), '--keep-logs', tex], {
-    cwd: directorio,
-    env: { ...process.env, XDG_CACHE_HOME: CACHE },
-  })
+  // --untrusted SIEMPRE: el documento sale de datos (content/cv) y el modo
+  // desactiva las funciones conocidas como inseguras del motor (shell escape).
+  // No impide \input de un fichero arbitrario: eso lo impide el escape
+  // (CV-08-SEGURIDAD-TEX.md §8). Aquí es defensa en profundidad, no la única.
+  const r = correr(
+    'tectonic',
+    [...(SOLO_CACHE ? ['--only-cached'] : []), '--untrusted', '--keep-logs', tex],
+    {
+      cwd: directorio,
+      env: { ...process.env, XDG_CACHE_HOME: CACHE },
+    },
+  )
   if (r.estado !== 0) {
     mal(`${etiqueta}: tectonic salió ${r.estado}\n${r.salida.slice(-2000)}`)
     return false

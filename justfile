@@ -285,6 +285,14 @@ cv-tex:
 cv-tex-pdf *ARGS:
     node --experimental-strip-types pruebas/cv-tex-pdf.mjs {{ARGS}}
 
+# Compila el corpus adversarial del CV (CV-08): cargas maliciosas en todos los
+# campos, compiladas de verdad, y comprobación de que no se lee ni se ejecuta nada.
+#
+# Va aparte de `cv-tex-pdf` porque demuestra otra cosa: el documento real tiene
+# que salir limpio; el corpus tiene que salir inerte.
+cv-tex-seguridad:
+    CV_TEX_SEGURIDAD=1 node --experimental-strip-types --test pruebas/cv-tex-seguridad.test.ts
+
 # El CABLEADO del endpoint de contacto, en workerd real.
 #
 # Existe porque las pruebas cubren las FUNCIONES y el defecto vive en el CABLE: una
