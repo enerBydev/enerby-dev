@@ -94,7 +94,11 @@ export default defineNuxtConfig({
     hostsTurnstile: '',
     public: {
       githubRepo: 'enerBydev/enerby-dev',
-      githubRama: 'main',
+      // El panel publica en develop, NO en main. Pages sirve main como
+      // producción: publicar aquí actualiza el despliegue de la rama y no cambia
+      // lo que ve el mundo hasta el release (PR develop → main). Es lo que hace
+      // que un error del panel sea reversible sin tocar producción.
+      githubRama: 'develop',
       // La clave de sitio de Turnstile es PÚBLICA por diseño: va incrustada en la
       // página. La que no puede salir de aquí es el secreto, y ese vive arriba.
       turnstileSiteKey: '0x4AAAAAAEde92sO3uHJDX4Z',

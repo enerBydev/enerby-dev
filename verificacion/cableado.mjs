@@ -138,9 +138,16 @@ if (!listo) {
 }
 
 let fallos = 0
+let bloqueados = 0
 const anota = (etiqueta, bien, detalle) => {
   if (!bien) fallos++
   console.log(`${'cable'.padEnd(8)} ${etiqueta.padEnd(28)} ${bien ? 'OK ' : 'MAL'} ${detalle}`)
+}
+// Un caso que NO se puede medir aquí no es un caso que pasó. Se imprime aparte
+// para que nadie lea la ausencia de rojo como verde.
+const anotaBloqueado = (etiqueta, motivo) => {
+  bloqueados++
+  console.log(`${'cable'.padEnd(8)} ${etiqueta.padEnd(28)} BLOQ ${motivo}`)
 }
 
 const mandar = async (mensaje, nombre = 'Cableado') => {
@@ -810,6 +817,11 @@ const esCvDisco = JSON.parse(readFileSync('content/cv/es.json', 'utf8'))
 const enCvDisco = JSON.parse(readFileSync('content/cv/en.json', 'utf8'))
 const mismoJson = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 anota(
+  'el panel publica en develop, no en main',
+  servido?.rama === 'develop',
+  `rama de publicación: ${servido?.rama ?? '?'}`,
+)
+anota(
   'y el CV crudo de cada idioma',
   Boolean(servido?.cv) &&
     mismoJson(servido.cv.es, esCvDisco) &&
@@ -827,7 +839,7 @@ anota(
 // El camino no es hipotético: el commit 1e54214 («se elimino Pikando y
 // VideoGeniusAI») es esa operación hecha desde el panel. Se salvó por suerte,
 // porque ninguno de esos dos slugs estaba en `destacados`.
-const publicar = (cuerpo) =>
+const publicarCrudo = (cuerpo) =>
   fetch(`http://127.0.0.1:${PUERTO_WORKER}/panel/api/publicar`, {
     method: 'POST',
     headers: {
@@ -836,6 +848,17 @@ const publicar = (cuerpo) =>
     },
     body: JSON.stringify(cuerpo),
   })
+
+// La punta y las huellas que manda el panel. Aquí no hay GitHub detrás (ni token),
+// así que solo importa que tengan FORMA válida: sin token, el endpoint responde
+// 503 antes de mirarlas. Los casos de 400 por contenido siguen siendo 400.
+const BASE_SHA = 'a'.repeat(40)
+const HUELLAS = {
+  'content/proyectos.json': '0'.repeat(64),
+  'content/cv/es.json': '0'.repeat(64),
+  'content/cv/en.json': '0'.repeat(64),
+}
+const publicar = (cuerpo) => publicarCrudo({ baseSha: BASE_SHA, huellas: HUELLAS, ...cuerpo })
 
 // Los documentos REALES, para armar casos completos. Desde CV-04 el panel valida
 // con el contrato de la app (`cargarCV`), no con una copia más floja: un fixture
@@ -936,6 +959,11 @@ for (const [comoEs, lista] of [
 }
 
 // Y el cuerpo basura no puede costar un 500, igual que en el formulario público.
+//
+// El MISMO valor basura en los dos idiomas. Con `en: []` el 400 podía venir de
+// que los idiomas no cuentan lo mismo (otro guardia, correcto) y este caso no
+// mediría lo que dice medir: que un `destacados` que no es una lista se rechaza
+// por su forma. Iguales, la única causa posible es la basura.
 for (const [comoEs, destacados] of [
   ['objeto', {}],
   ['número', 7],
@@ -943,7 +971,7 @@ for (const [comoEs, destacados] of [
   ['cadena', 'abc'],
 ]) {
   const r = await publicar({
-    cv: cvBase({ es: { destacados }, en: { destacados: [] } }),
+    cv: cvBase({ es: { destacados }, en: { destacados } }),
   })
   anota(
     `destacados basura: ${comoEs}`,
@@ -951,6 +979,35 @@ for (const [comoEs, destacados] of [
     `HTTP ${r.status} (400 esperado, NUNCA 500)`,
   )
 }
+
+// ── SIN PUNTA DE RAMA NO SE PUBLICA ─────────────────────────────────────────
+//
+// `baseSha` es obligatorio a propósito: un valor por defecto («la punta actual»)
+// haría que la comprobación de concurrencia siempre coincidiera, o sea, decoración.
+// Estas dos puertas se miden sin token porque son validación del cuerpo.
+const sinBase = await publicarCrudo({
+  proyectos: [fichaBase],
+  cv: cvSinDestacados,
+  huellas: HUELLAS,
+})
+const textoSinBase = await sinBase.text()
+anota(
+  'publicar sin baseSha se RECHAZA',
+  sinBase.status === 400 && /baseSha/.test(textoSinBase),
+  `HTTP ${sinBase.status} (400 esperado; sin punta no se comprueba la rama)`,
+)
+
+const sinHuellas = await publicarCrudo({
+  proyectos: [fichaBase],
+  cv: cvSinDestacados,
+  baseSha: BASE_SHA,
+})
+const textoSinHuellas = await sinHuellas.text()
+anota(
+  'publicar sin huellas se RECHAZA',
+  sinHuellas.status === 400 && /huellas/.test(textoSinHuellas),
+  `HTTP ${sinHuellas.status} (400 esperado)`,
+)
 
 // ── EL CV QUE SE PUBLICA TIENE QUE ESTAR ENTERO Y EMPAREJADO ────────────────
 //
@@ -1048,6 +1105,25 @@ anota(
   `HTTP ${conSlugReal.status} (cualquier cosa menos 400: llegó hasta el commit)`,
 )
 
+// ── CONCURRENCIA: SE CLASIFICA, NO SE DECLARA VERDE ─────────────────────────
+//
+// Dos publicaciones con el mismo baseSha: la primera debe ganar y la segunda
+// recibir 409 sin pisar el commit de la primera. Aquí NO se puede medir: el
+// cableado no tiene token de GitHub, así que el endpoint contesta 503 antes de
+// mirar la rama. Se deja escrito y clasificado para que la ausencia se lea como
+// BLOQUEADO y no se confunda con un verde. La lógica sí se prueba, con un GitHub
+// falso en memoria, en pruebas/publicacion.test.ts.
+anotaBloqueado(
+  'concurrencia: la segunda es 409',
+  'sin token de GitHub en el cableado; cubierta en pruebas/publicacion.test.ts',
+)
+
 limpiar()
-console.log(fallos === 0 ? '\nCABLEADO: TODO OK' : `\nCABLEADO: ${fallos} PROBLEMAS`)
+const resumen =
+  fallos > 0
+    ? `\nCABLEADO: ${fallos} PROBLEMAS`
+    : bloqueados > 0
+      ? `\nCABLEADO: sin fallos, ${bloqueados} BLOQUEADO(S) por infraestructura (NO verdes)`
+      : '\nCABLEADO: TODO OK'
+console.log(resumen)
 process.exit(fallos === 0 ? 0 : 1)

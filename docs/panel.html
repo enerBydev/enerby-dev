@@ -200,7 +200,7 @@
       <div class="paso"><span class="paso-n">03</span><div><h3>Publicas</h3><p>El panel escribe el JSON en el repositorio con la API de GitHub. Un commit, con tu nombre y su mensaje.</p></div></div>
       <div class="paso"><span class="paso-n">04</span><div><h3>Se regenera el PDF del CV</h3><p><em style="font-style:normal">Solo si cambió el CV.</em> Un workflow de GitHub Actions abre las páginas <code>/cv</code> y <code>/cv/en</code> en Chromium, las imprime y commitea los dos PDF. Gratis, y el PDF queda versionado junto al contenido que lo generó.</p></div></div>
       <div class="paso"><span class="paso-n">05</span><div><h3>El gate corre</h3><p>El mismo <code>just ci</code> de siempre: tipos, formato, secretos, build. Si el contenido rompe algo, no se publica. <span class="muted">Ya existe.</span></p></div></div>
-      <div class="paso"><span class="paso-n">06</span><div><h3>Cloudflare despliega</h3><p>El push a <code>main</code> dispara el despliegue git-conectado que ya está montado. ~2 min 25 s hasta producción. <span class="muted">Ya existe.</span></p></div></div>
+      <div class="paso"><span class="paso-n">06</span><div><h3>Cloudflare despliega</h3><p>El push a <code>develop</code> dispara el despliegue git-conectado de esa rama: se puede probar, pero <strong>producción no cambia hasta el release</strong> (<code>develop</code> → <code>main</code>). ~2 min 25 s. <span class="muted">Ya existe.</span></p></div></div>
     </div>
 
     <p style="margin-top:2rem" class="muted">Los pasos 05 y 06 no hay que construirlos y el 04 son treinta líneas de workflow. El trabajo real está en el 02: la interfaz de edición.</p>

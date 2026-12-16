@@ -163,6 +163,52 @@ describe('el panel no puede borrar lo que no entiende', () => {
     assert.match(cableado, /el panel carga TODAS las fichas del archivo/)
   })
 
+  it('el panel manda lo que cargó ENTERO, no una reconstrucción', () => {
+    // El defecto que esto cierra no es hipotético: el panel recibía el agregado
+    // `{ es, en }` y lo republicaba, así que cualquier clave que el formulario
+    // no conociera se perdía en el siguiente «Publicar». Desde CV-04 se sirve
+    // cada archivo crudo; desde CV-05 se manda tal cual junto con la punta de
+    // rama y las huellas que se leyeron.
+    //
+    // Se afirma sobre el CÓDIGO (sin comentarios) porque el archivo explica el
+    // defecto citando la forma antigua, y eso no puede poner la prueba en rojo.
+    const panel = readFileSync(new URL('app/pages/panel.vue', raiz), 'utf8')
+    const codigo = panel
+      .split('\n')
+      .filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*'))
+      .join('\n')
+
+    assert.match(codigo, /cv\.value = datos\.cv/, 'el panel dejó de guardar el CV crudo')
+    assert.match(
+      codigo,
+      /proyectos: proyectos\.value/,
+      'el panel reconstruye los proyectos en vez de mandar los que editó',
+    )
+    assert.match(codigo, /cv: cv\.value/, 'el panel reconstruye el CV al publicar')
+    assert.doesNotMatch(
+      codigo,
+      /cv:\s*\{\s*es:\s*cv\./,
+      'el panel vuelve a mandar una reconstrucción { es, en } del CV',
+    )
+
+    // Y sin la punta de rama no hay comprobación de concurrencia posible.
+    assert.match(codigo, /baseSha: baseSha\.value/, 'el panel no manda baseSha')
+    assert.match(codigo, /huellas: huellas\.value/, 'el panel no manda las huellas')
+    assert.match(
+      codigo,
+      /baseSha\.value = r\.sha/,
+      'tras publicar, baseSha no avanza al commit nuevo',
+    )
+  })
+
+  it('la UI dice que se publica en develop y que producción no cambia', () => {
+    const panel = readFileSync(new URL('app/pages/panel.vue', raiz), 'utf8')
+    // El texto no es adorno: publicar en develop sin decirlo haría creer que el
+    // sitio ya cambió, y publicar en main sin decirlo sería tocar producción.
+    assert.match(panel, /Producción no cambia hasta el release/)
+    assert.match(panel, /Se publica en/)
+  })
+
   it('pero lo que se PINTA sigue estando validado', () => {
     // La otra mitad del reparto: el sitio no puede pintar una ficha rota. Si
     // alguien quita este filtro para «arreglar» lo de arriba, rompe la mitad

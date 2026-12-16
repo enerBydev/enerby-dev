@@ -27,6 +27,15 @@
  * simplemente no existe.
  */
 
+import { hashUnidad } from '../../app/data/cv-esquema.ts'
+import {
+  type ArchivoAEscribir,
+  ErrorDePublicacion,
+  type LecturaDelPanel,
+  type LlamarGitHub,
+  publicarEnRama,
+} from './publicacion.ts'
+
 /** Claves públicas del equipo, cacheadas: son estables y rotan cada mucho. */
 let cacheClaves: { claves: Record<string, CryptoKey>; hasta: number } | null = null
 
@@ -203,11 +212,50 @@ export async function exigirPanel(evento: import('h3').H3Event): Promise<string>
   return 'bearer'
 }
 
-export interface ArchivoAEscribir {
-  /** Ruta desde la raíz del repositorio, p. ej. `content/proyectos.json`. */
-  ruta: string
-  /** El contenido ya serializado. */
-  texto: string
+/**
+ * La API de GitHub del panel, en un solo sitio.
+ *
+ * El `$fetch` real vive aquí, pegado al runtime, y la lógica de publicación
+ * (comprobar la rama, el commit, el movimiento sin force) vive en
+ * `publicacion.ts`, que se prueba con un GitHub falso. La frontera es esa: lo
+ * que necesita Nitro no se puede probar sin workerd; lo que decide, sí.
+ */
+function cabecerasGitHub(token: string) {
+  return {
+    authorization: `Bearer ${token}`,
+    accept: 'application/vnd.github+json',
+    'x-github-api-version': '2022-11-28',
+    // GitHub rechaza peticiones sin User-Agent. Es el fallo más tonto posible.
+    'user-agent': 'enerby-panel',
+  }
+}
+
+/**
+ * Las huellas de lo que `/panel/api/contenido` sirve.
+ *
+ * Van con el contenido para que el panel las devuelva al publicar: si el archivo
+ * del repositorio ya no es el que se leyó, se rechaza en vez de pisarlo. La
+ * huella es la canónica del contrato (claves ordenadas), la misma de los locks.
+ */
+export async function huellasDelContenido(
+  proyectos: unknown[],
+  cv: { es: unknown; en: unknown },
+): Promise<Record<string, string>> {
+  return {
+    'content/proyectos.json': await hashUnidad(proyectos),
+    'content/cv/es.json': await hashUnidad(cv.es),
+    'content/cv/en.json': await hashUnidad(cv.en),
+  }
+}
+
+/** La punta actual de la rama. Es lo que el panel guarda como `baseSha`. */
+export async function puntaDeRama(token: string, repo: string, rama: string): Promise<string> {
+  const ref = await $fetch<{ object: { sha: string } }>(
+    `https://api.github.com/repos/${repo}/git/ref/heads/${rama}`,
+    { headers: cabecerasGitHub(token) },
+  )
+  if (!ref?.object?.sha) throw new Error(`GitHub no devolvió la punta de «${rama}»`)
+  return ref.object.sha
 }
 
 /**
@@ -218,6 +266,11 @@ export interface ArchivoAEscribir {
  * es un commit distinto, el historial se llena de ruido y —peor— un fallo a mitad
  * deja el repositorio en un estado que nadie pidió.
  *
+ * `lectura` es lo que el panel cargó: la punta de rama y las huellas de los
+ * archivos. Sin eso no se publica, porque no habría forma de saber si la rama se
+ * movió mientras editabas. La comprobación y el commit están en
+ * `publicarEnRama`; aquí solo se pone el HTTP real y se traduce el fallo.
+ *
  * Devuelve la URL del commit para que el panel pueda enseñarla: publicar sin poder
  * mirar qué se publicó es pedir un acto de fe.
  */
@@ -225,8 +278,9 @@ export async function commitear(
   evento: import('h3').H3Event,
   archivos: ArchivoAEscribir[],
   mensaje: string,
+  lectura: LecturaDelPanel,
   quien = 'panel',
-): Promise<{ sha: string; url: string }> {
+): Promise<{ sha: string; url: string; huellas: Record<string, string> }> {
   const config = useRuntimeConfig(evento)
   const token = config.githubToken
   const repo = config.public.githubRepo
@@ -237,58 +291,39 @@ export async function commitear(
   }
 
   const api = `https://api.github.com/repos/${repo}`
-  const cabeceras = {
-    authorization: `Bearer ${token}`,
-    accept: 'application/vnd.github+json',
-    'x-github-api-version': '2022-11-28',
-    // GitHub rechaza peticiones sin User-Agent. Es el fallo más tonto posible.
-    'user-agent': 'enerby-panel',
+  const cabeceras = cabecerasGitHub(token)
+
+  // El adaptador normaliza: cualquier 2xx es `estado: 200` (a la lógica no le
+  // aporta distinguir 200 de 201) y un error conserva su HTTP real, que es lo
+  // que decide entre 409 y 502.
+  const llamar: LlamarGitHub = async ({ metodo, ruta, cuerpo }) => {
+    try {
+      const datos = await $fetch(api + ruta, {
+        method: metodo,
+        headers: cabeceras,
+        body: cuerpo as Record<string, unknown> | undefined,
+      })
+      return { estado: 200, datos }
+    } catch (e) {
+      const err = e as {
+        statusCode?: number
+        status?: number
+        response?: { status?: number }
+        data?: unknown
+      }
+      return {
+        estado: err.response?.status ?? err.statusCode ?? err.status ?? 0,
+        datos: err.data ?? null,
+      }
+    }
   }
 
-  // 1. Dónde está ahora la rama.
-  const ref = await $fetch<{ object: { sha: string } }>(`${api}/git/ref/heads/${rama}`, {
-    headers: cabeceras,
-  })
-  const commitBase = ref.object.sha
-
-  const base = await $fetch<{ tree: { sha: string } }>(`${api}/git/commits/${commitBase}`, {
-    headers: cabeceras,
-  })
-
-  // 2. Un árbol nuevo con los archivos cambiados. `base_tree` conserva todo lo
-  //    demás: sin él, el commit borraría el resto del repositorio.
-  const arbol = await $fetch<{ sha: string }>(`${api}/git/trees`, {
-    method: 'POST',
-    headers: cabeceras,
-    body: {
-      base_tree: base.tree.sha,
-      tree: archivos.map((a) => ({
-        path: a.ruta,
-        mode: '100644',
-        type: 'blob',
-        content: a.texto,
-      })),
-    },
-  })
-
-  // 3. El commit.
-  const commit = await $fetch<{ sha: string; html_url: string }>(`${api}/git/commits`, {
-    method: 'POST',
-    headers: cabeceras,
-    body: {
-      message: `${mensaje}\n\nPublicado desde el panel por ${quien}.`,
-      tree: arbol.sha,
-      parents: [commitBase],
-    },
-  })
-
-  // 4. Mover la rama. Sin `force`: si alguien empujó mientras editabas, esto falla
-  //    en vez de pisar su trabajo, y el panel te lo dice.
-  await $fetch(`${api}/git/refs/heads/${rama}`, {
-    method: 'PATCH',
-    headers: cabeceras,
-    body: { sha: commit.sha, force: false },
-  })
-
-  return { sha: commit.sha, url: commit.html_url }
+  try {
+    return await publicarEnRama(llamar, { rama, lectura, archivos, mensaje, autor: quien })
+  } catch (e) {
+    if (e instanceof ErrorDePublicacion) {
+      throw createError({ statusCode: e.estado, message: e.message })
+    }
+    throw e
+  }
 }

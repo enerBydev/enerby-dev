@@ -8,9 +8,11 @@
  */
 import { cvCrudo } from '../../../../app/data/cv'
 import { proyectosCrudos } from '../../../../app/data/proyectos'
+import { huellasDelContenido, puntaDeRama } from '../../../utils/panel'
 
 export default defineEventHandler(async (evento) => {
   await exigirPanel(evento)
+  const config = useRuntimeConfig(evento)
   // CRUDAS, no filtradas. El panel republica lo que carga, así que devolver la
   // lista ya validada convertía cualquier ficha que no cumpliera el contrato en
   // una baja silenciosa en el siguiente «Publicar». Ahora se ve, se puede
@@ -19,5 +21,30 @@ export default defineEventHandler(async (evento) => {
   // Las dos, crudas. El CV va POR ARCHIVO (`es.json` y `en.json`, tal cual):
   // reconstruirlo campo a campo borraría las claves que el formulario no conoce,
   // y servir el agregado devolvería al panel a editar un artefacto derivado.
-  return { proyectos: proyectosCrudos, cv: cvCrudo }
+  // La punta de rama y las huellas son la mitad del seguro contra pisar trabajo
+  // ajeno: el panel las devuelve tal cual al publicar y el endpoint comprueba que
+  // la rama y los archivos sigan así. Si GitHub no responde, `baseSha` queda
+  // vacío y el panel no deja publicar: se dice, no se publica a ciegas.
+  let baseSha = ''
+  if (config.githubToken) {
+    try {
+      baseSha = await puntaDeRama(
+        config.githubToken,
+        config.public.githubRepo,
+        config.public.githubRama,
+      )
+    } catch {
+      baseSha = ''
+    }
+  }
+
+  return {
+    proyectos: proyectosCrudos,
+    cv: cvCrudo,
+    // La rama viaja con el contenido para que la UI diga dónde publica sin
+    // repetir el literal: si cambia la configuración, cambia el texto.
+    rama: config.public.githubRama,
+    baseSha,
+    huellas: await huellasDelContenido(proyectosCrudos, cvCrudo),
+  }
 })
