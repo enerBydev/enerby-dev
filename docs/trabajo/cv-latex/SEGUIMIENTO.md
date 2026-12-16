@@ -60,7 +60,7 @@ Notas:
 
 - `origin/main` = `origin/develop` = `origin/feature/cv-latex` = `072f8440e51b0b3e995a4a3fe479d13228ec9dca`.
 - Workflow `CV` (`343502054`) y `Miniaturas` (`348551917`) deshabilitados manualmente.
-- Intento de protección de ramas rechazado por GitHub con HTTP 403 (`Upgrade to GitHub Pro or make this repository public`); el repositorio es privado y no se hará público. Se documentan controles compensatorios; **no hay protección configurada**.
+- Intento de protección de ramas rechazado por GitHub con HTTP 403 (`Upgrade to GitHub Pro or make this repository public to enable this feature.`); los endpoints de lectura de protección responden el mismo 403. El repositorio es privado y no se hará público. Se documentan controles compensatorios; **no se afirma que exista protección**.
 - `ci.yml` cubre `main`, `develop` y `feature/cv-latex` en push y PR.
 - `cv.yml` congelado a `workflow_dispatch`, `contents: read`, sin commit/push/PR.
 - `CODEOWNERS`, `BACKLOG.md`, `G0-GOBIERNO.md` y este `SEGUIMIENTO.md` creados en `cv/CV-01-gobierno`.

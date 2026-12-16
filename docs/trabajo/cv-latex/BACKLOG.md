@@ -83,7 +83,7 @@ Máximo recomendado: **3 carriles en paralelo**. Archivos de escritura única (n
 
 **Aceptación**
 
-- Las tres ramas existen y CI corre en una PR de prueba contra `feature/cv-latex`.
+- Las tres ramas existen y CI está configurado para push/PR en `feature/cv-latex`. La PR de prueba se abrirá tras APPROVE; no se declara ejecutada en CV-01.
 - Ningún workflow de PR tiene `contents: write`.
 - `cv.yml` es manual y de solo lectura; `Miniaturas` está deshabilitado.
 - `CODEOWNERS` declara a `@enerBydev` (sin afirmar que GitHub lo aplique).

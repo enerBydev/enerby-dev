@@ -28,6 +28,13 @@ import { disparadores, problemasCvWorkflow } from './apoyo/gobierno.ts'
 const raiz = new URL('../', import.meta.url)
 const flujo = readFileSync(new URL('.github/workflows/cv.yml', raiz), 'utf8')
 
+/** Copia del workflow con un `push` a la rama de integración y un path dado. */
+const conPath = (patron: string) =>
+  flujo.replace(
+    'on:\n  workflow_dispatch:',
+    `on:\n  push:\n    branches: [feature/cv-latex]\n    paths:\n      - "${patron}"\n  workflow_dispatch:`,
+  )
+
 describe('el workflow del CV queda congelado y sin escritura', () => {
   it('no tiene ningún problema de gobierno', () => {
     assert.deepEqual(problemasCvWorkflow(flujo), [])
@@ -35,6 +42,10 @@ describe('el workflow del CV queda congelado y sin escritura', () => {
 
   it('solo se dispara a mano', () => {
     assert.deepEqual(disparadores(flujo), ['workflow_dispatch'])
+  })
+
+  it('termina en salto de línea', () => {
+    assert.ok(flujo.endsWith('\n'), 'cv.yml debe terminar con un salto de línea')
   })
 
   it('declara permisos de solo lectura', () => {
@@ -86,15 +97,60 @@ describe('las guardas se ponen rojas con las mutaciones que vigilan', () => {
   })
 
   it('detectan un path que se muerde la cola', () => {
-    const mutado = flujo.replace(
-      'on:\n  workflow_dispatch:',
-      'on:\n  push:\n    branches: [feature/cv-latex]\n    paths:\n      - "public/cv/**"\n  workflow_dispatch:',
+    assert.ok(
+      problemasCvWorkflow(conPath('public/cv/**')).some((problema) => problema.regla === 'bucle'),
     )
-    assert.ok(problemasCvWorkflow(mutado).some((problema) => problema.regla === 'bucle'))
   })
 
   it('detectan pull_request_target', () => {
     const mutado = flujo.replace('workflow_dispatch:', 'pull_request_target:')
     assert.ok(problemasCvWorkflow(mutado).some((problema) => problema.regla === 'seguridad'))
+  })
+
+  it('detectan un path AMPLIO que cubre public/cv', () => {
+    // `public/**` no nombra public/cv, pero lo cubre. La regla no puede ser una
+    // lista de prefijos literales.
+    assert.ok(
+      problemasCvWorkflow(conPath('public/**')).some((problema) => problema.regla === 'bucle'),
+    )
+  })
+
+  it('NO marcan un path que no toca la salida del CV', () => {
+    // Control contra el falso positivo: app/** no se dispara por los PDF.
+    assert.deepEqual(problemasCvWorkflow(conPath('app/**')), [])
+  })
+
+  it('detectan git -c ... push', () => {
+    const mutado = `${flujo}\n      - run: git -c user.name=x push origin main\n`
+    assert.ok(problemasCvWorkflow(mutado).some((problema) => problema.regla === 'escritura'))
+  })
+
+  it('NO marcan un git log que solo menciona push', () => {
+    // Control contra el falso positivo: «push» como argumento de log no es un push.
+    const mutado = `${flujo}\n      - run: git log --grep push\n`
+    assert.deepEqual(problemasCvWorkflow(mutado), [])
+  })
+
+  it('detectan contents: write entre comillas', () => {
+    for (const valor of ['"write"', "'write'"]) {
+      const mutado = flujo.replace(
+        'permissions:\n  contents: read',
+        `permissions:\n  contents: ${valor}`,
+      )
+      assert.ok(problemasCvWorkflow(mutado).some((problema) => problema.regla === 'permisos'))
+    }
+  })
+
+  it('detectan contents: write a nivel de job', () => {
+    const mutado = flujo.replace(
+      '  pdf:\n    runs-on: ubuntu-latest',
+      '  pdf:\n    permissions:\n      contents: write\n    runs-on: ubuntu-latest',
+    )
+    assert.ok(problemasCvWorkflow(mutado).some((problema) => problema.regla === 'permisos'))
+  })
+
+  it('detectan permissions: write-all', () => {
+    const mutado = flujo.replace('permissions:\n  contents: read', 'permissions: write-all')
+    assert.ok(problemasCvWorkflow(mutado).some((problema) => problema.regla === 'permisos'))
   })
 })

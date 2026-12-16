@@ -58,24 +58,40 @@ La reescritura completa del workflow es CV-12. `miniaturas.yml` no se modifica e
 
 ## 4. Protección de ramas: intento y limitación real
 
-**Intento:** configurar protección en `main` y `develop` mediante la API de GitHub (`PUT /repos/enerBydev/enerby-dev/branches/{rama}/protection`).
+**Intento (G0, orquestador):** configurar protección en `main` y `develop` mediante la API de GitHub (`PUT /repos/enerBydev/enerby-dev/branches/{rama}/protection`). No se reejecuta aquí: sería una mutación externa.
 
 **Respuesta exacta de GitHub:**
 
 ```text
-HTTP 403: Upgrade to GitHub Pro or make this repository public
+HTTP 403: Upgrade to GitHub Pro or make this repository public to enable this feature.
 ```
+
+**Lectura reproducible (solo lectura, 2026-12-16):**
+
+```text
+$ gh repo view --json nameWithOwner,visibility
+{"nameWithOwner":"enerBydev/enerby-dev","visibility":"PRIVATE"}
+
+$ gh api repos/enerBydev/enerby-dev/branches/main
+main 072f8440e51b0b3e995a4a3fe479d13228ec9dca
+
+$ gh api repos/enerBydev/enerby-dev/branches/main/protection
+{"message":"Upgrade to GitHub Pro or make this repository public to enable this feature.","documentation_url":"https://docs.github.com/rest/branches/branch-protection#get-branch-protection","status":"403"}
+gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)
+
+$ gh api repos/enerBydev/enerby-dev/branches/main/protection/required_status_checks
+{"message":"Upgrade to GitHub Pro or make this repository public to enable this feature.","documentation_url":"https://docs.github.com/rest/branches/branch-protection#get-status-checks-protection","status":"403"}
+gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)
+
+$ gh api repos/enerBydev/enerby-dev/branches/develop/protection
+# mismo 403
+```
+
+La rama `main` existe (la consulta de rama responde 200). Lo que GitHub no permite es leer ni configurar su protección: el endpoint y sus subendpoints responden 403.
 
 **Motivo:** `enerBydev/enerby-dev` es un repositorio **privado** y la protección de ramas no está disponible en el plan actual. El repositorio **no se hará público** para conseguirla.
 
-**Estado actual comprobado (solo lectura):**
-
-```text
-$ gh api repos/enerBydev/enerby-dev/branches/main/protection
-{"message":"Not Found", ... "status":"404"}   # no hay protección configurada
-```
-
-Por tanto: **no existe protección de ramas y no se afirma que exista.** Lo único documentado es el intento fallido y su causa.
+**No se afirma que exista protección de ramas.** El 403 no distingue entre “no configurada” y “no configurable”: no hay una lectura que demuestre ni su presencia ni su ausencia. Lo documentado es el rechazo y los controles compensatorios.
 
 ### Controles compensatorios
 
@@ -149,4 +165,5 @@ Por eso el namespace de issues es `cv/CV-XX-<slug>`.
 - [x] `CODEOWNERS` con `@enerBydev`.
 - [x] Intento de protección documentado; rechazo 403 y limitación real registrados.
 - [x] `BACKLOG.md` y `SEGUIMIENTO.md` creados.
-- [ ] `actionlint` y `just ci` verdes (se registran en el informe de CV-01).
+- [ ] PR de prueba contra `feature/cv-latex`: se abrirá tras APPROVE; no se declara ejecutada en CV-01.
+- [x] `actionlint` y `just ci` verdes: `actionlint` exit 0; `nix develop -c just ci` exit 0 (2026-12-16, ver informe de CV-01).
