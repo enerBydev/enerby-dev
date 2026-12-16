@@ -28,7 +28,7 @@
  * dónde saca cada quien su lista.
  */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
 const raiz = new URL('../', import.meta.url)
@@ -87,11 +87,12 @@ describe('el panel no puede borrar lo que no entiende', () => {
     )
   })
 
-  it('y el CV se sirve crudo igual que los proyectos', () => {
+  it('y el CV se sirve crudo POR ARCHIVO', () => {
     // La mitad del arreglo que no tenía NINGÚN gate: revertir `cv: cvCrudo` a
-    // `{ es: cvEs, en: cvEn }` dejaba todo verde, porque hoy el archivo solo tiene
-    // esas dos claves. El día que alguien añada un tercer idioma o metadatos, el
-    // siguiente «Publicar» los borra. Es el mismo defecto, un archivo más allá.
+    // `{ es: cvEs, en: cvEn }` dejaba todo verde, porque el agregado solo tenía
+    // esas dos claves. Desde CV-04 la fuente son los dos archivos por idioma: si
+    // `cvCrudo` vuelve a salir del agregado, el panel edita un artefacto
+    // derivado y cualquier clave que no sea `es`/`en` se pierde al publicar.
     assert.match(
       endpoint,
       /cv:\s*cvCrudo/,
@@ -104,6 +105,48 @@ describe('el panel no puede borrar lo que no entiende', () => {
       .filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*'))
       .join('\n')
     assert.doesNotMatch(codigo, /cv:\s*\{/, 'el CV vuelve a servirse reconstruido')
+
+    // Y la fuente de `cvCrudo`: los dos documentos, no el agregado. Línea
+    // exacta y no «¿contiene cv?»: una lista negra ya se ha esquivado dos veces.
+    const datos = readFileSync(new URL('app/data/cv.ts', raiz), 'utf8')
+    const datosCodigo = datos
+      .split('\n')
+      .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l))
+      .join('\n')
+    assert.match(datosCodigo, /import datosEs from '\.\.\/\.\.\/content\/cv\/es\.json'/)
+    assert.match(datosCodigo, /import datosEn from '\.\.\/\.\.\/content\/cv\/en\.json'/)
+    assert.doesNotMatch(
+      datosCodigo,
+      /^import .*content\/cv\.json/m,
+      'el panel vuelve a depender del agregado',
+    )
+    assert.match(
+      datosCodigo,
+      /export const cvCrudo: \{ es: unknown; en: unknown \} = \{ es: datosEs, en: datosEn \}/,
+      'cvCrudo dejó de ser los dos documentos crudos',
+    )
+
+    // El agregado NO se retira aquí: `recorrido.mjs` (INFRA-01) todavía lo lee.
+    // Retirarlo antes de migrar a ese consumidor rompería su gate en silencio.
+    assert.ok(
+      existsSync(new URL('content/cv.json', raiz)),
+      'se retiró el agregado antes de migrar a recorrido.mjs',
+    )
+  })
+
+  it('y al publicar escribe los dos idiomas MÁS el agregado exacto', () => {
+    // El panel es la única escritura del CV, así que lo que publique tiene que
+    // dejar las tres piezas coherentes en el mismo commit: escribir solo el
+    // agregado (o solo un idioma) separa las fuentes de su derivado.
+    const publicar = readFileSync(new URL('server/routes/panel/api/publicar.post.ts', raiz), 'utf8')
+    assert.match(publicar, /leerParDeIdiomasCV\(cv\)/, 'no se exige el par { es, en }')
+    assert.match(publicar, /ruta: 'content\/cv\/es\.json'/)
+    assert.match(publicar, /ruta: 'content\/cv\/en\.json'/)
+    assert.match(
+      publicar,
+      /ruta: 'content\/cv\.json', texto: serializarAgregadoCV\(cuerpo\.cv\.es, cuerpo\.cv\.en\)/,
+      'el agregado no se regenera desde los dos idiomas con la serialización compartida',
+    )
   })
 
   it('y el CABLEADO lo comprueba además por comportamiento', () => {

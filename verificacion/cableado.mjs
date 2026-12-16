@@ -803,13 +803,18 @@ anota(
     servido.proyectos.length === enDisco.length,
   `sirve ${servido?.proyectos?.length ?? '?'} de ${enDisco.length} que hay en el archivo`,
 )
-// Y el CV entero, no un objeto reconstruido: publicar borraría las claves que
-// faltaran.
-const clavesDisco = Object.keys(JSON.parse(readFileSync('content/cv.json', 'utf8')))
+// Y el CV POR ARCHIVO, crudo: publicar borraría las claves que el formulario no
+// conozca. Se compara cada documento con su archivo; si el endpoint reconstruyera
+// o filtrara, la primera clave perdida saldría aquí.
+const esCvDisco = JSON.parse(readFileSync('content/cv/es.json', 'utf8'))
+const enCvDisco = JSON.parse(readFileSync('content/cv/en.json', 'utf8'))
+const mismoJson = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 anota(
-  'y el CV con todas sus claves',
-  Boolean(servido?.cv) && clavesDisco.every((k) => k in servido.cv),
-  `sirve [${Object.keys(servido?.cv ?? {}).join(', ')}] de [${clavesDisco.join(', ')}]`,
+  'y el CV crudo de cada idioma',
+  Boolean(servido?.cv) &&
+    mismoJson(servido.cv.es, esCvDisco) &&
+    mismoJson(servido.cv.en, enCvDisco),
+  `sirve es:[${Object.keys(servido?.cv?.es ?? {}).join(', ')}] · en:[${Object.keys(servido?.cv?.en ?? {}).join(', ')}]`,
 )
 
 // ── PUBLICAR NO PUEDE BORRAR UN BLOQUE DEL CV EN SILENCIO ───────────────────
@@ -832,16 +837,25 @@ const publicar = (cuerpo) =>
     body: JSON.stringify(cuerpo),
   })
 
-const cvCon = (slug) => {
-  const idioma = {
-    titular: 't',
-    resumen: 'r',
-    experiencia: [],
-    formacion: [],
-    destacados: [{ slug, lineas: ['x'] }],
-  }
-  return { es: idioma, en: idioma }
+// Los documentos REALES, para armar casos completos. Desde CV-04 el panel valida
+// con el contrato de la app (`cargarCV`), no con una copia más floja: un fixture
+// a medias ya no representa lo que el panel carga de verdad.
+const cvArchivo = {
+  es: JSON.parse(readFileSync('content/cv/es.json', 'utf8')),
+  en: JSON.parse(readFileSync('content/cv/en.json', 'utf8')),
 }
+const clonar = (valor) => JSON.parse(JSON.stringify(valor))
+/** El par real con los cambios que pida cada caso, por idioma. */
+const cvBase = (cambios = {}) => {
+  const par = clonar(cvArchivo)
+  for (const idioma of ['es', 'en']) Object.assign(par[idioma], cambios[idioma] ?? {})
+  return par
+}
+const cvCon = (slug) =>
+  cvBase({
+    es: { destacados: [{ slug, lineas: ['x'] }] },
+    en: { destacados: [{ slug, lineas: ['x'] }] },
+  })
 
 // ── UN SOLO CONTRATO: lo que publica es lo que se pinta ─────────────────────
 //
@@ -867,10 +881,7 @@ const fichaBase = {
 // un 400 sea el contrato de la ficha. Sin eso, publicar una lista de proyectos que
 // no incluye los que el CV destaca da 400 por el OTRO guardia — correcto, pero
 // entonces el gate no mediría lo que dice medir. Lo cazó su propio caso de control.
-const cvSinDestacados = {
-  es: { titular: 't', resumen: 'r', experiencia: [], formacion: [], destacados: [] },
-  en: { titular: 't', resumen: 'r', experiencia: [], formacion: [], destacados: [] },
-}
+const cvSinDestacados = cvBase({ es: { destacados: [] }, en: { destacados: [] } })
 for (const [comoRompe, parche] of [
   ['stack vacío', { stack: [] }],
   ['aporte vacío', { aporte: [] }],
@@ -932,10 +943,7 @@ for (const [comoEs, destacados] of [
   ['cadena', 'abc'],
 ]) {
   const r = await publicar({
-    cv: {
-      es: { titular: 't', resumen: 'r', experiencia: [], formacion: [], destacados },
-      en: { titular: 't', resumen: 'r', experiencia: [], formacion: [], destacados: [] },
-    },
+    cv: cvBase({ es: { destacados }, en: { destacados: [] } }),
   })
   anota(
     `destacados basura: ${comoEs}`,
@@ -953,18 +961,31 @@ for (const [comoEs, destacados] of [
 //
 // Y llegarían a producción: Pages ejecuta `pnpm run build`, no `just ci`, así que
 // la prueba que compara los dos idiomas se pondría roja DESPUÉS del despliegue.
-const cvPar = (destacadosEs, destacadosEn, cursos) => {
-  const base = (dest) => ({
-    titular: 't',
-    resumen: 'r',
-    experiencia: [],
-    formacion: [],
-    destacados: dest,
-    cursos: cursos ?? [],
+const cvPar = (destacadosEs, destacadosEn, cursos) =>
+  cvBase({
+    es: { destacados: destacadosEs, cursos: cursos ?? [] },
+    en: { destacados: destacadosEn ?? destacadosEs, cursos: cursos ?? [] },
   })
-  return { es: base(destacadosEs), en: base(destacadosEn ?? destacadosEs) }
-}
 const conProsa = (slug) => ({ slug, lineas: ['algo que decir'] })
+
+// ── UN SOLO IDIOMA NO PUEDE BORRAR EL OTRO ──────────────────────────────────
+//
+// El editor cuelga de `cv[idioma]`, así que un cuerpo con solo ES no significa
+// «lo demás no cambió»: si se escribiera tal cual, EN desaparecería del
+// repositorio. Se rechaza, y con el mismo criterio una clave de primer nivel que
+// no sea un idioma (se perdería al regenerar el agregado exacto).
+for (const [nombre, cuerpo] of [
+  ['solo ES', { cv: { es: clonar(cvArchivo.es) } }],
+  ['solo EN', { cv: { en: clonar(cvArchivo.en) } }],
+  ['un tercer idioma', { cv: { ...clonar(cvArchivo), fr: clonar(cvArchivo.en) } }],
+]) {
+  const r = await publicar(cuerpo)
+  anota(
+    `CV: ${nombre} se RECHAZA`,
+    r.status === 400,
+    `HTTP ${r.status} (400 esperado; un commit borraría el otro idioma)`,
+  )
+}
 
 for (const [comoRompe, cuerpo] of [
   ['destacado sin prosa', cvPar([{ slug: 'enerby-dev', lineas: [''] }])],

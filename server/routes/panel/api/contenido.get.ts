@@ -16,8 +16,8 @@ export default defineEventHandler(async (evento) => {
   // una baja silenciosa en el siguiente «Publicar». Ahora se ve, se puede
   // arreglar, y `publicar` sigue negándose a subirla rota — que es el reparto
   // correcto: enseñar el problema en vez de tragárselo.
-  // Las dos, crudas. `cv: { es, en }` era un objeto RECONSTRUIDO, así que
-  // publicar habría borrado cualquier clave de primer nivel que no fuera esas dos
-  // — un tercer idioma, metadatos. Es el mismo defecto un archivo más allá.
+  // Las dos, crudas. El CV va POR ARCHIVO (`es.json` y `en.json`, tal cual):
+  // reconstruirlo campo a campo borraría las claves que el formulario no conoce,
+  // y servir el agregado devolvería al panel a editar un artefacto derivado.
   return { proyectos: proyectosCrudos, cv: cvCrudo }
 })

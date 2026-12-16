@@ -87,6 +87,24 @@ describe('el CV en dos idiomas', () => {
       }
     }
   })
+
+  it('la cabecera localiza la ubicación, también en inglés', () => {
+    // El CV EN enseñaba «Nuevo Laredo, Tamaulipas, México» en español: la
+    // ubicación era una cadena fija. Ahora es un registro por idioma y la hoja
+    // elige con el código del documento, que el contrato ya obliga a que
+    // coincida con el archivo.
+    assert.match(
+      hoja,
+      /contactoCV\.ubicacion\[cv\.codigo\]/,
+      'la hoja volvió a pintar una ubicación única para los dos idiomas',
+    )
+    const datos = readFileSync(new URL('app/data/cv.ts', raiz), 'utf8')
+    assert.match(
+      datos,
+      /satisfies Record<CodigoIdioma, string>/,
+      'la ubicación dejó de estar atada a los dos idiomas por tipo',
+    )
+  })
 })
 
 describe('los destacados del CV', () => {

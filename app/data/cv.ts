@@ -4,10 +4,13 @@
  * ═══ LOS DATOS VIVEN EN content/cv/es.json Y content/cv/en.json ═══
  *
  * Un archivo por idioma, para que el panel y el pipeline de traducción puedan
- * tocar uno sin reescribir el otro. `content/cv.json` se mantiene durante la
- * ventana de compatibilidad como agregado EXACTO `{ es, en }`, generado desde los
- * dos y comprobado por prueba: es lo que leen los consumidores que aún no se han
- * migrado (CV-04) y lo que permite revertir sin perder nada.
+ * tocar uno sin reescribir el otro. Desde CV-04 el panel carga esos dos archivos
+ * (crudos, sin reconstruir) y al publicar escribe los dos MÁS el agregado.
+ *
+ * `content/cv.json` sigue existiendo durante la ventana de compatibilidad como
+ * agregado EXACTO `{ es, en }`, generado desde los dos y comprobado por prueba.
+ * Ya no lo lee el panel: quedan `recorrido.mjs` (que lo usa para saber si hay
+ * cursos) y la prueba de contrato. Se retira cuando esos consumidores migren.
  *
  * Aquí solo quedan los TIPOS (reexportados desde `cv-esquema.ts`), la carga y lo
  * derivado. El contrato de verdad —el que mira el VALOR y no solo el tipo— vive
@@ -55,7 +58,7 @@
  * tipografía, el filete y un único acento; no por invertir el papel.
  */
 
-import type { CV } from './cv-esquema'
+import type { CodigoIdioma, CV } from './cv-esquema'
 import { cargarCV } from './cv-esquema'
 import { perfil } from './perfil'
 
@@ -72,7 +75,6 @@ export type {
 
 import datosEn from '../../content/cv/en.json'
 import datosEs from '../../content/cv/es.json'
-import datosCV from '../../content/cv.json'
 
 const cargado = cargarCV({ es: datosEs, en: datosEn })
 
@@ -85,24 +87,32 @@ export const cvEs: CV = cargado.es
 export const cvEn: CV = cargado.en
 
 /**
- * El agregado TAL CUAL, para que el panel lo edite sin recortarlo.
+ * Los dos documentos TAL CUAL, para que el panel los edite sin recortarlos.
  *
  * Es la misma razón que `proyectosCrudos`: el panel republica lo que carga, así
- * que servirle un objeto RECONSTRUIDO borraría cualquier clave de primer nivel que
- * no esté en la lista. Durante la ventana de compatibilidad el agregado es
- * exactamente `{ es, en }` (lo comprueba una prueba), pero se sirve el archivo
- * crudo y no una reconstrucción para que la ventana pueda cerrarse sin cambiar
- * este contrato. El día que alguien añada metadatos al agregado, el siguiente
- * «Publicar» no los borrará en silencio.
+ * que servirle un objeto RECONSTRUIDO campo a campo borraría cualquier clave que
+ * el formulario no conozca. Se sirven los archivos por idioma, crudos, y no el
+ * agregado: el agregado es un artefacto derivado (`{ es, en }`, exacto por
+ * contrato) y editar sobre él devolvería al panel a la fuente equivocada.
  *
- * Se arregla antes de que ocurra porque el defecto gemelo ya ocurrió una vez.
+ * El tipo es `unknown` a propósito: el panel decide qué forma tiene lo que edita
+ * y el servidor lo valida antes de escribir. Afirmar aquí que es `CV` sería una
+ * aserción, no una comprobación.
  */
-export const cvCrudo: unknown = datosCV
+export const cvCrudo: { es: unknown; en: unknown } = { es: datosEs, en: datosEn }
 
 /** Datos de contacto de la cabecera del CV. Salen de `perfil`, no se repiten. */
 export const contactoCV = {
   nombre: perfil.nombreCompleto,
-  ubicacion: 'Nuevo Laredo, Tamaulipas, México',
+  /**
+   * POR IDIOMA, y no es cosmético: la cabecera del CV inglés enseñaba la
+   * dirección en español. Es un dato de contacto del documento, así que se
+   * traduce como el resto de la hoja; lo que no se traduce es el nombre.
+   */
+  ubicacion: {
+    es: 'Nuevo Laredo, Tamaulipas, México',
+    en: 'Nuevo Laredo, Tamaulipas, Mexico',
+  } satisfies Record<CodigoIdioma, string>,
   email: perfil.email,
   telefono: perfil.telefono,
   /**

@@ -1,10 +1,10 @@
 /**
  * Mantenimiento de content/cv: agregado de compatibilidad y locks.
  *
- *   node --experimental-strip-types scripts/cv-datos.ts dividir [--forzar]
- *   node --experimental-strip-types scripts/cv-datos.ts agregar [--check]
- *   node --experimental-strip-types scripts/cv-datos.ts verificar
- *   node --experimental-strip-types scripts/cv-datos.ts locks
+ *   node --experimental-strip-types verificacion/cv-datos.ts dividir [--forzar]
+ *   node --experimental-strip-types verificacion/cv-datos.ts agregar [--check]
+ *   node --experimental-strip-types verificacion/cv-datos.ts verificar
+ *   node --experimental-strip-types verificacion/cv-datos.ts locks
  *
  * `dividir` es la migración inicial (de un content/cv.json de dos idiomas a dos
  * archivos); se niega a pisar trabajo existente sin --forzar.
@@ -24,6 +24,8 @@ import type { EntradaLock, EntradaTraduccion } from '../app/data/cv-esquema.ts'
 import {
   cargarCV,
   hashUnidad,
+  problemasDeLocksCV,
+  serializarAgregadoCV,
   unidadesDeIdioma,
   validarLockCV,
   validarTraduccionLockCV,
@@ -42,7 +44,6 @@ const leerJson = (ruta: string): unknown => JSON.parse(readFileSync(ruta, 'utf8'
 const escribirJson = (ruta: string, valor: unknown): void => {
   writeFileSync(ruta, `${JSON.stringify(valor, null, 2)}\n`)
 }
-const serializar = (valor: unknown): string => `${JSON.stringify(valor, null, 2)}\n`
 
 function salir(mensaje: string, codigo = 1): never {
   console.error(mensaje)
@@ -93,9 +94,9 @@ function dividir(forzar: boolean): void {
 
 function agregar(check: boolean): void {
   const { es, en } = cargar()
-  const texto = serializar({ es, en })
+  const texto = serializarAgregadoCV(es, en)
   if (!check) {
-    escribirJson(RUTA.agregado, { es, en })
+    writeFileSync(RUTA.agregado, texto)
     console.log('agregado: content/cv.json = {es,en}')
     return
   }
@@ -104,7 +105,7 @@ function agregar(check: boolean): void {
   if (actual !== texto) {
     salir(
       'content/cv.json NO coincide con {es,en} de los archivos por idioma.\n' +
-        'Ejecuta: node --experimental-strip-types scripts/cv-datos.ts agregar',
+        'Ejecuta: node --experimental-strip-types verificacion/cv-datos.ts agregar',
     )
   }
   console.log('agregado: content/cv.json == {es,en}')
@@ -171,14 +172,17 @@ async function locks(): Promise<void> {
   console.log(`locks: ${Object.keys(entradas).length} unidades, EN como humano`)
 }
 
-function verificar(): void {
+async function verificar(): Promise<void> {
   agregar(true)
+  const locks: Record<string, unknown> = {}
   for (const [nombre, ruta, validar] of [
     ['lock.json', RUTA.lock, validarLockCV],
     ['traduccion.lock.json', RUTA.traduccion, validarTraduccionLockCV],
   ] as const) {
     if (!existsSync(ruta)) salir(`falta ${nombre}`)
-    const resultado = validar(leerJson(ruta))
+    const valor = leerJson(ruta)
+    locks[nombre] = valor
+    const resultado = validar(valor)
     if (resultado.errores.length > 0) {
       salir(
         `${nombre} no válido:\n${resultado.errores
@@ -188,6 +192,25 @@ function verificar(): void {
     }
     console.log(`${nombre}: válido`)
   }
+
+  // Un lock puede ser válido y estar VIEJO: la estructura correcta con los
+  // hashes de hace tres ediciones. Decir «válido» y parar sería declarar al día
+  // algo que ya no cubre el texto actual, así que se recomputa contra los
+  // archivos y se nombra cada unidad desfasada.
+  const { es, en } = cargar()
+  const problemas = await problemasDeLocksCV(
+    es,
+    en,
+    locks['lock.json'],
+    locks['traduccion.lock.json'],
+  )
+  if (problemas.length > 0) {
+    salir(
+      `lock obsoleto:\n${problemas.map((p) => `  ${p}`).join('\n')}\n` +
+        'Ejecuta: node --experimental-strip-types verificacion/cv-datos.ts locks',
+    )
+  }
+  console.log('locks: vigentes (los hashes coinciden con los archivos)')
 }
 
 const comando = process.argv[2]
@@ -204,8 +227,8 @@ switch (comando) {
     await locks()
     break
   case 'verificar':
-    verificar()
+    await verificar()
     break
   default:
-    salir('uso: cv-datos.ts <dividir|agregar|verificar|locks> [--check|--forzar]')
+    salir('uso: verificacion/cv-datos.ts <dividir|agregar|verificar|locks> [--check|--forzar]')
 }

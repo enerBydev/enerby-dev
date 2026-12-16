@@ -24,6 +24,10 @@ import { describe, it } from 'node:test'
 import {
   cargarCV,
   hashUnidad,
+  leerParDeIdiomasCV,
+  problemasDeLocksCV,
+  problemasDeParejaCV,
+  serializarAgregadoCV,
   unidadesDeIdioma,
   validarLockCV,
   validarTraduccionLockCV,
@@ -54,10 +58,12 @@ describe('la migración conserva el contenido', () => {
   it('el agregado de compatibilidad es exactamente {es,en}, sin claves de más', () => {
     assert.deepEqual(Object.keys(agregado).sort(), ['en', 'es'])
     assert.deepEqual(agregado, { es, en })
-    // También el texto: es el archivo que se sirve al panel tal cual, y un
-    // reordenamiento de claves sería otra diferencia silenciosa.
+    // También el texto, y con la MISMA función que usan el script y el panel
+    // al publicar: si cada uno serializara a su manera, un espacio de diferencia
+    // separaría el agregado del que regenera el panel. El agregado es un
+    // artefacto derivado, y esta es la definición única de su forma.
     assert.equal(
-      `${JSON.stringify({ es, en }, null, 2)}\n`,
+      serializarAgregadoCV(es, en),
       readFileSync(new URL('content/cv.json', raiz), 'utf8'),
     )
   })
@@ -244,5 +250,149 @@ describe('los locks', () => {
     assert.ok(entrada)
     entrada.proveedor = 7
     assert.ok(codigos(validarTraduccionLockCV(mutado).errores).includes('CV_TIPO_INVALIDO'))
+  })
+})
+
+describe('un lock desfasado NO se declara válido', () => {
+  // La estructura puede estar perfecta y los hashes ser de hace tres ediciones.
+  // `verificar` decía «válido» igual: eso es peor que no tener lock, porque
+  // declara cubierto un texto que ya cambió. Se mutan COPIAS, nunca el archivo.
+  const par = () => {
+    const resultado = cargarCV({ es, en })
+    assert.ok(resultado.ok)
+    return { cvEs: resultado.es, cvEn: resultado.en }
+  }
+
+  it('el lock real coincide con los hashes observados', async () => {
+    const { cvEs, cvEn } = par()
+    assert.deepEqual(await problemasDeLocksCV(cvEs, cvEn, lock, traduccion), [])
+  })
+
+  it('un hash cambiado en el lock se detecta', async () => {
+    const { cvEs, cvEn } = par()
+    const mutado = clonar(lock) as { entradas: Record<string, { hashEn: string }> }
+    const entrada = Object.values(mutado.entradas)[0]
+    assert.ok(entrada)
+    entrada.hashEn = 'f'.repeat(64)
+    const problemas = await problemasDeLocksCV(cvEs, cvEn, mutado, traduccion)
+    assert.ok(
+      problemas.some((p) => p.includes('lock.json') && p.includes('EN')),
+      `no se detectó el hash viejo: ${problemas.join(' · ')}`,
+    )
+  })
+
+  it('un documento editado deja el lock obsoleto', async () => {
+    const { cvEs, cvEn } = par()
+    const mutado = clonar(cvEs) as { titular: string }
+    mutado.titular = `${mutado.titular} (editado)`
+    const problemas = await problemasDeLocksCV(mutado as never, cvEn, lock, traduccion)
+    assert.ok(
+      problemas.some((p) => p.includes('es.titular') && p.includes('ES')),
+      `no se detectó la edición: ${problemas.join(' · ')}`,
+    )
+  })
+
+  it('una unidad que falta y otra que sobra se nombran', async () => {
+    const { cvEs, cvEn } = par()
+    const sinUna = clonar(lock) as { entradas: Record<string, { unidad: string }> }
+    const clave = Object.entries(sinUna.entradas).find(([, e]) => e.unidad === 'es.idiomas')?.[0]
+    assert.ok(clave)
+    delete sinUna.entradas[clave]
+    const problemas = await problemasDeLocksCV(cvEs, cvEn, sinUna, traduccion)
+    assert.ok(
+      problemas.some((p) => p.includes('falta «es.idiomas»')),
+      problemas.join(' · '),
+    )
+
+    const deMas = clonar(lock) as {
+      entradas: Record<string, { unidad: string; hashEs: string; hashEn: string }>
+    }
+    deMas.entradas['0'.repeat(64)] = {
+      unidad: 'es.inventada',
+      hashEs: '0'.repeat(64),
+      hashEn: '0'.repeat(64),
+    }
+    const otros = await problemasDeLocksCV(cvEs, cvEn, deMas, traduccion)
+    assert.ok(
+      otros.some((p) => p.includes('sobra «es.inventada»')),
+      otros.join(' · '),
+    )
+  })
+
+  it('los dos locks tienen que decir lo mismo', async () => {
+    const { cvEs, cvEn } = par()
+    const mutado = clonar(traduccion) as { entradas: Record<string, { hashEn: string }> }
+    const entrada = Object.values(mutado.entradas)[0]
+    assert.ok(entrada)
+    entrada.hashEn = 'e'.repeat(64)
+    const problemas = await problemasDeLocksCV(cvEs, cvEn, lock, mutado)
+    assert.ok(
+      problemas.some((p) => p.includes('los dos locks no coinciden')),
+      problemas.join(' · '),
+    )
+  })
+})
+
+describe('los dos idiomas tienen que contar lo mismo', () => {
+  // Es el cruce que el esquema de UN idioma no puede ver: cada documento puede
+  // ser perfecto y contar historias distintas. El panel lo rechaza con 400 antes
+  // de commitear, en vez de desplegar un CV español con un proyecto y uno inglés
+  // sin él.
+  it('emparejados: sin problemas', () => {
+    const resultado = cargarCV({ es, en })
+    assert.ok(resultado.ok)
+    assert.deepEqual(problemasDeParejaCV({ es: resultado.es, en: resultado.en }), [])
+  })
+
+  it('un destacado que está en ES y no en EN se nombra', () => {
+    const esMutado = clonar(es) as { destacados: { slug: string; lineas: string[] }[] }
+    esMutado.destacados.push({ slug: 'otro-proyecto', lineas: ['x'] })
+    const resultado = cargarCV({ es: esMutado, en })
+    assert.ok(resultado.ok)
+    const problemas = problemasDeParejaCV({ es: resultado.es, en: resultado.en })
+    assert.ok(
+      problemas.some((p) => p.includes('destacan proyectos distintos')),
+      problemas.join(' · '),
+    )
+  })
+
+  it('distinto número de cursos se nombra', () => {
+    const esMutado = clonar(es) as {
+      cursos?: { titulo: string; emisor: string; periodo: string }[]
+    }
+    esMutado.cursos = [...(esMutado.cursos ?? []), { titulo: 'X', emisor: 'Y', periodo: '2026' }]
+    const resultado = cargarCV({ es: esMutado, en })
+    assert.ok(resultado.ok)
+    const problemas = problemasDeParejaCV({ es: resultado.es, en: resultado.en })
+    assert.ok(
+      problemas.some((p) => p.includes('distinto número de cursos')),
+      problemas.join(' · '),
+    )
+  })
+})
+
+describe('un cuerpo del panel no puede perder un idioma', () => {
+  // El editor cuelga de cv[idioma]; si el endpoint aceptara un cuerpo parcial y lo
+  // escribiera, el otro idioma desaparecería del repositorio. Se prueba la regla
+  // sola, sin worker: es la que decide si se escribe algo.
+  it('solo ES se rechaza, y lo dice', () => {
+    const r = leerParDeIdiomasCV({ es })
+    assert.equal(r.ok, false)
+    if (!r.ok) assert.match(r.mensaje, /borraría el otro/)
+  })
+
+  it('solo EN se rechaza', () => {
+    assert.equal(leerParDeIdiomasCV({ en }).ok, false)
+  })
+
+  it('un tercer idioma se rechaza: se perdería al regenerar el agregado', () => {
+    assert.equal(leerParDeIdiomasCV({ es, en, fr: en }).ok, false)
+  })
+
+  it('los dos completos pasan', () => {
+    const r = leerParDeIdiomasCV({ es, en })
+    assert.ok(r.ok)
+    assert.equal(r.es, es)
+    assert.equal(r.en, en)
   })
 })
