@@ -3,7 +3,7 @@
  *
  * ═══ QUÉ VE EL COMPILADOR Y QUÉ NO ═══
  *
- * Sí ve el contrato de un idioma: quitarle una clave requerida a `cv.json` pone
+ * Sí ve el contrato de un idioma: quitarle una clave requerida a `es.json` pone
  * `tsc` en exit 2 (TS2352). Una versión anterior de este comentario afirmaba lo
  * contrario con una tabla que nadie había ejecutado, y sobre esa falsedad se
  * apoyaban tres decisiones. Está medido y corregido en `app/data/cv.ts`.
@@ -26,7 +26,12 @@ import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
 const raiz = new URL('../', import.meta.url)
-const cv = JSON.parse(readFileSync(new URL('content/cv.json', raiz), 'utf8'))
+// Un idioma, un archivo. El agregado de compatibilidad lo vigila
+// `cv-contrato.test.ts`; aquí se prueba el documento que de verdad se edita.
+const cv = {
+  es: JSON.parse(readFileSync(new URL('content/cv/es.json', raiz), 'utf8')),
+  en: JSON.parse(readFileSync(new URL('content/cv/en.json', raiz), 'utf8')),
+}
 const proyectos = JSON.parse(readFileSync(new URL('content/proyectos.json', raiz), 'utf8'))
 const hoja = readFileSync(new URL('app/components/HojaCV.vue', raiz), 'utf8')
 
