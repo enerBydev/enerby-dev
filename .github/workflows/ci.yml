@@ -11,10 +11,13 @@ name: CI
 # escaneaba secretos, y el doctor le daba CODE-5 en verde igualmente. La accion es el
 # unico sitio donde ese control vive una vez para todos.
 on:
+  # La campana del CV se integra en feature/cv-latex y se libera por develop.
+  # Sin estas tres ramas, un PR contra la rama de integracion se quedaria sin
+  # gate y "sin checks" no es lo mismo que "verde".
   push:
-    branches: [main]
+    branches: [main, develop, feature/cv-latex]
   pull_request:
-    branches: [main]
+    branches: [main, develop, feature/cv-latex]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
