@@ -98,8 +98,8 @@ describe('documentos de gobierno', () => {
     }
   })
 
-  it('el SEGUIMIENTO marca CV-01 en desarrollo y deja 21 pendientes', () => {
-    assert.match(seguimiento, /^\| CV-01 \|[^\n]*EN_DESARROLLO/m)
+  it('el SEGUIMIENTO marca CV-01 integrado y deja 21 pendientes', () => {
+    assert.match(seguimiento, /^\| CV-01 \|[^\n]*INTEGRADO/m)
     // La tercera celda es el Estado: CV-01 también lleva PENDIENTE en eval HEAD.
     const pendientes = [...seguimiento.matchAll(/^\| CV-\d\d \| [^|\n]*\| PENDIENTE \|/gm)].length
     assert.equal(pendientes, 21)

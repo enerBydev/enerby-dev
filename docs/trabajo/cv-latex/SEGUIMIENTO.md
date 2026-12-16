@@ -24,7 +24,7 @@ Tabla forense de los 22 issues. Una fila por issue; no se borran, se actualizan.
 
 | Issue | Título | Estado | Rama | Worktree | Base SHA | Dev HEAD | Eval HEAD | Veredicto | PR | Evidencia |
 |---|---|---|---|---|---|---|---|---|---|---|
-| CV-01 | Gobierno de ramas, CI y congelación | **EN_DESARROLLO** | `cv/CV-01-gobierno` | `.../cv-latex/CV-01` | `072f8440e51b0b3e995a4a3fe479d13228ec9dca` | en curso | `3b2f2a7` | APPROVE 3b2f2a7 → INVALIDADO | [#59](https://github.com/enerBydev/enerby-dev/pull/59) | `G0-GOBIERNO.md` |
+| CV-01 | Gobierno de ramas, CI y congelación | **INTEGRADO** | `cv/CV-01-gobierno` | `.../cv-latex/CV-01` | `072f8440e51b0b3e995a4a3fe479d13228ec9dca` | `98ebc07cdf926107755712181d5a4ea9003bedd5` | `98ebc07cdf926107755712181d5a4ea9003bedd5` | APPROVE | [#59](https://github.com/enerBydev/enerby-dev/pull/59) · merge `924bad2` | `G0-GOBIERNO.md` · run [49795443297](https://github.com/enerBydev/enerby-dev/actions/runs/49795443297) |
 | CV-02 | Toolchain Tectonic/Nix y fuentes | PENDIENTE | PENDIENTE | PENDIENTE | por asignar | — | — | PENDIENTE | — | — |
 | CV-03 | Contrato CV v2 y migración | PENDIENTE | PENDIENTE | PENDIENTE | por asignar | — | — | PENDIENTE | — | — |
 | CV-04 | Migración de consumidores | PENDIENTE | PENDIENTE | PENDIENTE | por asignar | — | — | PENDIENTE | — | — |
@@ -73,3 +73,10 @@ Notas:
 - Corrección: `--inputs-from .` en las tres recetas (`recorrido`, `miniaturas`, `cv`) y guarda estática en `pruebas/gobierno.test.ts`.
 - No es un fallo de implementación CV y **no** se clasifica como verde: el job remoto estaba rojo.
 - Verificación local: sirviendo `dist` en 8099, `nix develop -c just recorrido` → `RECORRIDO: TODO OK` (exit 0). Una primera ejecución falló por un `NUXT_E7002` transitorio (payload, Firefox móvil); la segunda pasó completa.
+
+### 2026-12-16 · Integración CV-01 · PR #59
+
+- PR #59 fusionada en `feature/cv-latex`: merge commit `924bad2e3ab6a1f761aca5f885356622df1b8b65`; árbol integrado sin diff frente a `98ebc07`.
+- CI run [49795443297](https://github.com/enerBydev/enerby-dev/actions/runs/49795443297): todo verde.
+- CV-01: **APPROVE**, Dev HEAD = Eval HEAD = `98ebc07cdf926107755712181d5a4ea9003bedd5`; estado **INTEGRADO**.
+- Riesgo separado pendiente antes de CV-21: **INFRA-01** (issue #60), flake `NUXT_E7002` de carga de payload observado en Firefox móvil. No forma parte de CV-01 y no se oculta: queda registrado como riesgo abierto.
