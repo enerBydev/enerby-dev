@@ -42,9 +42,9 @@ const props = defineProps<{ cv: CV; pdf: string }>()
 /**
  * ¿Esta carga es la que va a imprimirse a PDF?
  *
- * Lo dice la query, no una prop, porque quien lo sabe es el generador
- * (`verificacion/cv.mjs`) y no la página. Y en el HTML prerrenderizado la query
- * está vacía, que es justo lo que se quiere: lo que se indexa no lleva teléfono.
+ * Lo dice la query, no una prop: es una decisión de quien navega, y la página
+ * no tiene por qué saber quién la abre. En el HTML prerrenderizado la query está
+ * vacía, que es justo lo que se quiere: lo que se indexa no lleva teléfono.
  */
 const paraImprimir = computed(() => useRoute().query.imprimir === '1')
 
@@ -167,8 +167,9 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
             texto de PDF— pero es un salto real de exposición.
 
             La página se PRERRENDERIZA, así que el HTML servido no lo lleva: solo
-            aparece tras la hidratación, y solo con `?imprimir=1`, que es como
-            navega el generador de PDF.
+            aparece tras la hidratación, y solo con `?imprimir=1`, que es como se
+            pide la versión imprimible desde el navegador. El PDF canónico no
+            sale de esta página: lo compila LaTeX (`just cv`).
 
             LO QUE ESTO NO ES, medido y no supuesto: el número sigue en el bundle
             de JavaScript, y ese chunk se declara con `modulepreload` desde LAS DOCE
