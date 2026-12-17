@@ -321,6 +321,21 @@ cv-lock *ARGS:
 cv-lock-verificar:
     node --experimental-strip-types verificacion/cv-pdf.mjs verificar
 
+# Verificación ATS de los PDF del CV (CV-11): ¿se pueden leer y dicen lo mismo
+# que la web?
+#
+# Sobre public/cv/enerby-cv-{es,en}.pdf mide, con DOS motores independientes:
+# A4 y páginas en rango; fuentes embebidas, sin Type 3 y con Unicode; metadatos
+# Title/Author/Subject/Lang; secciones esperadas y en orden; contacto y teléfono;
+# cobertura campo a campo del JSON; texto blanco, diminuto, fuera de página o
+# duplicado; imágenes; URIs; keywords. Si existe dist/, comprueba que el teléfono
+# NO está en el HTML indexable y que la web y el PDF cuentan lo mismo.
+#
+#   just cv-ats            # los dos idiomas, contra dist/ si existe
+#   just cv-ats --sin-html # sin paridad (no exige build)
+cv-ats *ARGS:
+    node --experimental-strip-types verificacion/cv-ats.mjs {{ARGS}}
+
 # El CABLEADO del endpoint de contacto, en workerd real.
 #
 # Existe porque las pruebas cubren las FUNCIONES y el defecto vive en el CABLE: una
