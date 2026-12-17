@@ -300,6 +300,27 @@ cv-tex-pdf *ARGS:
 cv-tex-seguridad:
     CV_TEX_SEGURIDAD=1 node --experimental-strip-types --test pruebas/cv-tex-seguridad.test.ts
 
+# Compila los PDF del CV (ES y EN) en build/cv y los promueve a public/cv solo si
+# la verificación pasa. Se compila DOS veces en directorios distintos: la salida
+# semántica tiene que coincidir (la igualdad de bytes solo se afirma si se mide).
+# Si la salida semántica no cambió, conserva el PDF anterior y no reescribe nada.
+#
+#   just cv-pdf              # --only-cached: exige la caché preparada
+#   just cv-pdf --prefetch   # una vez con red para llenar la caché
+cv-pdf *ARGS:
+    node --experimental-strip-types verificacion/cv-pdf.mjs generar {{ARGS}}
+
+# Regenera la sección «pdf» de content/cv/lock.json y los PDF que declara,
+# forzando la reescritura aunque la salida semántica no haya cambiado. Es el verbo
+# de mantenimiento: el flujo normal es cv-pdf, que no genera ruido.
+cv-lock *ARGS:
+    node --experimental-strip-types verificacion/cv-pdf.mjs lock {{ARGS}}
+
+# Comprueba que el lock corresponde con el contenido, con los PDF de public/cv y
+# con el entorno (Tectonic, bundle, qpdf, mupdf, poppler). No compila.
+cv-lock-verificar:
+    node --experimental-strip-types verificacion/cv-pdf.mjs verificar
+
 # El CABLEADO del endpoint de contacto, en workerd real.
 #
 # Existe porque las pruebas cubren las FUNCIONES y el defecto vive en el CABLE: una
