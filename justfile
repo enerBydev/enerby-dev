@@ -339,6 +339,181 @@ cv-lock-verificar:
 cv-ats *ARGS:
     node --experimental-strip-types verificacion/cv-ats.mjs {{ARGS}}
 
+# Las pruebas del CV que no compilan nada: generador, contrato, lock, ATS sobre
+# PDFs sintéticos, traducción, workflow y panel. Node las corre con su runner,
+# sin dependencia nueva.
+#
+# El glob se exige NO VACÍO: con un patrón que no casa nada, node --test sale
+# cero y el gate quedaría verde por ausencia. cv-tex-seguridad entra, pero sin
+# CV_TEX_SEGURIDAD=1 no compila el corpus adversarial: compilarlo es la receta
+# cv-tex-seguridad (Tectonic), que no va en este verbo barato.
+cv-pruebas:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    shopt -s nullglob
+    archivos=(pruebas/cv-*.test.ts)
+    (( ${#archivos[@]} )) || { echo "cv-pruebas: cero archivos; el gate no puede estar verde por vacío" >&2; exit 1; }
+    node --test --experimental-strip-types "${archivos[@]}"
+
+# El gate completo del CV en un solo verbo:
+#
+#   tex ES/EN  → el .tex generado coincide con el golden y la cobertura clasifica
+#                cada hoja (no compila: barato)
+#   pdf        → compila DOS veces en directorios distintos, verifica y promueve
+#                a public/cv solo si la salida semántica cambió
+#   ats        → lee el PDF servido con dos motores y, si hay dist/, lo compara
+#                con la web
+#   lock       → el lock corresponde con el contenido, con los PDF y con el
+#                entorno (Tectonic, bundle, qpdf, mupdf, poppler)
+#   pruebas    → las pruebas puras del CV
+#
+# Exige la caché del bundle de Tectonic (--only-cached): una vez con red,
+# «just cv-pdf --prefetch» o «just cv-hola --prefetch» la llena. Si falta, el
+# verbo FALLA y lo dice: no se declara verde sin haber compilado.
+#
+# NO va dentro de «ci»: compilar y leer PDFs tarda minutos y haría caro el gate
+# de cada commit. «ci» corre las pruebas puras; esto se corre antes de subir
+# (está en «antes-de-subir») y en el workflow del CV.
+cv-verificar: cv-tex cv-tex-en cv-pdf cv-ats cv-lock-verificar cv-pruebas
+
+# Prepara la caché del bundle de Tectonic compilando CON RED cada documento
+# real que un gate compila, y después exige que TODOS compilen SIN RED.
+#
+# No basta `cv-hola`: usa article 11pt, mientras el CV usa 10pt/a4paper
+# (size10.clo) y el corpus carga más paquetes. Una caché «con índice pero
+# incompleta» hacía que `probar` ejecutara el corpus y fallara con un LaTeX
+# Error críptico (PR #80). Esto es también el comando de reparación.
+cv-prefetch:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # 0 · Índice del bundle. `cv-pdf --prefetch` exige un .tar en
+    #     bundles/hashes ANTES de compilar (entornoReal): con la caché vacía no
+    #     hay ninguno y no puede arrancar. cv-hola --prefetch es el único paso
+    #     que parte de cero y crea el índice.
+    indice=0
+    for archivo in .cache/tectonic/bundles/hashes/*.tar; do
+      if [[ -e "$archivo" ]]; then
+        indice=1
+        break
+      fi
+    done
+    if (( indice == 0 )); then
+      just cv-hola --prefetch
+    fi
+    # 1 · Con red: cada documento que un gate compila.
+    just cv-pdf --prefetch
+    just cv-tex-pdf --prefetch
+    CV_TEX_SEGURIDAD=1 CV_TEX_SEGURIDAD_PREFETCH=1 \
+      node --experimental-strip-types --test pruebas/cv-tex-seguridad.test.ts
+    # 2 · Sin red: los mismos documentos con --only-cached. Un fallo nombra el
+    #     documento y el archivo que falta, en vez de dejarlo a `probar`.
+    verificar() {
+      local documento="$1"
+      shift
+      if "$@"; then
+        return 0
+      fi
+      local faltan=""
+      local encontrado
+      while IFS= read -r encontrado; do
+        # LaTeX también nombra «#1.#2» desde macros internas: no es un archivo.
+        [[ "$encontrado" =~ ^[[:alnum:]._-]+$ ]] || continue
+        faltan+="$encontrado "
+      done < <(grep -rhoE "File \`[^']+' not found" build 2>/dev/null |
+        sed -E "s/^File \`([^']+)' not found$/\1/" | sort -u)
+      echo "cv-prefetch: $documento no compila con --only-cached. Falta: ${faltan:-ver el log de la compilación}" >&2
+      exit 1
+    }
+    verificar "CV ES/EN (cv-pdf)" just cv-pdf
+    verificar "plantilla TeX (cv-tex-pdf)" just cv-tex-pdf
+    verificar "corpus adversarial (CV-08)" env CV_TEX_SEGURIDAD=1 node --experimental-strip-types --test pruebas/cv-tex-seguridad.test.ts
+    # 3 · Marca de caché COMPLETA, con el digest que declara el lock. Los
+    #     workflows la comparan (cv-cache) y reparan una caché parcial en vez
+    #     de dejar que el gate falle. Solo se escribe tras verificar todo.
+    node -e 'const l=require("./content/cv/lock.json"); process.stdout.write(l.pdf.entorno.bundleDigest)' \
+      > .cache/tectonic/COMPLETO
+    echo "cv-prefetch: caché completa ($(cat .cache/tectonic/COMPLETO))"
+
+
+# ¿La caché de Tectonic está COMPLETA? Compara la marca que escribe cv-prefetch
+# con el digest del bundle que declara content/cv/lock.json.
+#
+# Es una PREGUNTA, no un gate del producto: exit 1 significa «hay que
+# prefetchear». Los workflows la usan en un `if` y después corren cv-prefetch.
+cv-cache:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    esperado="$(node -e 'const l=require("./content/cv/lock.json"); process.stdout.write(String(l.pdf?.entorno?.bundleDigest ?? ""))')"
+    if [[ -z "$esperado" ]]; then
+      echo "cv-cache: el lock no declara bundleDigest: ejecuta «just cv-lock»" >&2
+      exit 1
+    fi
+    actual=""
+    if [[ -f .cache/tectonic/COMPLETO ]]; then
+      actual="$(tr -d '[:space:]' < .cache/tectonic/COMPLETO)"
+    fi
+    if [[ "$actual" != "$esperado" ]]; then
+      echo "cv-cache: incompleta (marca «${actual:-ninguna}», lock «$esperado»): ejecuta «just cv-prefetch»" >&2
+      exit 1
+    fi
+    # La marca dice que cv-prefetch terminó; la sonda dice que la caché
+    # RESTAURADA todavía compila. Un formato truncado conserva la marca, y sin
+    # esto el fallo aparecería críptico en el gate que compila.
+    sonda="$(mktemp -d)"
+    trap 'rm -rf "$sonda"' EXIT
+    printf '\\documentclass[10pt,a4paper]{article}\n\\begin{document}ok\n\\end{document}\n' > "$sonda/sonda.tex"
+    if ! XDG_CACHE_HOME="$PWD/.cache" tectonic --only-cached "$sonda/sonda.tex" >/dev/null 2>&1; then
+      echo "cv-cache: la marca coincide pero el bundle no compila (caché corrupta): ejecuta «just cv-prefetch»" >&2
+      exit 1
+    fi
+    echo "cv-cache: completa y compila ($esperado)"
+# Repara la caché de Tectonic si la marca no coincide con el lock: PURGA la
+# caché entera (una caché corrupta o parcial no se reutiliza: restaurarla otra
+# vez es el bucle del PR #80) y prefetcha; al final exige la marca.
+#
+# Es lo que ejecutan los jobs que compilan, después de actions/cache/restore y
+# antes de actions/cache/save: guardar solo lo que esta receta deja completo.
+cv-cache-reparar:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if just cv-cache; then
+      echo "cv-cache-reparar: caché completa, no se toca"
+      exit 0
+    fi
+    echo "cv-cache-reparar: caché incompleta o corrupta; se purga y se prefetcha" >&2
+    rm -rf .cache/tectonic
+    just cv-prefetch
+    just cv-cache
+
+# Traduce ES→EN con el pipeline incremental (CV-15) o genera un borrador.
+#
+# Es el CLI tal cual, sin valores escondidos: un verbo que adivina proveedor y
+# modo puede escribir content/cv/en.json sin que se lo pidan. Ejemplos:
+#
+#   just cv-traducir --proveedor mock --dry-run   # plan en seco, no escribe
+#   just cv-traducir --proveedor mock --check     # el EN y el lock están vigentes
+#   just cv-traducir --proveedor openai-compatible # traduce de verdad (entorno)
+#   just cv-traducir --proveedor mock --salida build/cv/en.json --check
+cv-traducir *ARGS:
+    node --experimental-strip-types verificacion/cv-traducir.mjs {{ARGS}}
+
+# Revisa lo pendiente del pipeline: marca como «revisado» cada unidad con el
+# diff delante y pide confirmación. Con --si acepta todo sin preguntar.
+#
+#   just cv-revisar           # interactivo
+#   just cv-revisar --si      # acepta todo (para que un humano mire el diff)
+cv-revisar *ARGS:
+    node --experimental-strip-types verificacion/cv-traducir.mjs --proveedor mock --revisar {{ARGS}}
+
+# La matriz de mutaciones: aplica cada mutación en una COPIA temporal y exige
+# que el gate específico se ponga rojo. Una mutación que no se puede aplicar se
+# declara NO EJECUTADA y la matriz no se declara completa.
+#
+#   just cv-mutaciones            # todas
+#   just cv-mutaciones --solo url-javascript   # una, para depurar
+cv-mutaciones *ARGS:
+    node --experimental-strip-types verificacion/cv-mutaciones.mjs {{ARGS}}
+
 # El CABLEADO del endpoint de contacto, en workerd real.
 #
 # Existe porque las pruebas cubren las FUNCIONES y el defecto vive en el CABLE: una
@@ -370,15 +545,35 @@ cableado: build
 # en su primer verbo, así que typecheck, probar, secretos y build no llegaron a
 # correr NUNCA en ellos — y el local había dicho «TODO OK». Un verbo que se llama
 # «antes de subir» y no corre el gate es una promesa falsa.
-antes-de-subir: ci cableado
+#
+# `cv-verificar` va detrás porque compila el CV (LaTeX) y lee los PDFs: es caro
+# para cada commit y obligatorio antes de subir un cambio del CV. Si la caché de
+# Tectonic falta, FALLA nombrando el comando que la llena; no se salta en
+# silencio.
+antes-de-subir: ci cableado cv-verificar recorrido-servido
+
+# Sirve dist/ en :8099 y corre el recorrido (dos motores reales).
+#
+# Separado de `antes-de-subir` para que ci.yml pueda ejecutar SOLO esto: sin
+# Tectonic, sin CV y sin el resto del gate, que ya corre en sus propios jobs.
+recorrido-servido: instalar build
     #!/usr/bin/env bash
     set -euo pipefail
-    fuser -k 8099/tcp 2>/dev/null || true
+    liberar() {
+      if fuser -k 8099/tcp 2>/dev/null; then
+        echo "recorrido-servido: puerto 8099 liberado" >&2
+      fi
+    }
+    liberar
     (cd dist && python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1) &
     servidor=$!
     # Se libera el puerto pase lo que pase: un servidor zombi en 8099 hace que el
     # siguiente recorrido mida el build ANTERIOR y dé un verde que no significa nada.
-    trap 'kill $servidor 2>/dev/null || true; fuser -k 8099/tcp 2>/dev/null || true' EXIT
+    cerrar() {
+      if kill "$servidor" 2>/dev/null; then :; fi
+      liberar
+    }
+    trap cerrar EXIT
     sleep 1
     just recorrido
 

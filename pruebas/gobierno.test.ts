@@ -14,6 +14,68 @@ import { ramasDe } from './apoyo/gobierno.ts'
 const raiz = new URL('../', import.meta.url)
 const leer = (ruta: string) => readFileSync(new URL(ruta, raiz), 'utf8')
 
+/** Las líneas útiles de una receta del justfile: sin comentarios ni vacías. */
+function lineasDeReceta(justfile: string, receta: string): string[] {
+  const lineas = justfile.split('\n')
+  const inicio = lineas.findIndex((linea) => new RegExp(`^${receta}(?:\\s|:)`).test(linea))
+  assert.ok(inicio >= 0, `no hay receta ${receta} en el justfile`)
+  const bloque: string[] = []
+  for (const linea of lineas.slice(inicio + 1)) {
+    if (linea.trim() && !/^\s/.test(linea)) break
+    if (linea.trim() && !/^\s*#/.test(linea)) bloque.push(linea)
+  }
+  return bloque
+}
+
+/**
+ * La estructura de `cv-prefetch`, en sus cuatro partes:
+ *
+ *   0 · bootstrap del índice: con la caché vacía no hay .tar y
+ *       `cv-pdf --prefetch` no puede ni arrancar (entornoReal).
+ *   1 · prefetch CON red de cada documento real (no cv-hola).
+ *   2 · verificación SIN red (`--only-cached`) de esos mismos documentos.
+ *   3 · marca de caché COMPLETA, escrita solo después de verificar.
+ *
+ * Devuelve los problemas; una lista vacía es la única prueba de que está entera.
+ */
+function problemasDePrefetch(justfile: string): string[] {
+  const problemas: string[] = []
+  const lineas = lineasDeReceta(justfile, 'cv-prefetch')
+  const texto = lineas.join('\n')
+
+  if (!/bundles\/hashes\/\*\.tar/.test(texto) || !/cv-hola --prefetch/.test(texto)) {
+    problemas.push('sin bootstrap del índice (cv-hola --prefetch si no hay .tar)')
+  }
+  for (const exigido of [
+    'just cv-pdf --prefetch',
+    'just cv-tex-pdf --prefetch',
+    'CV_TEX_SEGURIDAD_PREFETCH=1',
+  ]) {
+    if (!texto.includes(exigido)) problemas.push(`falta el prefetch real: ${exigido}`)
+  }
+
+  const verificaciones = lineas.filter((linea) => /verificar "/.test(linea))
+  if (verificaciones.length < 3) problemas.push('faltan verificaciones --only-cached')
+  for (const linea of verificaciones) {
+    if (/--prefetch|PREFETCH=1/.test(linea))
+      problemas.push(`la verificación usa red: ${linea.trim()}`)
+  }
+  for (const exigido of ['just cv-pdf', 'just cv-tex-pdf', 'CV_TEX_SEGURIDAD=1 node']) {
+    if (!verificaciones.some((linea) => linea.includes(exigido))) {
+      problemas.push(`falta verificar ${exigido}`)
+    }
+  }
+
+  let ultimaVerificacion = -1
+  lineas.forEach((linea, i) => {
+    if (/verificar "/.test(linea)) ultimaVerificacion = i
+  })
+  const marca = lineas.findIndex((linea) => linea.includes('.cache/tectonic/COMPLETO'))
+  if (marca < 0) problemas.push('no se escribe la marca COMPLETO')
+  else if (marca < ultimaVerificacion) problemas.push('la marca se escribe antes de verificar')
+  return problemas
+}
+
 describe('CI del gobierno', () => {
   const ci = leer('.github/workflows/ci.yml')
 
@@ -81,6 +143,123 @@ describe('navegadores de Playwright', () => {
       !bloqueDeReceta(justfile, 'cv').includes('playwright'),
       'la receta cv volvió a depender de un navegador',
     )
+  })
+})
+
+describe('cv-prefetch: dos fases y marca de caché', () => {
+  const justfile = leer('justfile')
+
+  it('está entera: bootstrap, prefetch real, verificación sin red y marca', () => {
+    assert.deepEqual(problemasDePrefetch(justfile), [])
+  })
+
+  it('quitar las verificaciones --only-cached se pone rojo', () => {
+    const mutado = justfile
+      .split('\n')
+      .filter((linea) => !/^\s+verificar "/.test(linea))
+      .join('\n')
+    assert.notEqual(mutado, justfile, 'la mutación no cambió nada')
+    assert.ok(
+      problemasDePrefetch(mutado).some((problema) => problema.includes('faltan verificaciones')),
+      problemasDePrefetch(mutado).join('; '),
+    )
+  })
+
+  it('verificar con --prefetch (red) se pone rojo', () => {
+    const mutado = justfile.replace(
+      'verificar "CV ES/EN (cv-pdf)" just cv-pdf',
+      'verificar "CV ES/EN (cv-pdf)" just cv-pdf --prefetch',
+    )
+    assert.notEqual(mutado, justfile)
+    assert.ok(problemasDePrefetch(mutado).some((problema) => problema.includes('usa red')))
+  })
+
+  it('quitar el bootstrap del índice se pone rojo', () => {
+    const mutado = justfile.replace(/^\s+just cv-hola --prefetch$/m, '')
+    assert.notEqual(mutado, justfile)
+    assert.ok(problemasDePrefetch(mutado).some((problema) => problema.includes('bootstrap')))
+  })
+
+  it('recorrido-servido se basta solo: instala, construye, sirve y recorre', () => {
+    // El job `recorrido` de ci.yml ya no pasa por `ci`: sin `instalar` no hay
+    // node_modules para el build.
+    const justfile = leer('justfile')
+    assert.match(justfile, /^recorrido-servido: instalar build$/m)
+    assert.match(justfile, /^ {4}just recorrido$/m)
+  })
+
+  it('quitar la marca COMPLETO se pone rojo', () => {
+    const mutado = justfile.replaceAll('COMPLETO', 'PARCIAL')
+    assert.notEqual(mutado, justfile)
+    assert.ok(problemasDePrefetch(mutado).some((problema) => problema.includes('marca')))
+  })
+})
+
+/**
+ * La reparación de caché (`cv-cache-reparar`): si la marca no coincide, PURGA
+ * la caché entera antes de prefetchear (reutilizar una corrupta es el bucle del
+ * PR #80) y vuelve a exigir la marca al final. Sin `|| true`.
+ */
+function problemasDeReparacion(justfile: string): string[] {
+  const problemas: string[] = []
+  const lineas = lineasDeReceta(justfile, 'cv-cache-reparar')
+  const texto = lineas.join('\n')
+  const purga = lineas.findIndex((linea) => linea.includes('rm -rf .cache/tectonic'))
+  const prefetch = lineas.findIndex((linea) => /just\s+cv-prefetch\b/.test(linea))
+  if (purga < 0) problemas.push('no purga la caché (.cache/tectonic)')
+  if (prefetch < 0) problemas.push('no ejecuta cv-prefetch')
+  if (purga >= 0 && prefetch >= 0 && purga > prefetch) problemas.push('purga DESPUÉS del prefetch')
+  const cacheFinal = lineas.findIndex((linea, i) => i > prefetch && /just\s+cv-cache\b/.test(linea))
+  if (cacheFinal < 0) problemas.push('no vuelve a exigir la marca (cv-cache) tras el prefetch')
+  if (/\|\|\s*true/.test(texto)) problemas.push('usa || true')
+  return problemas
+}
+/** `cv-cache` no se queda en la marca: compila una sonda con --only-cached. */
+function problemasDeSonda(justfile: string): string[] {
+  const texto = lineasDeReceta(justfile, 'cv-cache').join('\n')
+  return /tectonic\s+--only-cached/.test(texto)
+    ? []
+    : ['cv-cache no compila una sonda --only-cached: una caché corrupta con marca pasaría']
+}
+
+describe('cv-cache-reparar: purga antes de prefetch y marca al final', () => {
+  const justfile = leer('justfile')
+
+  it('está entera', () => {
+    assert.deepEqual(problemasDeReparacion(justfile), [])
+    assert.deepEqual(problemasDeSonda(justfile), [])
+  })
+
+  it('quitar la sonda de compilación se pone rojo', () => {
+    const mutado = justfile.replace(
+      'tectonic --only-cached "$sonda/sonda.tex"',
+      'true "$sonda/sonda.tex"',
+    )
+    assert.notEqual(mutado, justfile)
+    assert.ok(problemasDeSonda(mutado).length > 0)
+  })
+
+  it('quitar la purga se pone rojo', () => {
+    const mutado = justfile.replace(/^\s+rm -rf \.cache\/tectonic$/m, '')
+    assert.notEqual(mutado, justfile)
+    assert.ok(problemasDeReparacion(mutado).some((p) => p.includes('purga')))
+  })
+
+  it('quitar la comprobación final de la marca se pone rojo', () => {
+    const mutado = justfile.replace(
+      /(cv-cache-reparar:[\s\S]*?just cv-prefetch\n)\s+just cv-cache\n/,
+      '$1',
+    )
+    assert.notEqual(mutado, justfile)
+    assert.ok(problemasDeReparacion(mutado).some((p) => p.includes('marca')))
+  })
+
+  it('mover la purga después del prefetch se pone rojo', () => {
+    const mutado = justfile
+      .replace(/^\s+rm -rf \.cache\/tectonic$/m, '')
+      .replace('    just cv-prefetch', '    just cv-prefetch\n    rm -rf .cache/tectonic')
+    assert.notEqual(mutado, justfile)
+    assert.ok(problemasDeReparacion(mutado).some((p) => p.includes('DESPUÉS')))
   })
 })
 

@@ -265,6 +265,21 @@ const SALIDAS_GENERADAS = [
   'public/cv/otro.pdf',
 ]
 
+/**
+ * La web que el job de paridad compara contra el PDF. No son entradas del lock,
+ * pero si cambian y el workflow no corre, la paridad deja de medirse justo en el
+ * PR que la rompe.
+ */
+const ENTRADAS_WEB = [
+  'app/pages/cv/index.vue',
+  'app/pages/cv/en.vue',
+  'app/components/HojaCV.vue',
+  'app/data/cv.ts',
+  'app/data/proyectos.ts',
+  'app/data/og.ts',
+  'app/data/rutas.ts',
+]
+
 /** Todo lo que el lock hashea como entrada, derivado de sus fuentes reales. */
 const ENTRADAS_LOCK = [
   ...ENTRADAS_JSON,
@@ -331,6 +346,123 @@ function guionesDelJob(job: Mapa): string[] {
 const lineasDeGuiones = (job: Mapa): string[] => guionesDelJob(job).join('\n').split('\n')
 
 /**
+ * Un timeout ausente es null: un paso sin timeout propio queda acotado por el
+ * del job, así que no puede «superarlo». Solo se compara lo declarado.
+ */
+const minutos = (valor: Yaml | undefined): number | null =>
+  typeof valor === 'number' ? valor : null
+
+/**
+ * ¿El job invoca el gate del CV que compila con Tectonic?
+ *
+ * `cv-verificar` y `antes-de-subir` lo llaman por dentro; `cv-pdf` y
+ * `cv-tex-pdf` compilan directo. Si llevan `--prefetch` en la MISMA línea, ya
+ * preparan la caché y no se exige el paso aparte.
+ */
+function invocaCompilacionCv(job: Mapa): boolean {
+  for (const linea of lineasDeGuiones(job)) {
+    if (/just\s+(?:cv-verificar|antes-de-subir)\b/.test(linea)) return true
+    const pdf = /just\s+(?:cv-pdf|cv-tex-pdf)\b(.*)$/.exec(linea)
+    if (pdf && !/--prefetch/.test(pdf[1] ?? '')) return true
+  }
+  return false
+}
+
+/**
+ * Todo job que compile el CV tiene que preparar la caché del bundle de Tectonic:
+ * `actions/cache` sobre `.cache/tectonic` y un prefetch CONDICIONAL (solo si la
+ * caché no tiene `bundles/hashes`). El prefetch no puede sustituir a la
+ * compilación verificada: solo llena la caché.
+ *
+ * Se aplica al workflow del CV y al job `recorrido` de `ci.yml`, que corre
+ * `antes-de-subir`: el PR #80 falló justo ahí porque no había caché.
+ */
+function problemasDeCache(documento: Mapa): Problema[] {
+  const problemas: Problema[] = []
+  const anotar = (regla: string, detalle: string) => problemas.push({ regla, detalle })
+  const jobs = (documento.jobs ?? {}) as Record<string, Mapa>
+
+  // Sin restore-keys EN LA CACHÉ DE TECTONIC: restaurar una generación vieja es
+  // la caché corrupta que luego hay que purgar. Otras cachés (pnpm) no se tocan.
+  for (const paso of Object.values(jobs).flatMap((job) => (job.steps ?? []) as Mapa[])) {
+    const con = (paso.with ?? {}) as Mapa
+    if (String(con.path ?? '').includes('.cache/tectonic') && 'restore-keys' in con) {
+      anotar(
+        'cache',
+        'la caché de Tectonic tiene restore-keys: puede restaurar una generación vieja',
+      )
+    }
+  }
+
+  for (const [nombre, job] of Object.entries(jobs)) {
+    if (!invocaCompilacionCv(job)) continue
+    const pasos = (job.steps ?? []) as Mapa[]
+    const indice = (predicado: (paso: Mapa) => boolean): number => pasos.findIndex(predicado)
+
+    const restore = indice((paso) => String(paso.uses ?? '').startsWith('actions/cache/restore'))
+    if (restore < 0) {
+      anotar('cache', `«${nombre}» compila el CV sin actions/cache/restore`)
+    } else {
+      const con = (pasos[restore]?.with ?? {}) as Mapa
+      if (!String(con.path ?? '').includes('.cache/tectonic')) {
+        anotar('cache', `«${nombre}»: el restore no apunta a .cache/tectonic`)
+      }
+      if (!String(con.key ?? '').includes('steps.bundle.outputs.digest')) {
+        anotar('cache', `«${nombre}»: la clave no lleva el digest del bundle del lock`)
+      }
+    }
+
+    const reparar = indice((paso) => /just\s+cv-cache-reparar\b/.test(String(paso.run ?? '')))
+    if (reparar < 0) {
+      anotar('cache', `«${nombre}» compila el CV sin «just cv-cache-reparar»`)
+    }
+
+    const guardar = indice((paso) => String(paso.uses ?? '').startsWith('actions/cache/save'))
+    if (guardar < 0) {
+      anotar('cache', `«${nombre}» no guarda la caché con actions/cache/save`)
+    } else {
+      const paso = pasos[guardar] ?? {}
+      const con = (paso.with ?? {}) as Mapa
+      if (!String(con.key ?? '').includes('steps.bundle.outputs.digest')) {
+        anotar('cache', `«${nombre}»: el save no usa la misma clave con digest`)
+      }
+      if (!/cache-hit/.test(String(paso.if ?? ''))) {
+        anotar('cache', `«${nombre}» guarda la caché sin condicionarla a cache-hit`)
+      }
+      if (reparar >= 0 && guardar < reparar) {
+        anotar('cache', `«${nombre}» guarda la caché ANTES de repararla`)
+      }
+    }
+  }
+  return problemas
+}
+
+/**
+ * El job `recorrido` de ci.yml no puede volver a depender de Tectonic ni del
+ * gate del CV: eso encadenó cuatro incidentes de caché en el PR #80. Levanta
+ * navegadores y corre `just recorrido-servido`, nada más.
+ */
+function problemasDeRecorrido(documento: Mapa): Problema[] {
+  const problemas: Problema[] = []
+  const anotar = (detalle: string) => problemas.push({ regla: 'recorrido', detalle })
+  const job = ((documento.jobs ?? {}) as Record<string, Mapa>).recorrido
+  if (!job) return [{ regla: 'recorrido', detalle: 'falta el job recorrido' }]
+  const texto = guionesDelJob(job).join('\n')
+  if (!/just\s+recorrido-servido\b/.test(texto)) {
+    anotar('no ejecuta just recorrido-servido')
+  }
+  if (/just\s+(?:antes-de-subir|cv-verificar|cv-pdf|cv-prefetch|cv-cache|cv-hola)\b/.test(texto)) {
+    anotar('vuelve a invocar el gate del CV (Tectonic)')
+  }
+  if (
+    ((job.steps ?? []) as Mapa[]).some((paso) => JSON.stringify(paso).includes('.cache/tectonic'))
+  ) {
+    anotar('vuelve a cachear Tectonic')
+  }
+  return problemas
+}
+
+/**
  * Lo que este workflow no puede hacer.
  *
  * Devuelve TODOS los problemas, no el primero: arreglar una regla y descubrir
@@ -374,6 +506,11 @@ function problemasDeWorkflow(fuente: string): Problema[] {
   for (const salida of SALIDAS_GENERADAS) {
     if (cubierto(paths, salida)) anotar('bucle', `los paths cubren una salida propia: ${salida}`)
   }
+  // La paridad compara la web contra el PDF: sus fuentes también son entradas.
+  for (const entrada of ENTRADAS_WEB) {
+    if (!cubierto(paths, entrada))
+      anotar('paths-web', `ningún path cubre la entrada web ${entrada}`)
+  }
 
   // 3 · Permisos: escribir solo en la regeneración manual que abre la PR
   const permisosGlobal = documento.permissions
@@ -388,6 +525,12 @@ function problemasDeWorkflow(fuente: string): Problema[] {
   }
 
   // 4 · Secretos: solo en el job de traducción y solo en su Environment
+  const envGlobal = (documento.env ?? {}) as Mapa
+  for (const [clave, valor] of Object.entries(envGlobal)) {
+    if (clave === CLAVE_TRADUCTOR || String(valor).includes('secrets.')) {
+      anotar('secretos', `env global lleva ${clave}: el secreto va por paso y en su Environment`)
+    }
+  }
   for (const [nombre, job] of Object.entries(jobs)) {
     const texto = JSON.stringify(job)
     if (!texto.includes('secrets.') && !texto.includes(CLAVE_TRADUCTOR)) continue
@@ -427,8 +570,36 @@ function problemasDeWorkflow(fuente: string): Problema[] {
           anotar('escritura-main', `«${nombre}» abre una PR fuera del dispatch manual`)
         }
       }
+      // `gh pr create --base develop` no basta si después se reapunta la PR:
+      // `gh pr edit --base main` esquiva la guarda del create.
+      const edicion = /\bgh\s+pr\s+edit\b(.*)$/.exec(linea)
+      if (edicion) {
+        const base = /--base\s+["']?([\w./-]+)/.exec(edicion[1] ?? '')?.[1]
+        if (base === 'main') anotar('escritura-main', `«${nombre}» reapunta una PR a main`)
+      }
     }
   }
+  // RAMA es la variable que nombra la rama destino del push: si vale main (o
+  // develop) en cualquier env, el refspec `HEAD:refs/heads/$RAMA` escribe ahí
+  // aunque el texto del push no lo diga.
+  const recorrer = (valor: Yaml): void => {
+    if (Array.isArray(valor)) {
+      for (const hijo of valor) recorrer(hijo)
+      return
+    }
+    if (valor === null || typeof valor !== 'object') return
+    for (const [clave, hijo] of Object.entries(valor)) {
+      if (clave === 'RAMA' && typeof hijo === 'string') {
+        const limpia = hijo.trim().replace(/^refs\/heads\//, '')
+        if (limpia === 'main' || limpia === 'develop') {
+          anotar('escritura-main', `RAMA apunta a ${hijo}`)
+        }
+      } else {
+        recorrer(hijo as Yaml)
+      }
+    }
+  }
+  recorrer(documento)
 
   // 6 · Checkout sin credenciales persistentes y acciones fijadas
   for (const [nombre, job] of Object.entries(jobs)) {
@@ -443,6 +614,15 @@ function problemasDeWorkflow(fuente: string): Problema[] {
           anotar('checkout', `«${nombre}»: checkout sin persist-credentials: false`)
         }
       }
+    }
+  }
+
+  // 6b · Workflows reutilizables: un `uses:` de job delega los pasos en OTRO
+  // archivo. Esta guarda es estática sobre este texto: si delega, deja de ver
+  // lo que se ejecuta (y un reusable podría hacer push a main sin aparecer aquí).
+  for (const [nombre, job] of Object.entries(jobs)) {
+    if (typeof job.uses === 'string') {
+      anotar('reusable', `«${nombre}» delega en ${job.uses}: la guarda no puede seguir lo que hace`)
     }
   }
 
@@ -492,6 +672,22 @@ function problemasDeWorkflow(fuente: string): Problema[] {
   if (!regenerar.includes('--base develop'))
     anotar('dispatch-pr', 'la PR de regeneración no apunta a develop')
 
+  // 11 · La caché del bundle y la coherencia de los timeouts
+  for (const problema of problemasDeCache(documento)) anotar(problema.regla, problema.detalle)
+  for (const [nombre, job] of Object.entries(jobs)) {
+    const limiteJob = minutos(job['timeout-minutes'])
+    if (limiteJob === null) continue
+    for (const paso of (job.steps ?? []) as Mapa[]) {
+      const limitePaso = minutos(paso['timeout-minutes'])
+      if (limitePaso !== null && limitePaso > limiteJob) {
+        anotar(
+          'limites',
+          `«${nombre}»: el paso «${String(paso.name ?? paso.run ?? '?').slice(0, 40)}» declara ${limitePaso} min y el job ${limiteJob}: es inalcanzable`,
+        )
+      }
+    }
+  }
+
   return problemas
 }
 
@@ -527,6 +723,13 @@ describe('el workflow del CV verifica en PR y regenera a mano sin escribir main'
         `falta ${entrada}`,
       )
     }
+    // La web que la paridad compara contra el PDF también es una entrada.
+    for (const entrada of ENTRADAS_WEB) {
+      assert.ok(
+        paths.some((patron: string) => globARegExp(patron).test(entrada)),
+        `falta la entrada web ${entrada}`,
+      )
+    }
     for (const salida of [
       'content/cv/en.json',
       'content/cv/lock.json',
@@ -545,6 +748,59 @@ describe('el workflow del CV verifica en PR y regenera a mano sin escribir main'
       const job = jobs[nombre] ?? {}
       assert.equal(job.environment, undefined, `${nombre} no debe tener environment`)
       assert.doesNotMatch(JSON.stringify(job), /secrets\.|CV_TRADUCCION_API_KEY/, nombre)
+    }
+  })
+
+  it('el env GLOBAL no lleva secretos: van por paso y en su Environment', () => {
+    assert.doesNotMatch(JSON.stringify(documento.env ?? {}), /secrets\.|CV_TRADUCCION_API_KEY/)
+  })
+
+  it('la variable RAMA no apunta a main ni a develop: el refspec escribe en ella', () => {
+    const ramas: string[] = []
+    const recorrer = (valor: Yaml): void => {
+      if (Array.isArray(valor)) {
+        for (const hijo of valor) recorrer(hijo)
+        return
+      }
+      if (valor === null || typeof valor !== 'object') return
+      for (const [clave, hijo] of Object.entries(valor)) {
+        if (clave === 'RAMA' && typeof hijo === 'string') ramas.push(hijo)
+        else recorrer(hijo as Yaml)
+      }
+    }
+    recorrer(documento)
+    assert.ok(ramas.length > 0, 'no hay ninguna RAMA declarada: la prueba no vigila nada')
+    for (const rama of ramas) {
+      assert.doesNotMatch(rama, /^(?:refs\/heads\/)?(?:main|develop)$/, `RAMA=${rama}`)
+    }
+  })
+
+  it('el job de PR ejecuta el gate completo por la receta, no una lista repetida', () => {
+    const guiones = guionesDelJob(jobs.verificar ?? {}).join('\n')
+    assert.match(guiones, /just cv-verificar/, 'el PR no corre just cv-verificar')
+  })
+
+  it('todo job que compila el CV restaura por clave exacta, repara y guarda condicionado', () => {
+    assert.deepEqual(problemasDeCache(documento), [])
+  })
+
+  it('el job recorrido de ci.yml no depende de Tectonic ni del gate del CV', () => {
+    // El PR #80 encadenó cuatro incidentes de caché por duplicar ahí la
+    // compilación LaTeX: el CV ya tiene su workflow (cv.yml).
+    assert.deepEqual(problemasDeRecorrido(analizarYaml(leer('.github/workflows/ci.yml'))), [])
+  })
+
+  it('el timeout de un paso nunca supera el del job que lo contiene', () => {
+    for (const [nombre, job] of Object.entries(jobs)) {
+      const limiteJob = minutos(job['timeout-minutes'])
+      if (limiteJob === null) continue
+      for (const paso of (job.steps ?? []) as Mapa[]) {
+        const limitePaso = minutos(paso['timeout-minutes'])
+        assert.ok(
+          limitePaso === null || limitePaso <= limiteJob,
+          `«${nombre}»: paso con más timeout que el job`,
+        )
+      }
     }
   })
 
@@ -730,6 +986,123 @@ describe('las guardas se ponen rojas con las mutaciones que vigilan', () => {
 
   it('detecta quitar una entrada del lock de los paths', () => {
     mutar((texto) => texto.replace('      - content/proyectos.json\n', ''), 'paths-lock')
+  })
+
+  it('detecta quitar una entrada web de los paths', () => {
+    mutar((texto) => texto.replace('      - app/pages/cv/**\n', ''), 'paths-web')
+  })
+
+  it('detecta un gh pr edit --base main', () => {
+    mutar(
+      (texto) =>
+        texto.replace(
+          '          gh pr create --base develop',
+          '          gh pr edit 1 --base main\n          gh pr create --base develop',
+        ),
+      'escritura-main',
+    )
+  })
+
+  it('detecta RAMA: main', () => {
+    mutar(
+      (texto) => texto.replace('RAMA: cv/regeneracion-', 'RAMA: main # cv/regeneracion-'),
+      'escritura-main',
+    )
+  })
+
+  it('detecta un secreto en el env global', () => {
+    mutar(
+      (texto) =>
+        texto.replace(
+          'env:\n  # El lock hashea',
+          `env:\n  ${CLAVE_TRADUCTOR}: ${expresionSecreto}\n  # El lock hashea`,
+        ),
+      'secretos',
+    )
+  })
+
+  it('detecta quitar la caché de Tectonic', () => {
+    mutar((texto) => texto.replaceAll('          path: .cache/tectonic\n', ''), 'cache')
+  })
+
+  it('detecta quitar la reparación de la caché', () => {
+    mutar(
+      (texto) => texto.replaceAll('nix develop -c just cv-cache-reparar', 'echo sin-reparar'),
+      'cache',
+    )
+  })
+
+  it('detecta volver al prefetch mínimo de cv-hola', () => {
+    mutar((texto) => texto.replaceAll('just cv-cache-reparar', 'just cv-hola --prefetch'), 'cache')
+  })
+
+  it('detecta reintroducir restore-keys', () => {
+    mutar(
+      (texto) =>
+        texto.replace(
+          '          key: tectonic-',
+          '          restore-keys: tectonic-\n          key: tectonic-',
+        ),
+      'cache',
+    )
+  })
+
+  it('detecta una clave sin el digest del bundle', () => {
+    mutar((texto) => texto.replaceAll('${{ steps.bundle.outputs.digest }}', 'b2'), 'cache')
+  })
+
+  it('detecta guardar la caché sin condicionarla a cache-hit', () => {
+    mutar(
+      (texto) =>
+        texto.replaceAll("        if: steps.cache-tectonic.outputs.cache-hit != 'true'\n", ''),
+      'cache',
+    )
+  })
+
+  it('detecta compilar el CV en un job sin caché', () => {
+    mutar(
+      (texto) =>
+        texto.replace(
+          '      - name: Paridad web/PDF',
+          '      - run: nix develop -c just cv-pdf\n      - name: Paridad web/PDF',
+        ),
+      'cache',
+    )
+  })
+
+  it('detecta volver a meter el gate del CV en el job recorrido', () => {
+    const ci = leer('.github/workflows/ci.yml')
+    const mutado = ci.replace(
+      'nix develop -c just recorrido-servido',
+      'nix develop -c just antes-de-subir',
+    )
+    assert.notEqual(mutado, ci, 'la mutación no cambió nada')
+    assert.ok(problemasDeRecorrido(analizarYaml(mutado)).length > 0, 'la guarda no lo detectó')
+  })
+
+  it('detecta volver a cachear Tectonic en el job recorrido', () => {
+    const ci = leer('.github/workflows/ci.yml')
+    const mutado = ci.replace(
+      '      - run: nix develop -c just recorrido-servido',
+      '      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4\n        with:\n          path: .cache/tectonic\n          key: x\n      - run: nix develop -c just recorrido-servido',
+    )
+    assert.notEqual(mutado, ci, 'la mutación no cambió nada')
+    assert.ok(problemasDeRecorrido(analizarYaml(mutado)).length > 0, 'la guarda no lo detectó')
+  })
+
+  it('detecta un timeout de paso inalcanzable por el del job', () => {
+    mutar((texto) => texto.replace('    timeout-minutes: 45', '    timeout-minutes: 20'), 'limites')
+  })
+
+  it('detecta un job que delega en un workflow reutilizable', () => {
+    mutar(
+      (texto) =>
+        texto.replace(
+          '  paridad:\n    if: github.event_name',
+          '  paridad:\n    uses: ./.github/workflows/otro.yml\n    if: github.event_name',
+        ),
+      'reusable',
+    )
   })
 
   it('NO marca un cambio que no toca ninguna regla (control del falso positivo)', () => {

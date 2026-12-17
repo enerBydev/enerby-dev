@@ -122,9 +122,11 @@ Antes de cualquier petición, `validarBaseUrl` exige:
   nada de `localhost`, loopback (`127.0.0.0/8`, `::1`) ni IP privadas o
   reservadas **literales** (RFC 1918, loopback, link-local, CGNAT,
   documentación/benchmark/protocolo, multicast y reservado), aunque sean https.
-  La lista es explícita en `ipv4NoGlobal` y una prueba recorre cada bloque; un
-  rango que falte se trata como público, así que la cabecera no promete más de
-  lo que el código hace.
+  La lista es explícita en `ipv4NoGlobal`: la prueba de política recorre HOY
+  los 13 bloques con un valor dentro y el borde vecino fuera (IPv4 e IPv6), pero
+  es una tabla escrita a mano. Un rango que se añada al código sin su caso en la
+  tabla se trata como público y la prueba no lo vería; por eso no se promete
+  «todos los no globales», solo los que la lista cubre.
 - La URL se parsea con el `URL` de WHATWG, que **normaliza** las formas
   disfrazadas: `http://2130706433` es `127.0.0.1`, y `http://0177.0.0.1`
   también. Comparar el texto crudo no habría bastado.

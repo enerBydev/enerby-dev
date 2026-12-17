@@ -38,7 +38,7 @@ Cada fila es un código estable que una prueba puede exigir por nombre
 | `extractores` | `-raw`, `-layout` y `mutool` leen lo mismo y en el mismo orden | los tres | flujo y posición en desacuerdo |
 | `contacto` | nombre, correo, teléfono, ubicación y enlaces en los tres extractores | los tres | teléfono ausente |
 | `cobertura` | cada hoja visible del JSON aparece en el texto; estructura/i18n se justifican | `COBERTURA_CV` de `app/cv/modelo.ts` | PDF vacío |
-| `texto-invisible` | nada < 6 pt, casi blanco, transparente, fuera de MediaBox, solapado o duplicado | `mutool stext`, `pdftotext -bbox`, `mutool trace` | texto blanco · 4 pt · fuera · viñeta duplicada |
+| `texto-invisible` | nada < 6 pt, casi blanco, transparente, fuera de MediaBox, solapado o duplicado | `mutool stext`, `pdftotext -bbox`, `mutool trace` | texto blanco · transparente (alfa) · 4 pt · fuera · viñeta duplicada |
 | `imagenes` | cero imágenes: un ATS no las lee | `qpdf --json` | imagen en la página |
 | `uris` | solo http, https o mailto; sin acciones JavaScript | `qpdf --json` | `javascript:alert(1)` |
 | `keywords` | cada keyword de metadatos aparece en el texto visible | `pdfinfo` + texto | `Kubernetes` que no está |
@@ -121,6 +121,11 @@ tokens solo-web se informan (`avisos`) pero no fallan.
 - **El orden de lectura** se juzga por el flujo (`-raw`) y por la posición
   (`-layout`): si discrepan, `extractores` lo dice aunque ambos textos sean
   completos.
+- **El solape se mide solo entre textos idénticos.** Dos líneas DISTINTAS
+  dibujadas encima de la misma caja no se marcan: sin semántica, el verificador
+  no puede distinguirlas de dos líneas legítimas que comparten posición. El
+  duplicado exacto sí se detecta (con `stext` y con `trace`). Una prueba fija
+  el límite para que implementarlo algún día obligue a actualizar este párrafo.
 
 ## 7 · Pruebas y mutaciones
 

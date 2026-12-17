@@ -35,6 +35,8 @@ export interface TextoFijo {
   tam?: number
   color?: [number, number, number]
   fuente?: 'embebida' | 'helvetica' | 'type3'
+  /** Opacidad del relleno (0–1). < 1 exige un ExtGState, como el documento real. */
+  alfa?: number
   /** Cuántas veces se dibuja el MISMO texto en la MISMA posición. */
   veces?: number
 }
@@ -114,16 +116,17 @@ const streamBinario = (diccionario: string, bytes: Buffer): Buffer =>
     Buffer.from('\nendstream', 'latin1'),
   ])
 
-function bloqueTexto(t: TextoFijo, cod: Codificador): string {
+function bloqueTexto(t: TextoFijo, cod: Codificador, gs?: string): string {
   const fuente = t.fuente ?? 'embebida'
   const nombre = fuente === 'embebida' ? '/F1' : fuente === 'helvetica' ? '/F2' : '/F3'
   const tam = t.tam ?? 10
   const color = (t.color ?? [0, 0, 0]).join(' ')
+  const opacidad = gs ? `/${gs} gs\n` : ''
   const codificado =
     fuente === 'embebida'
       ? `<${[...t.texto].map((c) => cod.codigo(c).toString(16).padStart(4, '0')).join('')}>`
       : cadenaPDF(t.texto)
-  const bloque = `q\n${color} rg\nBT\n${nombre} ${tam} Tf\n1 0 0 1 ${t.x} ${t.y} Tm\n${codificado} Tj\nET\nQ`
+  const bloque = `q\n${opacidad}${color} rg\nBT\n${nombre} ${tam} Tf\n1 0 0 1 ${t.x} ${t.y} Tm\n${codificado} Tj\nET\nQ`
   return Array.from({ length: t.veces ?? 1 }, () => bloque).join('\n')
 }
 
@@ -174,9 +177,25 @@ export function construirPDF(opciones: OpcionesPDF = {}): Buffer {
     ...opciones.info,
   }
 
+  // Opacidades usadas: un ExtGState por valor, con nombre estable (GS1, GS2…).
+  const alfas = new Map<number, string>()
+  for (const pagina of paginas) {
+    for (const t of pagina.textos ?? []) {
+      if (t.alfa !== undefined && t.alfa < 1 && !alfas.has(t.alfa)) {
+        alfas.set(t.alfa, `GS${alfas.size + 1}`)
+      }
+    }
+  }
+
   // El contenido primero: llena el codificador y decide qué fuentes se usan.
   const cod = new Codificador()
-  const contenidos = paginas.map((p) => (p.textos ?? []).map((t) => bloqueTexto(t, cod)).join('\n'))
+  const contenidos = paginas.map((p) =>
+    (p.textos ?? [])
+      .map((t) =>
+        bloqueTexto(t, cod, t.alfa !== undefined && t.alfa < 1 ? alfas.get(t.alfa) : undefined),
+      )
+      .join('\n'),
+  )
   const usadas = new Set(
     paginas.flatMap((p) => (p.textos ?? []).map((t) => t.fuente ?? 'embebida')),
   )
@@ -203,6 +222,11 @@ export function construirPDF(opciones: OpcionesPDF = {}): Buffer {
 
   const imagenesRefs = paginas.map((p) => (p.imagen ? reservar() : null))
   const enlacesRefs = paginas.map((p) => (p.enlaces ?? []).map(() => reservar()))
+  const extGStates = new Map<string, number>()
+  for (const nombre of alfas.values()) extGStates.set(nombre, reservar())
+  for (const [alfa, nombre] of alfas) {
+    poner(extGStates.get(nombre)!, `<< /Type /ExtGState /ca ${alfa} /CA ${alfa} >>`)
+  }
 
   // ── Fuentes ──
   if (fuentes.F1) {
@@ -251,13 +275,17 @@ export function construirPDF(opciones: OpcionesPDF = {}): Buffer {
       .map(([nombre, ref]) => `/${nombre} ${ref} 0 R`)
       .join(' ')
     const xobject = imagenesRefs[i] ? `/XObject << /Im1 ${imagenesRefs[i]} 0 R >>` : ''
+    const recursosGS =
+      extGStates.size > 0
+        ? `/ExtGState << ${[...extGStates].map(([nombre, ref]) => `/${nombre} ${ref} 0 R`).join(' ')} >>`
+        : ''
     const annots =
       enlacesRefs[i].length > 0
         ? `/Annots [${enlacesRefs[i].map((r) => `${r} 0 R`).join(' ')}]`
         : ''
     poner(
       paginasRefs[i],
-      `<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${ancho} ${alto}] /Resources << /Font << ${recursosFuente} >> ${xobject} >> /Contents ${contenidosRefs[i]} 0 R ${annots} >>`,
+      `<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${ancho} ${alto}] /Resources << /Font << ${recursosFuente} >> ${recursosGS} ${xobject} >> /Contents ${contenidosRefs[i]} 0 R ${annots} >>`,
     )
     let contenido = contenidos[i]
     if (imagenesRefs[i]) contenido += '\nq 50 0 0 50 300 400 cm /Im1 Do Q'
