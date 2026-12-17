@@ -113,23 +113,46 @@ app/
   assets/css/   main.css: tokens, base, utilidades de marca, animación y .panel
 server/routes/  sitemap.xml.ts — se genera de los mismos datos que las páginas
 verificacion/   recorrido.mjs — el paseo por el sitio con dos motores reales
-public/         marca, fuentes subseteadas (56 KB), iconos, _headers, robots
+content/cv/     ES (fuente), EN (derivado), glosario y locks del CV
+public/cv/      los PDF versionados: las URLs que la gente ya tiene
 docs/           el estado del proyecto y los dos tableros HTML
+docs/trabajo/   la campaña CV: seguimiento, gates y runbook
 ```
 
 ## El panel interno
 
 `enerby.dev/panel`, detrás de Cloudflare Access. Entras con tu correo — no hay contraseña
-que teclear ni que rotar — y desde ahí editas los proyectos y el CV. **Publicar hace un
-commit** en `content/*.json` en la rama `develop`, y el despliegue de esa rama se encarga
-del resto: producción no cambia hasta el release. También muestra los mensajes que llegan
-por el formulario de Servicios.
+que teclear ni que rotar — y desde ahí editas los proyectos y el CV español. El CV inglés se
+muestra con su estado, su procedencia y su diff, pero **no se edita ahí**: lo mantiene el
+pipeline de traducción y una persona lo revisa. **Publicar hace un commit** en
+`content/*.json` en la rama `develop`, y el despliegue de esa rama se encarga del resto:
+producción no cambia hasta el release. También muestra los mensajes que llegan por el
+formulario de Servicios.
 
 En desarrollo local no hay Access delante, así que el panel pide un token de reserva:
 
 ```bash
 NUXT_PANEL_TOKEN=loquesea pnpm run dev   # y ese mismo valor en el formulario
 ```
+
+## El CV
+
+`/cv` y `/cv/en` son la vista navegable. Los PDF que reparte el sitio
+(`/cv/enerby-cv-es.pdf`, `/cv/enerby-cv-en.pdf`) los compila **LaTeX/Tectonic** desde
+`content/cv/{es,en}.json`, no un navegador imprimiendo la página, y se versionan en
+`public/cv/` porque sus URLs están en candidaturas enviadas.
+
+El español es la fuente; el inglés lo deriva el pipeline de traducción y una persona lo
+revisa. Una unidad de máquina sin revisar bloquea el release.
+
+```bash
+just cv-verificar   # TeX ES/EN, doble compilación, ATS, lock y pruebas
+just cv             # regenera y promueve los PDF tras verificar
+just cv-mutaciones  # cada control del CV, probado en rojo
+```
+
+El detalle operativo (traducir, publicar, reparar la caché, rotar la clave y **revertir**)
+está en `docs/trabajo/cv-latex/RUNBOOK.md`.
 
 ## Documentos
 
