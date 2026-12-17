@@ -82,6 +82,16 @@ export type CodigoErrorTraduccion =
   | 'CV_TRAD_SALIDA_AUSENTE'
   | 'CV_TRAD_SALIDA_DIFIERE'
   | 'CV_TRAD_SIN_UNIDADES'
+  // Proveedor OpenAI-compatible (CV-14): configuración, red y salida del modelo.
+  | 'CV_TRAD_PROVEEDOR_CONFIG'
+  | 'CV_TRAD_PROVEEDOR_URL'
+  | 'CV_TRAD_PROVEEDOR_REDIRECT'
+  | 'CV_TRAD_PROVEEDOR_HTTP'
+  | 'CV_TRAD_PROVEEDOR_RED'
+  | 'CV_TRAD_PROVEEDOR_TIEMPO_AGOTADO'
+  | 'CV_TRAD_PROVEEDOR_RESPUESTA'
+  | 'CV_TRAD_PROVEEDOR_ESQUEMA'
+  | 'CV_TRAD_PROVEEDOR_TEXTO'
 
 /** El error de la capa de traducción. Lleva código porque el mensaje puede cambiar. */
 export class ErrorTraduccion extends Error {

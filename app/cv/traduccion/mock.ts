@@ -25,8 +25,14 @@
  * guarda avisa pero no aísla; `publicar` es la segunda barrera, y la que no
  * depende del entorno. El proveedor real es CV-14.
  */
+import { enProduccion, entornoActual, normalizarEntorno } from './entorno.ts'
 import { FIXTURES_MOCK } from './fixtures/mock.ts'
 import { hashUnidad } from './hash.ts'
+
+// Se reexportan con los mismos nombres de siempre: el mock es donde nacieron y
+// otros módulos (y sus pruebas) las importan de aquí.
+export { ENTORNOS_PROHIBIDOS, entornoActual, normalizarEntorno } from './entorno.ts'
+
 import {
   ErrorTraduccion,
   type FixtureMock,
@@ -47,32 +53,10 @@ export interface OpcionesMock {
   publicar?: boolean
 }
 
-/** `NODE_ENV` sin depender de los tipos de Node (el mock también corre en la app). */
-export function entornoActual(): string | undefined {
-  const global = globalThis as { process?: { env?: Record<string, string | undefined> } }
-  return global.process?.env?.NODE_ENV
-}
-
-/**
- * Normaliza un entorno: sin espacios y en minúsculas.
- *
- * `prod` se acepta como alias DEFENSIVO, no porque exista: este repositorio no
- * declara ningún entorno «prod». Una guarda que solo reconoce la grafía exacta se
- * salta cambiando una mayúscula, y aquí ser amplio no cuesta nada porque el mock
- * no debe correr en ningún despliegue.
- */
-export function normalizarEntorno(valor: string | undefined): string | undefined {
-  const limpio = valor?.trim().toLowerCase()
-  return limpio === '' ? undefined : limpio
-}
-
-/** Los nombres de entorno que prohíben el mock. */
-export const ENTORNOS_PROHIBIDOS: ReadonlySet<string> = new Set(['production', 'prod'])
-
 /** Construye el mock, o falla si el entorno lo prohíbe. */
 export function crearTraductorMock(opciones: OpcionesMock = {}): Traductor {
   const entorno = normalizarEntorno(opciones.entorno ?? entornoActual())
-  if (entorno !== undefined && ENTORNOS_PROHIBIDOS.has(entorno)) {
+  if (enProduccion(entorno)) {
     throw new ErrorTraduccion(
       'CV_TRAD_MOCK_EN_PRODUCCION',
       `el mock no se usa en producción (NODE_ENV=${entorno}); configura un proveedor real (CV-14)`,
