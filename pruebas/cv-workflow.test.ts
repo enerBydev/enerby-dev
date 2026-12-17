@@ -381,31 +381,83 @@ function problemasDeCache(documento: Mapa): Problema[] {
   const problemas: Problema[] = []
   const anotar = (regla: string, detalle: string) => problemas.push({ regla, detalle })
   const jobs = (documento.jobs ?? {}) as Record<string, Mapa>
+
+  // Sin restore-keys EN LA CACHÉ DE TECTONIC: restaurar una generación vieja es
+  // la caché corrupta que luego hay que purgar. Otras cachés (pnpm) no se tocan.
+  for (const paso of Object.values(jobs).flatMap((job) => (job.steps ?? []) as Mapa[])) {
+    const con = (paso.with ?? {}) as Mapa
+    if (String(con.path ?? '').includes('.cache/tectonic') && 'restore-keys' in con) {
+      anotar(
+        'cache',
+        'la caché de Tectonic tiene restore-keys: puede restaurar una generación vieja',
+      )
+    }
+  }
+
   for (const [nombre, job] of Object.entries(jobs)) {
     if (!invocaCompilacionCv(job)) continue
     const pasos = (job.steps ?? []) as Mapa[]
-    const cache = pasos.some(
-      (paso) =>
-        String(paso.uses ?? '').startsWith('actions/cache') &&
-        JSON.stringify(paso.with ?? {}).includes('.cache/tectonic'),
-    )
-    if (!cache) anotar('cache', `«${nombre}» compila el CV sin actions/cache sobre .cache/tectonic`)
-    const prefetch = pasos
-      .map((paso) => String(paso.run ?? ''))
-      .find((run) => /just\s+cv-prefetch\b/.test(run))
-    if (!prefetch) {
-      const viejo = pasos.some((paso) => /just\s+cv-hola\s+--prefetch/.test(String(paso.run ?? '')))
-      anotar(
-        'cache',
-        `«${nombre}» compila el CV sin «just cv-prefetch»` +
-          (viejo ? ': cv-hola no cubre todos los documentos reales' : ''),
-      )
-    } else if (!/just\s+cv-cache\b/.test(prefetch)) {
-      anotar(
-        'cache',
-        `«${nombre}» prefetcha sin comprobar la marca de caché completa (cv-cache): una caché parcial no se repara`,
-      )
+    const indice = (predicado: (paso: Mapa) => boolean): number => pasos.findIndex(predicado)
+
+    const restore = indice((paso) => String(paso.uses ?? '').startsWith('actions/cache/restore'))
+    if (restore < 0) {
+      anotar('cache', `«${nombre}» compila el CV sin actions/cache/restore`)
+    } else {
+      const con = (pasos[restore]?.with ?? {}) as Mapa
+      if (!String(con.path ?? '').includes('.cache/tectonic')) {
+        anotar('cache', `«${nombre}»: el restore no apunta a .cache/tectonic`)
+      }
+      if (!String(con.key ?? '').includes('steps.bundle.outputs.digest')) {
+        anotar('cache', `«${nombre}»: la clave no lleva el digest del bundle del lock`)
+      }
     }
+
+    const reparar = indice((paso) => /just\s+cv-cache-reparar\b/.test(String(paso.run ?? '')))
+    if (reparar < 0) {
+      anotar('cache', `«${nombre}» compila el CV sin «just cv-cache-reparar»`)
+    }
+
+    const guardar = indice((paso) => String(paso.uses ?? '').startsWith('actions/cache/save'))
+    if (guardar < 0) {
+      anotar('cache', `«${nombre}» no guarda la caché con actions/cache/save`)
+    } else {
+      const paso = pasos[guardar] ?? {}
+      const con = (paso.with ?? {}) as Mapa
+      if (!String(con.key ?? '').includes('steps.bundle.outputs.digest')) {
+        anotar('cache', `«${nombre}»: el save no usa la misma clave con digest`)
+      }
+      if (!/cache-hit/.test(String(paso.if ?? ''))) {
+        anotar('cache', `«${nombre}» guarda la caché sin condicionarla a cache-hit`)
+      }
+      if (reparar >= 0 && guardar < reparar) {
+        anotar('cache', `«${nombre}» guarda la caché ANTES de repararla`)
+      }
+    }
+  }
+  return problemas
+}
+
+/**
+ * El job `recorrido` de ci.yml no puede volver a depender de Tectonic ni del
+ * gate del CV: eso encadenó cuatro incidentes de caché en el PR #80. Levanta
+ * navegadores y corre `just recorrido-servido`, nada más.
+ */
+function problemasDeRecorrido(documento: Mapa): Problema[] {
+  const problemas: Problema[] = []
+  const anotar = (detalle: string) => problemas.push({ regla: 'recorrido', detalle })
+  const job = ((documento.jobs ?? {}) as Record<string, Mapa>).recorrido
+  if (!job) return [{ regla: 'recorrido', detalle: 'falta el job recorrido' }]
+  const texto = guionesDelJob(job).join('\n')
+  if (!/just\s+recorrido-servido\b/.test(texto)) {
+    anotar('no ejecuta just recorrido-servido')
+  }
+  if (/just\s+(?:antes-de-subir|cv-verificar|cv-pdf|cv-prefetch|cv-cache|cv-hola)\b/.test(texto)) {
+    anotar('vuelve a invocar el gate del CV (Tectonic)')
+  }
+  if (
+    ((job.steps ?? []) as Mapa[]).some((paso) => JSON.stringify(paso).includes('.cache/tectonic'))
+  ) {
+    anotar('vuelve a cachear Tectonic')
   }
   return problemas
 }
@@ -728,11 +780,14 @@ describe('el workflow del CV verifica en PR y regenera a mano sin escribir main'
     assert.match(guiones, /just cv-verificar/, 'el PR no corre just cv-verificar')
   })
 
-  it('todo job que compila el CV prepara Tectonic (caché y prefetch condicional)', () => {
-    // También el job `recorrido` de ci.yml, que corre antes-de-subir: el PR #80
-    // falló ahí por no tener caché del bundle.
+  it('todo job que compila el CV restaura por clave exacta, repara y guarda condicionado', () => {
     assert.deepEqual(problemasDeCache(documento), [])
-    assert.deepEqual(problemasDeCache(analizarYaml(leer('.github/workflows/ci.yml'))), [])
+  })
+
+  it('el job recorrido de ci.yml no depende de Tectonic ni del gate del CV', () => {
+    // El PR #80 encadenó cuatro incidentes de caché por duplicar ahí la
+    // compilación LaTeX: el CV ya tiene su workflow (cv.yml).
+    assert.deepEqual(problemasDeRecorrido(analizarYaml(leer('.github/workflows/ci.yml'))), [])
   })
 
   it('el timeout de un paso nunca supera el del job que lo contiene', () => {
@@ -970,23 +1025,38 @@ describe('las guardas se ponen rojas con las mutaciones que vigilan', () => {
     mutar((texto) => texto.replaceAll('          path: .cache/tectonic\n', ''), 'cache')
   })
 
-  it('detecta quitar el prefetch del bundle', () => {
+  it('detecta quitar la reparación de la caché', () => {
     mutar(
-      (texto) => texto.replaceAll('nix develop -c just cv-prefetch', 'echo sin-prefetch'),
-      'cache',
-    )
-  })
-
-  it('detecta volver a mirar solo el directorio de caché, sin la marca', () => {
-    mutar(
-      (texto) =>
-        texto.replaceAll('nix develop -c just cv-cache', '[[ -d .cache/tectonic/bundles/hashes ]]'),
+      (texto) => texto.replaceAll('nix develop -c just cv-cache-reparar', 'echo sin-reparar'),
       'cache',
     )
   })
 
   it('detecta volver al prefetch mínimo de cv-hola', () => {
-    mutar((texto) => texto.replaceAll('just cv-prefetch', 'just cv-hola --prefetch'), 'cache')
+    mutar((texto) => texto.replaceAll('just cv-cache-reparar', 'just cv-hola --prefetch'), 'cache')
+  })
+
+  it('detecta reintroducir restore-keys', () => {
+    mutar(
+      (texto) =>
+        texto.replace(
+          '          key: tectonic-',
+          '          restore-keys: tectonic-\n          key: tectonic-',
+        ),
+      'cache',
+    )
+  })
+
+  it('detecta una clave sin el digest del bundle', () => {
+    mutar((texto) => texto.replaceAll('${{ steps.bundle.outputs.digest }}', 'b2'), 'cache')
+  })
+
+  it('detecta guardar la caché sin condicionarla a cache-hit', () => {
+    mutar(
+      (texto) =>
+        texto.replaceAll("        if: steps.cache-tectonic.outputs.cache-hit != 'true'\n", ''),
+      'cache',
+    )
   })
 
   it('detecta compilar el CV en un job sin caché', () => {
@@ -998,6 +1068,26 @@ describe('las guardas se ponen rojas con las mutaciones que vigilan', () => {
         ),
       'cache',
     )
+  })
+
+  it('detecta volver a meter el gate del CV en el job recorrido', () => {
+    const ci = leer('.github/workflows/ci.yml')
+    const mutado = ci.replace(
+      'nix develop -c just recorrido-servido',
+      'nix develop -c just antes-de-subir',
+    )
+    assert.notEqual(mutado, ci, 'la mutación no cambió nada')
+    assert.ok(problemasDeRecorrido(analizarYaml(mutado)).length > 0, 'la guarda no lo detectó')
+  })
+
+  it('detecta volver a cachear Tectonic en el job recorrido', () => {
+    const ci = leer('.github/workflows/ci.yml')
+    const mutado = ci.replace(
+      '      - run: nix develop -c just recorrido-servido',
+      '      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4\n        with:\n          path: .cache/tectonic\n          key: x\n      - run: nix develop -c just recorrido-servido',
+    )
+    assert.notEqual(mutado, ci, 'la mutación no cambió nada')
+    assert.ok(problemasDeRecorrido(analizarYaml(mutado)).length > 0, 'la guarda no lo detectó')
   })
 
   it('detecta un timeout de paso inalcanzable por el del job', () => {

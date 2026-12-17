@@ -456,7 +456,34 @@ cv-cache:
       echo "cv-cache: incompleta (marca «${actual:-ninguna}», lock «$esperado»): ejecuta «just cv-prefetch»" >&2
       exit 1
     fi
-    echo "cv-cache: completa ($esperado)"
+    # La marca dice que cv-prefetch terminó; la sonda dice que la caché
+    # RESTAURADA todavía compila. Un formato truncado conserva la marca, y sin
+    # esto el fallo aparecería críptico en el gate que compila.
+    sonda="$(mktemp -d)"
+    trap 'rm -rf "$sonda"' EXIT
+    printf '\\documentclass[10pt,a4paper]{article}\n\\begin{document}ok\n\\end{document}\n' > "$sonda/sonda.tex"
+    if ! XDG_CACHE_HOME="$PWD/.cache" tectonic --only-cached "$sonda/sonda.tex" >/dev/null 2>&1; then
+      echo "cv-cache: la marca coincide pero el bundle no compila (caché corrupta): ejecuta «just cv-prefetch»" >&2
+      exit 1
+    fi
+    echo "cv-cache: completa y compila ($esperado)"
+# Repara la caché de Tectonic si la marca no coincide con el lock: PURGA la
+# caché entera (una caché corrupta o parcial no se reutiliza: restaurarla otra
+# vez es el bucle del PR #80) y prefetcha; al final exige la marca.
+#
+# Es lo que ejecutan los jobs que compilan, después de actions/cache/restore y
+# antes de actions/cache/save: guardar solo lo que esta receta deja completo.
+cv-cache-reparar:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if just cv-cache; then
+      echo "cv-cache-reparar: caché completa, no se toca"
+      exit 0
+    fi
+    echo "cv-cache-reparar: caché incompleta o corrupta; se purga y se prefetcha" >&2
+    rm -rf .cache/tectonic
+    just cv-prefetch
+    just cv-cache
 
 # Traduce ES→EN con el pipeline incremental (CV-15) o genera un borrador.
 #
@@ -523,15 +550,30 @@ cableado: build
 # para cada commit y obligatorio antes de subir un cambio del CV. Si la caché de
 # Tectonic falta, FALLA nombrando el comando que la llena; no se salta en
 # silencio.
-antes-de-subir: ci cableado cv-verificar
+antes-de-subir: ci cableado cv-verificar recorrido-servido
+
+# Sirve dist/ en :8099 y corre el recorrido (dos motores reales).
+#
+# Separado de `antes-de-subir` para que ci.yml pueda ejecutar SOLO esto: sin
+# Tectonic, sin CV y sin el resto del gate, que ya corre en sus propios jobs.
+recorrido-servido: instalar build
     #!/usr/bin/env bash
     set -euo pipefail
-    fuser -k 8099/tcp 2>/dev/null || true
+    liberar() {
+      if fuser -k 8099/tcp 2>/dev/null; then
+        echo "recorrido-servido: puerto 8099 liberado" >&2
+      fi
+    }
+    liberar
     (cd dist && python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1) &
     servidor=$!
     # Se libera el puerto pase lo que pase: un servidor zombi en 8099 hace que el
     # siguiente recorrido mida el build ANTERIOR y dé un verde que no significa nada.
-    trap 'kill $servidor 2>/dev/null || true; fuser -k 8099/tcp 2>/dev/null || true' EXIT
+    cerrar() {
+      if kill "$servidor" 2>/dev/null; then :; fi
+      liberar
+    }
+    trap cerrar EXIT
     sleep 1
     just recorrido
 

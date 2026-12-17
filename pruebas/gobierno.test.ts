@@ -180,10 +180,86 @@ describe('cv-prefetch: dos fases y marca de caché', () => {
     assert.ok(problemasDePrefetch(mutado).some((problema) => problema.includes('bootstrap')))
   })
 
+  it('recorrido-servido se basta solo: instala, construye, sirve y recorre', () => {
+    // El job `recorrido` de ci.yml ya no pasa por `ci`: sin `instalar` no hay
+    // node_modules para el build.
+    const justfile = leer('justfile')
+    assert.match(justfile, /^recorrido-servido: instalar build$/m)
+    assert.match(justfile, /^ {4}just recorrido$/m)
+  })
+
   it('quitar la marca COMPLETO se pone rojo', () => {
     const mutado = justfile.replaceAll('COMPLETO', 'PARCIAL')
     assert.notEqual(mutado, justfile)
     assert.ok(problemasDePrefetch(mutado).some((problema) => problema.includes('marca')))
+  })
+})
+
+/**
+ * La reparación de caché (`cv-cache-reparar`): si la marca no coincide, PURGA
+ * la caché entera antes de prefetchear (reutilizar una corrupta es el bucle del
+ * PR #80) y vuelve a exigir la marca al final. Sin `|| true`.
+ */
+function problemasDeReparacion(justfile: string): string[] {
+  const problemas: string[] = []
+  const lineas = lineasDeReceta(justfile, 'cv-cache-reparar')
+  const texto = lineas.join('\n')
+  const purga = lineas.findIndex((linea) => linea.includes('rm -rf .cache/tectonic'))
+  const prefetch = lineas.findIndex((linea) => /just\s+cv-prefetch\b/.test(linea))
+  if (purga < 0) problemas.push('no purga la caché (.cache/tectonic)')
+  if (prefetch < 0) problemas.push('no ejecuta cv-prefetch')
+  if (purga >= 0 && prefetch >= 0 && purga > prefetch) problemas.push('purga DESPUÉS del prefetch')
+  const cacheFinal = lineas.findIndex((linea, i) => i > prefetch && /just\s+cv-cache\b/.test(linea))
+  if (cacheFinal < 0) problemas.push('no vuelve a exigir la marca (cv-cache) tras el prefetch')
+  if (/\|\|\s*true/.test(texto)) problemas.push('usa || true')
+  return problemas
+}
+/** `cv-cache` no se queda en la marca: compila una sonda con --only-cached. */
+function problemasDeSonda(justfile: string): string[] {
+  const texto = lineasDeReceta(justfile, 'cv-cache').join('\n')
+  return /tectonic\s+--only-cached/.test(texto)
+    ? []
+    : ['cv-cache no compila una sonda --only-cached: una caché corrupta con marca pasaría']
+}
+
+describe('cv-cache-reparar: purga antes de prefetch y marca al final', () => {
+  const justfile = leer('justfile')
+
+  it('está entera', () => {
+    assert.deepEqual(problemasDeReparacion(justfile), [])
+    assert.deepEqual(problemasDeSonda(justfile), [])
+  })
+
+  it('quitar la sonda de compilación se pone rojo', () => {
+    const mutado = justfile.replace(
+      'tectonic --only-cached "$sonda/sonda.tex"',
+      'true "$sonda/sonda.tex"',
+    )
+    assert.notEqual(mutado, justfile)
+    assert.ok(problemasDeSonda(mutado).length > 0)
+  })
+
+  it('quitar la purga se pone rojo', () => {
+    const mutado = justfile.replace(/^\s+rm -rf \.cache\/tectonic$/m, '')
+    assert.notEqual(mutado, justfile)
+    assert.ok(problemasDeReparacion(mutado).some((p) => p.includes('purga')))
+  })
+
+  it('quitar la comprobación final de la marca se pone rojo', () => {
+    const mutado = justfile.replace(
+      /(cv-cache-reparar:[\s\S]*?just cv-prefetch\n)\s+just cv-cache\n/,
+      '$1',
+    )
+    assert.notEqual(mutado, justfile)
+    assert.ok(problemasDeReparacion(mutado).some((p) => p.includes('marca')))
+  })
+
+  it('mover la purga después del prefetch se pone rojo', () => {
+    const mutado = justfile
+      .replace(/^\s+rm -rf \.cache\/tectonic$/m, '')
+      .replace('    just cv-prefetch', '    just cv-prefetch\n    rm -rf .cache/tectonic')
+    assert.notEqual(mutado, justfile)
+    assert.ok(problemasDeReparacion(mutado).some((p) => p.includes('DESPUÉS')))
   })
 })
 

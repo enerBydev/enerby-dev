@@ -109,11 +109,24 @@ jobs:
         with:
           persist-credentials: false
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      # La clave lleva el digest REAL del bundle que declara el lock: flake.lock
+      # cubre el binario de Tectonic, no el bundle remoto. Sin `restore-keys`:
+      # restaurar una generación vieja es justo la caché corrupta que se purga.
+      - name: Leer el digest del bundle que declara el lock
+        id: bundle
+        run: |
+          digest="$(node -e 'const l=require("./content/cv/lock.json"); process.stdout.write(String(l.pdf?.entorno?.bundleDigest ?? ""))')"
+          if [[ -z "$digest" ]]; then
+            echo "el lock no declara bundleDigest: ejecuta «just cv-lock»" >&2
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Restaurar la caché de Tectonic (clave exacta)
+        id: cache-tectonic
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .cache/tectonic
-          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-b2 # generación del bundle: b2 invalida la caché parcial de b1
-          restore-keys: tectonic-${{ runner.os }}-
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-${{ steps.bundle.outputs.digest }}-b2
       - name: Toolchain del flake
         run: nix develop -c just cv-toolchain
       - name: Generar y validar el TeX (ES y EN)
@@ -123,13 +136,17 @@ jobs:
       # El prefetch SOLO llena la caché del bundle: la compilación verificada de
       # abajo corre sin él (--only-cached) y sigue siendo la que decide. Si el
       # prefetch se comiera el fallo del PDF, este job sería un verde falso.
-      - name: Preparar el bundle de Tectonic (solo si la caché no lo tiene)
-        run: |
-          if nix develop -c just cv-cache; then
-            echo "caché completa: no se prefetcha"
-          else
-            nix develop -c just cv-prefetch
-          fi
+      # Si la marca no coincide, se PURGA la caché (no se reintenta con una
+      # corrupta) y se prefetcha; la receta exige la marca al final. El save va
+      # después y solo si esta receta pasó: nunca se guarda una caché parcial.
+      - name: Reparar la caché de Tectonic (purga si no está completa)
+        run: nix develop -c just cv-cache-reparar
+      - name: Guardar la caché de Tectonic (solo si está completa)
+        if: steps.cache-tectonic.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .cache/tectonic
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-${{ steps.bundle.outputs.digest }}-b2
       - name: Compilar el PDF (--untrusted, compilación doble)
         timeout-minutes: 25
         run: nix develop -c just cv-tex-pdf
@@ -176,23 +193,40 @@ jobs:
         with:
           persist-credentials: false
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      # La clave lleva el digest REAL del bundle que declara el lock: flake.lock
+      # cubre el binario de Tectonic, no el bundle remoto. Sin `restore-keys`:
+      # restaurar una generación vieja es justo la caché corrupta que se purga.
+      - name: Leer el digest del bundle que declara el lock
+        id: bundle
+        run: |
+          digest="$(node -e 'const l=require("./content/cv/lock.json"); process.stdout.write(String(l.pdf?.entorno?.bundleDigest ?? ""))')"
+          if [[ -z "$digest" ]]; then
+            echo "el lock no declara bundleDigest: ejecuta «just cv-lock»" >&2
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Restaurar la caché de Tectonic (clave exacta)
+        id: cache-tectonic
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .cache/tectonic
-          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-b2 # generación del bundle: b2 invalida la caché parcial de b1
-          restore-keys: tectonic-${{ runner.os }}-
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-${{ steps.bundle.outputs.digest }}-b2
       # Las pruebas del CV importan modules/cv-lock.ts, que importa nuxt/kit:
       # sin node_modules esa prueba no puede ni cargar. El gate de «ci» ya
       # instala antes de probar; este job también.
       - name: Instalar dependencias
         run: nix develop -c pnpm install --frozen-lockfile
-      - name: Preparar el bundle de Tectonic (solo si la caché no lo tiene)
-        run: |
-          if nix develop -c just cv-cache; then
-            echo "caché completa: no se prefetcha"
-          else
-            nix develop -c just cv-prefetch
-          fi
+      # Si la marca no coincide, se PURGA la caché (no se reintenta con una
+      # corrupta) y se prefetcha; la receta exige la marca al final. El save va
+      # después y solo si esta receta pasó: nunca se guarda una caché parcial.
+      - name: Reparar la caché de Tectonic (purga si no está completa)
+        run: nix develop -c just cv-cache-reparar
+      - name: Guardar la caché de Tectonic (solo si está completa)
+        if: steps.cache-tectonic.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .cache/tectonic
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-${{ steps.bundle.outputs.digest }}-b2
       # El gate completo en UN verbo, el mismo que se corre antes de subir:
       # tex ES/EN, compilación doble, ATS, lock y pruebas. Si el YAML repitiera
       # la lista de comandos, el local y el CI podrían medir cosas distintas.
@@ -310,11 +344,24 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      # La clave lleva el digest REAL del bundle que declara el lock: flake.lock
+      # cubre el binario de Tectonic, no el bundle remoto. Sin `restore-keys`:
+      # restaurar una generación vieja es justo la caché corrupta que se purga.
+      - name: Leer el digest del bundle que declara el lock
+        id: bundle
+        run: |
+          digest="$(node -e 'const l=require("./content/cv/lock.json"); process.stdout.write(String(l.pdf?.entorno?.bundleDigest ?? ""))')"
+          if [[ -z "$digest" ]]; then
+            echo "el lock no declara bundleDigest: ejecuta «just cv-lock»" >&2
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Restaurar la caché de Tectonic (clave exacta)
+        id: cache-tectonic
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .cache/tectonic
-          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-b2 # generación del bundle: b2 invalida la caché parcial de b1
-          restore-keys: tectonic-${{ runner.os }}-
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-${{ steps.bundle.outputs.digest }}-b2
       - name: Descargar el borrador EN
         if: inputs.traducir
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -328,13 +375,17 @@ jobs:
         run: |
           nix develop -c just cv-tex
           nix develop -c just cv-tex-en
-      - name: Preparar el bundle de Tectonic (solo si la caché no lo tiene)
-        run: |
-          if nix develop -c just cv-cache; then
-            echo "caché completa: no se prefetcha"
-          else
-            nix develop -c just cv-prefetch
-          fi
+      # Si la marca no coincide, se PURGA la caché (no se reintenta con una
+      # corrupta) y se prefetcha; la receta exige la marca al final. El save va
+      # después y solo si esta receta pasó: nunca se guarda una caché parcial.
+      - name: Reparar la caché de Tectonic (purga si no está completa)
+        run: nix develop -c just cv-cache-reparar
+      - name: Guardar la caché de Tectonic (solo si está completa)
+        if: steps.cache-tectonic.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .cache/tectonic
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-${{ steps.bundle.outputs.digest }}-b2
       - name: Compilar, verificar el lock y promover los PDF
         timeout-minutes: 40
         run: |

@@ -18,6 +18,8 @@ su resultado real. El detalle de cada verificador vive en su documento
 | `just cv-verificar` | `cv-tex`, `cv-tex-en`, `cv-pdf`, `cv-ats`, `cv-lock-verificar`, `cv-pruebas` | lint, tipos y build del sitio, mutaciones, corpus adversarial | antes de subir un cambio del CV y en el job de PR del workflow `cv.yml` |
 | `just cv-mutaciones` | la matriz completa, en copias temporales | nada del producto: mide que cada control pueda ponerse rojo | antes de integrar la campaña, a mano |
 | `just cv-prefetch` | bootstrap del índice si está vacío, precarga con red los documentos reales (CV, plantilla y corpus), los exige con `--only-cached` y escribe la marca `COMPLETO` | no es un gate del producto: prepara/repara la caché | lo llaman los workflows si `just cv-cache` dice que la marca falta o no coincide; a mano para repararla |
+| `just cv-cache-reparar` | si `cv-cache` falla, purga `.cache/tectonic` y prefetchea; al final exige la marca | no decide sobre el producto | lo ejecutan los jobs que compilan, entre el restore y el save |
+| `just recorrido-servido` | sirve `dist/` en :8099 y corre el recorrido (dos motores) | no compila el CV ni necesita Tectonic | job `recorrido` de `ci.yml`; local desde `antes-de-subir` |
 
 `antes-de-subir` es `ci cableado cv-verificar`: el gate barato primero y el
 completo después. `cv-verificar` **no** está dentro de `ci` a propósito: compila
@@ -48,10 +50,12 @@ Máquina: Pop!_OS 22.04 (Linux x86_64), `nix develop` del flake, 17/12/2026.
 Toolchain del flake: node 22.23.2, Tectonic 0.17.0, qpdf 12.3.2, mupdf 1.27.2,
 poppler 26.06.0, actionlint 1.7.12, biome 2.5.9.
 
-La caché del bundle de Tectonic se sembró en `.cache/tectonic` desde la caché de
-la máquina (`~/.cache/tectonic`), **sin red**: no se descargó el bundle en esta
-sesión. Tectonic corre con `--only-cached`; si la caché falta, el gate falla y
-lo dice, no se declara verde.
+La caché del bundle de Tectonic del árbol de trabajo se sembró desde la caché
+de la máquina (`~/.cache/tectonic`), sin red. En el rediseño de esta ronda sí se
+midió con red real (una copia descargó el bundle para demostrar la recuperación
+de una caché corrupta) y sin red simulada (proxy sin salida). Tectonic corre con
+`--only-cached`; si la caché falta, el gate falla y lo dice, no se declara
+verde.
 
 Los tiempos son de pared e incluyen el arranque de `nix develop` (~2–3 s)
 donde se usó; la primera invocación de una sesión es más lenta (arranque en
@@ -60,21 +64,24 @@ orden de magnitud, no de promesa.
 
 | Comando | Resultado | Duración |
 | --- | --- | --- |
-| `just ci` | exit 0 (audit advisory: CVEs avisan, no tumban) | 3m29s–4m12s (cuatro corridas) |
-| `just cv-verificar` | exit 0 · 341 pruebas, 0 fallos | 2m00s (caliente) · 2m57s (primer run) |
+| `just ci` | exit 0 (audit advisory: CVEs avisan, no tumban) | 3m29s–4m12s (cinco corridas) |
+| `just cv-verificar` | exit 0 · 346 pruebas, 0 fallos | 2m22s (caliente) · 2m57s (primer run) |
 | `just cv-tex` | exit 0 · golden OK | 5,1s |
 | `just cv-tex-en` | exit 0 · golden OK | 4,0s |
 | `just cv-pdf` | exit 0 · dos compilaciones idénticas · sin cambios | 44,4s |
 | `just cv-ats --sin-html` | exit 0 · `CV-ATS: todo en orden` | 7,5s |
 | `just cv-lock-verificar` | exit 0 · 17 entradas · bundle `6ffe0558…` | 4,8s |
-| `just cv-mutaciones` | exit 0 · 17/17 DETECTADAS · 0 NO EJECUTADAS | 1m24s–3m24s según carga |
+| `just cv-mutaciones` | exit 0 · 17/17 DETECTADAS · 0 NO EJECUTADAS | 1m24s–3m25s según carga |
 | `actionlint .github/workflows/cv.yml .github/workflows/ci.yml` | exit 0 | 20,4s |
 | `just cv-prefetch` (caché ya completa, sin red) | exit 0 · los tres documentos compilan con `--only-cached` | 4m04s |
 | `just cv-prefetch` (copia SIN `.cache`, con red) | exit 0 · bootstrap + prefetch + verificación; después `cv-cache` dice completa | 2m52s |
+| `just cv-cache-reparar` (copia con caché corrupta, con red) | exit 0 · purga + prefetch + marca; `cv-cache` queda completa | 4m58s |
+| `just cv-cache-reparar` (sin red, proxy sin salida) | 101 · «this bundle isn't cached, and we couldn't get it from the internet» | rápido |
+| `just recorrido-servido` (incluye instalar y build) | exit 0 · `RECORRIDO: TODO OK` | 4m57s |
 | `git diff --check` | exit 0 | 0,01s |
 
-El desglose interno de `cv-verificar` (341 pruebas) lo resume el runner:
-62,6 s de pruebas, más la compilación TeX/PDF, ATS y lock.
+El desglose interno de `cv-verificar` (346 pruebas) lo resume el runner:
+63,1 s de pruebas, más la compilación TeX/PDF, ATS y lock.
 
 ## 3 · La matriz de mutaciones
 
@@ -103,23 +110,23 @@ Resultado real del 17/12/2026 (informe completo en
 
 | Mutación | Defecto simulado | Gate | Control | Mutada | Veredicto |
 | --- | --- | --- | --- | --- | --- |
-| `tex-escape` | una llave de dato deja de escaparse | `pruebas/cv-tex.test.ts` | 6.6s | 6.0s | DETECTADA |
-| `url-javascript` | `javascript:` entra en la lista blanca de URI | `pruebas/cv-tex.test.ts` | 6.6s | 3.4s | DETECTADA |
-| `texto-blanco` | el umbral de casi-blanco se desactiva | `pruebas/cv-ats.test.ts` | 13.6s | 12.7s | DETECTADA |
-| `fuente-sin-embeber` | el ATS deja de exigir fuentes embebidas | `pruebas/cv-ats.test.ts` | 13.6s | 16.9s | DETECTADA |
-| `seccion-desordenada` | el ATS deja de mirar el orden de secciones | `pruebas/cv-ats.test.ts` | 13.6s | 19.7s | DETECTADA |
-| `telefono-html` | el teléfono puede colarse en el HTML indexable | `pruebas/cv-ats.test.ts` | 13.6s | 17.1s | DETECTADA |
-| `telefono-ausente-pdf` | el teléfono deja de comprobarse en el PDF | `pruebas/cv-ats.test.ts` | 13.6s | 12.7s | DETECTADA |
-| `lock-manipulado` | un hash del lock no corresponde con el EN | `verificacion/cv-datos.ts verificar` | 0.5s | 0.5s | DETECTADA |
-| `traduccion-devuelve-es` | se desactiva el rechazo del ES como traducción | `pruebas/cv-traduccion-proveedor.test.ts` | 2.5s | 2.2s | DETECTADA |
-| `placeholder-perdido` | los tokens invariantes dejan de compararse | `pruebas/cv-traduccion-pipeline.test.ts` | 26.2s | 32.8s | DETECTADA |
-| `politica-sin-clasificar` | una hoja se queda sin entrada en la política | `pruebas/cv-traduccion-pipeline.test.ts` | 26.2s | 11.5s | DETECTADA |
-| `workflow-push-main` | el push de la regeneración apunta a `main` | `pruebas/cv-workflow.test.ts` | 1.6s | 2.1s | DETECTADA |
-| `workflow-contents-write-pr` | un job de PR pide `contents: write` | `pruebas/cv-workflow.test.ts` | 1.6s | 2.0s | DETECTADA |
-| `workflow-path-generado` | los paths vigilan una salida propia | `pruebas/cv-workflow.test.ts` | 1.6s | 1.6s | DETECTADA |
-| `workflow-gh-pr-edit-main` | la PR se reapunta a `main` tras crearse | `pruebas/cv-workflow.test.ts` | 1.6s | 2.8s | DETECTADA |
-| `workflow-reusable` | un job delega en un workflow reutilizable | `pruebas/cv-workflow.test.ts` | 1.6s | 1.8s | DETECTADA |
-| `panel-acepta-en` | la pestaña EN vuelve a tener un control de escritura | `pruebas/panel-en.test.ts` | 2.4s | 2.8s | DETECTADA |
+| `tex-escape` | una llave de dato deja de escaparse | `pruebas/cv-tex.test.ts` | 6.3s | 4.3s | DETECTADA |
+| `url-javascript` | `javascript:` entra en la lista blanca de URI | `pruebas/cv-tex.test.ts` | 6.3s | 5.0s | DETECTADA |
+| `texto-blanco` | el umbral de casi-blanco se desactiva | `pruebas/cv-ats.test.ts` | 18.7s | 15.6s | DETECTADA |
+| `fuente-sin-embeber` | el ATS deja de exigir fuentes embebidas | `pruebas/cv-ats.test.ts` | 18.7s | 22.5s | DETECTADA |
+| `seccion-desordenada` | el ATS deja de mirar el orden de secciones | `pruebas/cv-ats.test.ts` | 18.7s | 15.3s | DETECTADA |
+| `telefono-html` | el teléfono puede colarse en el HTML indexable | `pruebas/cv-ats.test.ts` | 18.7s | 8.0s | DETECTADA |
+| `telefono-ausente-pdf` | el teléfono deja de comprobarse en el PDF | `pruebas/cv-ats.test.ts` | 18.7s | 6.3s | DETECTADA |
+| `lock-manipulado` | un hash del lock no corresponde con el EN | `verificacion/cv-datos.ts verificar` | 0.2s | 0.3s | DETECTADA |
+| `traduccion-devuelve-es` | se desactiva el rechazo del ES como traducción | `pruebas/cv-traduccion-proveedor.test.ts` | 1.4s | 1.1s | DETECTADA |
+| `placeholder-perdido` | los tokens invariantes dejan de compararse | `pruebas/cv-traduccion-pipeline.test.ts` | 17.0s | 15.2s | DETECTADA |
+| `politica-sin-clasificar` | una hoja se queda sin entrada en la política | `pruebas/cv-traduccion-pipeline.test.ts` | 17.0s | 11.7s | DETECTADA |
+| `workflow-push-main` | el push de la regeneración apunta a `main` | `pruebas/cv-workflow.test.ts` | 2.4s | 3.8s | DETECTADA |
+| `workflow-contents-write-pr` | un job de PR pide `contents: write` | `pruebas/cv-workflow.test.ts` | 2.4s | 3.4s | DETECTADA |
+| `workflow-path-generado` | los paths vigilan una salida propia | `pruebas/cv-workflow.test.ts` | 2.4s | 1.6s | DETECTADA |
+| `workflow-gh-pr-edit-main` | la PR se reapunta a `main` tras crearse | `pruebas/cv-workflow.test.ts` | 2.4s | 2.0s | DETECTADA |
+| `workflow-reusable` | un job delega en un workflow reutilizable | `pruebas/cv-workflow.test.ts` | 2.4s | 1.7s | DETECTADA |
+| `panel-acepta-en` | la pestaña EN vuelve a tener un control de escritura | `pruebas/panel-en.test.ts` | 2.8s | 3.2s | DETECTADA |
 
 **DETECTADAS 17/17 · NO EJECUTADAS 0 · NO DETECTADAS 0.**
 
@@ -154,6 +161,8 @@ comparten el mismo control de `cv-ats.test.ts`.
 | El runner remoto no tenía la caché de Tectonic y `cv-pdf` falló (PR #80) | `actions/cache` + prefetch condicional en cada job que compila (`cv.yml` y `recorrido` de `ci.yml`); guarda `cache` y mutaciones. Ver §5. |
 | El prefetch de `cv-hola` dejó una caché parcial y el corpus falló con un `LaTeX Error` críptico | `just cv-prefetch` precarga todos los documentos reales y verifica con `--only-cached`; el corpus distingue ausente/parcial/completa. Ver §5. |
 | `cv-prefetch` no arrancaba con la caché vacía (regresión) | Bootstrap con `cv-hola --prefetch` si el índice no tiene `.tar`; marca `COMPLETO` + `cv-cache` para reparar cachés parciales; guarda de dos fases. Ver §5. |
+| Una caché restaurada CORRUPTA se reutilizaba (formato truncado) | `cv-cache` sonda con `--only-cached`; `cv-cache-reparar` purga `.cache/tectonic` antes de prefetchear; `restore` exacto sin `restore-keys`; `save` solo tras reparar. Guardas y mutaciones. Ver §5. |
+| El job `recorrido` duplicaba el gate del CV y arrastraba Tectonic | `recorrido-servido` (solo sirve `dist/` y recorre); `ci.yml` ejecuta eso y nada más. Guarda `recorrido` con mutaciones. Ver §5. |
 | El job `verificar` declaraba 20 min con un paso de 40 | Job a 45 min; guarda `limites` (ningún paso puede superar a su job) y mutación. |
 
 ### CV-11 · ATS
@@ -252,6 +261,38 @@ Correcciones:
   prefetch real, verificación `--only-cached` y marca posterior. Quitar las
   verificaciones (o hacerlas con red) se pone rojo.
 
+### Cuarto incidente · rediseño: la caché deja de ser un parche
+
+La quinta ronda restauró una caché corrupta: `cv-cache` la vio incompleta,
+`cv-prefetch` la reutilizó y `cv-hola --prefetch` murió con «could not open
+format file latex». Cuarta corrección de la misma familia, así que se rediseña:
+
+- **El recorrido deja de compilar el CV.** `recorrido-servido` sirve `dist/` y
+  corre el recorrido; el job `recorrido` de `ci.yml` ejecuta SOLO eso, sin
+  Tectonic y sin `antes-de-subir`: el CV ya tiene `cv.yml` con el job
+  `verificar`. `antes-de-subir` conserva el recorrido para uso local.
+- **Restore exacto**: `actions/cache/restore` con clave
+  `tectonic-<os>-<hash flake.lock>-<bundleDigest del lock>-b2` y **sin**
+  `restore-keys`: no se restaura una generación vieja.
+- **Purga real**: si `cv-cache` falla, `cv-cache-reparar` borra
+  `.cache/tectonic` entero antes de `cv-prefetch`. Nunca se reintenta con la
+  caché corrupta.
+- **Sonda**: `cv-cache` no se fía solo de la marca: compila un documento mínimo
+  con `--only-cached`. Una marca que sobrevive a un formato truncado ya no pasa.
+- **Save condicionado**: `actions/cache/save` va después de `cv-cache-reparar`
+  y solo en un fallo de restauración (`cache-hit != 'true'`); nunca se guarda
+  una caché parcial, aunque el job posterior falle.
+- Guardas con mutación: sin `restore-keys`, clave con digest, save con
+  `cache-hit`, reparación antes del save, purga antes del prefetch, sonda
+  presente, y el job `recorrido` sin Tectonic ni gate del CV.
+
+Medido en COPIA (17/12/2026): con la caché corrupta (sin marca, formato
+truncado, `size10.clo` ausente), `cv-cache-reparar` sale 0 en 4m58s y deja
+`cv-cache` completa (con red). Sin red (proxy sin salida), sale 101 con «this
+bundle isn't cached, and we couldn't get it from the internet»: falla claro y
+no se declara verde. La recuperación se midió con la receta anterior a la
+sonda; la sonda se mide aparte (`cv-cache` en 7,9 s, exit 0).
+
 ## 6 · Límites
 
 - **La caché de Tectonic es de la máquina, no del repositorio.** Un clon limpio
@@ -276,16 +317,16 @@ Correcciones:
 ## 7 · Archivos
 
 ```
-justfile                                  recetas cv-verificar, cv-pruebas, cv-traducir, cv-revisar, cv-mutaciones; antes-de-subir
-.github/workflows/cv.yml                  paths web; job de PR ejecuta just cv-verificar; caché+Tectonic y timeouts
-.github/workflows/ci.yml                  job recorrido: caché de Tectonic y prefetch condicional antes de antes-de-subir
+justfile                                  cv-verificar, cv-pruebas, cv-traducir, cv-revisar, cv-mutaciones, cv-prefetch, cv-cache, cv-cache-reparar, recorrido-servido; antes-de-subir
+.github/workflows/cv.yml                  paths web; PR ejecuta just cv-verificar; caché restore/save exacta, reparación y timeouts
+.github/workflows/ci.yml                  job recorrido: solo recorrido-servido (sin Tectonic ni gate del CV)
 verificacion/cv-mutaciones.mjs             la matriz (declarativa, con control y veredicto)
 pruebas/cv-mutaciones.test.ts              la matriz no encoge en silencio
-pruebas/cv-workflow.test.ts                guardas: paths web, env global, RAMA, gh pr edit, reusable, caché y timeouts
+pruebas/cv-workflow.test.ts                guardas: paths web, env global, RAMA, gh pr edit, reusable, caché restore/save, recorrido y timeouts
 pruebas/cv-ats.test.ts                     transparencia (alfa) y límite de solape
 pruebas/cv-traduccion-proveedor.test.ts    los 13 bloques IPv4, IPv6 y mapeada
 pruebas/cv-tex-seguridad.test.ts           caché ausente/parcial/completa y modo prefetch del corpus
-pruebas/gobierno.test.ts                  estructura de cv-prefetch (bootstrap, dos fases, marca)
+pruebas/gobierno.test.ts                  cv-prefetch (bootstrap, dos fases, marca), cv-cache (sonda) y cv-cache-reparar
 pruebas/fixtures/cv-ats/pdf-sintetico.ts   ExtGState para el alfa
 docs/trabajo/cv-latex/GATES.md             este documento
 docs/trabajo/cv-latex/CV-11-ATS.md         límites (solape entre textos distintos)

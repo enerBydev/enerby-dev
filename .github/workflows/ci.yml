@@ -98,20 +98,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: DeterminateSystems/nix-installer-action@main
       - uses: DeterminateSystems/magic-nix-cache-action@main
-      # `antes-de-subir` incluye `cv-verificar`, que compila el CV con Tectonic en
-      # modo --only-cached: sin esta caché el runner no tiene el bundle y `cv-pdf`
-      # falla (pasó en el PR #80). La clave es la MISMA que la del workflow del CV,
-      # para que los dos compartan la caché de la rama.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: .cache/tectonic
-          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-b2 # generación del bundle: b2 invalida la caché parcial de b1
-          restore-keys: tectonic-${{ runner.os }}-
-      - name: Preparar el bundle de Tectonic (solo si la caché no lo tiene)
-        run: |
-          if nix develop -c just cv-cache; then
-            echo "caché completa: no se prefetcha"
-          else
-            nix develop -c just cv-prefetch
-          fi
-      - run: nix develop -c just antes-de-subir
+      # SOLO el recorrido contra el build servido. Nada de Tectonic y nada de
+      # `antes-de-subir`: el CV tiene su propio workflow (cv.yml) con el job
+      # `verificar`, y duplicar aquí la compilación LaTeX fue lo que encadenó
+      # cuatro incidentes de caché en el PR #80. Este job levanta navegadores.
+      - run: nix develop -c just recorrido-servido
