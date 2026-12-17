@@ -23,7 +23,15 @@ const raiz = new URL('../', import.meta.url)
 
 describe('la matriz de mutaciones del CV', () => {
   it('declara todas las mutaciones obligatorias del alcance', () => {
-    assert.ok(OBLIGATORIAS.length >= 15, 'el alcance de CV-18 exige al menos 15 mutaciones')
+    // El suelo no encoge: con 17 obligatorias, un suelo de 15 dejaba quitar DOS
+    // de AMBAS listas (mutaciones y obligatorias) sin que nada se pusiera rojo.
+    // Medido en CV-19: quitar «panel-acepta-en» de las dos listas seguía verde.
+    // Fijarlo al número actual convierte cualquier retirada en rojo; añadir una
+    // mutación nueva no lo baja.
+    assert.ok(
+      OBLIGATORIAS.length >= 17,
+      'el suelo de mutaciones obligatorias no puede encoger (hoy: 17)',
+    )
     const ids = new Set(MUTACIONES.map((m) => m.id))
     for (const id of OBLIGATORIAS) assert.ok(ids.has(id), `falta la mutación obligatoria «${id}»`)
   })
