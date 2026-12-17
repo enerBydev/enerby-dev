@@ -22,7 +22,7 @@ pudo ejecutar se dice en «Límites y coordinación» en vez de afirmarse.
 | `content/cv/glosario.json` | 33 términos de marca/tecnología que no se traducen |
 | `content/cv/traduccion.lock.json` | Sección `pipeline` sembrada (119 entradas humanas) junto a la vista heredada de CV-03 |
 | `verificacion/cv-traducir.mjs` | CLI: modo pipeline (`--dry-run`, `--check`, `--presupuesto`, `--revisar`) y modo borrador de CV-13 intacto |
-| `pruebas/cv-traduccion-pipeline.test.ts` | 68 pruebas del pipeline, del lock, de la política y del CLI |
+| `pruebas/cv-traduccion-pipeline.test.ts` | 72 pruebas del pipeline, del lock, de la política y del CLI |
 | `pruebas/cv-traduccion-proveedor.test.ts` | +6 URLs: los rangos IPv4 que faltaban (0/8, 100.64/10, 192.0.0/24) |
 | `app/cv/traduccion/tipos.ts` | Siete códigos de error nuevos del pipeline |
 | `app/cv/traduccion/unidades.ts` | `coincide` pasa a exportada (la política la reutiliza) |
@@ -150,9 +150,13 @@ planificar(es, en, lock, glosario, identidad)   ← decide, no llama, no escribe
   `hashEn` del lock y solo después por su ruta. Reordenar el ES o el EN no
   convierte una traducción vigente en una corrección humana falsa.
 - **El plan dice la verdad:** los cambios se miden hoja a hoja contra el EN real
-  (`diferenciasEn`), no contra lo que el plan creía. Tras reordenar solo el ES,
-  el contenido final es idéntico, así que se conserva el EN tal cual y el lock
-  no se reescribe: el CLI imprime «sin escrituras» y de verdad no escribe.
+  (`diferenciasEn`), no contra lo que el plan creía. `mismoContenido` compara
+  ESTRUCTURALMENTE: en cada lista se compara el multiconjunto de sus subárboles
+  canónicos. Un reordenamiento puro DENTRO de la misma lista conserva el EN tal
+  cual (y el lock no se reescribe): el CLI imprime «sin escrituras» y de verdad
+  no escribe. Pero un intercambio de hojas entre puestos, un movimiento entre
+  listas o un cambio de padre NO son «mismo contenido»: se reescriben y se
+  listan como cambios. Reordenar no es mover.
 - **Un texto EN que nadie reclama** es un error (`CV_TRAD_CONFLICTO`), salvo que
   sea una traducción conocida de la misma ruta lógica: o es el EN viejo de una
   unidad cambiada, o hay que reconciliar los archivos a mano. Nunca se pierde en
@@ -173,10 +177,12 @@ planificar(es, en, lock, glosario, identidad)   ← decide, no llama, no escribe
   deja temporales.
 - **Si no hay trabajo, no se escribe**: una corrida sin cambios no toca el EN ni
   el lock (probado con md5).
-- **El EN se monta desde el ES** (estructura y orden), con el texto decidido por
-  hoja. Una hoja que exista solo en EN es un error; una lista con distinto
-  número de elementos, también: con índices desplazados no se sabe qué EN
-  corresponde a qué ES.
+- **El EN se monta desde el ES** (estructura y orden) CUANDO se reescribe, con
+  el texto decidido por hoja. Una hoja que exista solo en EN es un error; una
+  lista con distinto número de elementos, también: con índices desplazados no
+  se sabe qué EN corresponde a qué ES. La excepción es el reordenamiento puro
+  dentro de una misma lista: ahí no hay reescritura y el EN conserva su orden
+  (puede no seguir al ES dentro de esa lista; es la deriva aceptada).
 - **El flujo autorizado de EN:** en modo pipeline el CLI escribe
   `content/cv/en.json` y el lock. `es.json` NO se escribe nunca, y el modo
   borrador (`--salida`) sigue sin poder escribir bajo `content/cv/`.
@@ -191,8 +197,8 @@ Toda traducción de MÁQUINA pasa, antes de escribirse, por
   URLs, correos, marcadores, código entre comillas e identificadores intactos;
 - sin caracteres bidi (U+061C, U+200E/F, U+202A–E, U+2066–9), sin controles
   C1 (U+0080–U+009F, NEL U+0085 incluido), sin DEL (U+007F), sin ZWSP
-  (U+200B), sin BOM (U+FEFF) ni marcadores del prompt (`<<<DATOS…`,
-  `<<<FIN_DATOS…`, NUL);
+  (U+200B), sin word joiner (U+2060), sin guion blando (U+00AD), sin BOM
+  (U+FEFF) ni marcadores del prompt (`<<<DATOS…`, `<<<FIN_DATOS…`, NUL);
 - longitud acotada: `min(2000, 3·len(ES) + 40)` caracteres;
 - todos los términos del glosario que el ES usa, conservados.
 
@@ -250,6 +256,7 @@ pipeline al gate es CV-18.
 | Presupuesto | Si no cabe, aborta ANTES de llamar; presupuesto negativo = error; con presupuesto suficiente traduce |
 | Validación | cifra, placeholder, URL y glosario perdidos → rechazo; bidi, C1/DEL/ZWSP/BOM, marcadores, vacío, ES disfrazado y longitud → rechazo; humano solo avisa; el **cableado** de `ejecutarPlan` valida la salida del proveedor (no solo la función suelta) |
 | Hojas neutras | entrada borrada, hash desfasado o EN editado → `requiereEscritura` y bloqueo de `--check` (los tres casos) |
+| Reordenar ≠ mover | intercambiar dos periodos entre puestos o mover una viñeta a otro puesto SÍ reescribe (y lo lista); intercambiar viñetas dentro de la misma lista o invertir blandas/idiomas conserva el EN tal cual |
 | Política | cubre el 100% de las hojas del ES (traducible 79 · revisar 39 · intacta 5 · estructura 1), hoja nueva = error, patrones únicos, opcionales clasificados |
 | Fechas | todo `periodo` es `revisar`; cambiarlo deja `pendiente` y 0 llamadas |
 | Lock | el real valida; clave/versión/estado/campo/hash malos = error nombrado |
@@ -266,8 +273,8 @@ un caso.
 
 | Comando | Exit | Resultado |
 |---|---|---|
-| `node --test --experimental-strip-types pruebas/**/*.test.ts` | 0 | 465 pruebas, 465 pasan, 0 fallan |
-| `nix develop --offline -c just ci` | 0 | 465/465 pruebas; lint, estilos, typecheck, secretos, build, teléfono y metadatos; audit es advisory |
+| `node --test --experimental-strip-types pruebas/**/*.test.ts` | 0 | 469 pruebas, 469 pasan, 0 fallan |
+| `nix develop --offline -c just ci` | 0 | 469/469 pruebas; lint, estilos, typecheck, secretos, build, teléfono y metadatos; audit es advisory |
 | `nix develop --offline -c pnpm exec vue-tsc --build --force` | 0 | sin errores |
 | `nix develop --offline -c biome check .` | 0 | sin errores (quedan avisos preexistentes de otros archivos) |
 | `git diff --check` | 0 | sin espacios sobrantes |
@@ -291,6 +298,8 @@ Cada mutación se aplicó a una copia desechable en `/tmp/opencode/cv15-mut-*`
 | G · sin validar al ejecutar | se quita la llamada a `validarTraduccionMaquina` de `ejecutarPlan` | **rojo**: «el cableado valida la salida del proveedor» (solo esa) |
 | H · sin rechazo de C1 | `tieneInvisibles` devuelve `false` | **rojo**: «rechaza controles C1, DEL, ZWSP y BOM» y su aviso humano |
 | I · sin paridad al sembrar | se quita `exigirParidadEstructural` de `sembrarLock` | **rojo**: hoja EN sobrante, lista más corta y lista más larga |
+| J · multiconjunto global | `mismoContenido` vuelve a contar textos en todo el documento | **rojo**: intercambio de periodos y movimiento de viñeta |
+| K · sin bloqueo de hoja neutra (regresión) | se desactiva el bloqueo de `intacta` | **rojo**: los tres casos de hoja neutra y el CLI |
 
 ## 11 · Límites y coordinación
 

@@ -594,8 +594,8 @@ describe('la validación de la salida de máquina', () => {
     )
   })
 
-  it('rechaza controles C1, DEL, ZWSP y BOM', () => {
-    for (const raro of ['\u0085', '\u007f', '\u200b', '\ufeff']) {
+  it('rechaza controles C1, DEL, ZWSP, word joiner, guion blando y BOM', () => {
+    for (const raro of ['\u0085', '\u007f', '\u200b', '\u2060', '\u00ad', '\ufeff']) {
       assert.throws(
         () => validarTraduccionMaquina(unidad('Hola mundo'), `Hello${raro} world`, glosario),
         esError('CV_TRAD_SALIDA_CARACTERES'),
@@ -604,8 +604,8 @@ describe('la validación de la salida de máquina', () => {
     }
   })
 
-  it('los avisos humanos también nombran C1, DEL, ZWSP y BOM', () => {
-    for (const raro of ['\u0085', '\u007f', '\u200b', '\ufeff']) {
+  it('los avisos humanos también nombran C1, DEL, ZWSP, word joiner, guion blando y BOM', () => {
+    for (const raro of ['\u0085', '\u007f', '\u200b', '\u2060', '\u00ad', '\ufeff']) {
       const avisos = avisosDeValorHumano('x', 'Hola', `Hello${raro}`, glosario)
       assert.ok(
         avisos.some((aviso) => aviso.includes('C1/DEL, ZWSP o BOM')),
@@ -753,6 +753,89 @@ describe('el lock del pipeline', () => {
     const mutado = clonar(lock)
     mutado.unidades[clave] = { ...entrada, hashEn: 'no-es-un-hash' }
     assert.throws(() => validarLockPipeline(mutado), esError('CV_TRAD_LOCK_INVALIDO'))
+  })
+})
+
+// ── Reordenar no es mover ────────────────────────────────────────────────
+
+describe('reordenar no es mover contenido', () => {
+  const ejecutar = async (es: CV, lock: LockPipeline) => {
+    const p = await plan(es, cvEn, lock)
+    const { traductor, llamadas } = traductorFalso()
+    const resultado = await ejecutarPlan({
+      plan: p,
+      es,
+      en: cvEn,
+      traductor,
+      presupuesto: 0,
+      glosario,
+      lock,
+    })
+    return { p, resultado, llamadas }
+  }
+
+  it('intercambiar dos periodos entre puestos SÍ reescribe (cambia el padre)', async () => {
+    const lock = await sembrarLock(cvEs, cvEn, glosario)
+    const es = clonar(cvEs)
+    const uno = presente(es.experiencia[0]).periodo
+    const dos = presente(es.experiencia[1]).periodo
+    presente(es.experiencia[0]).periodo = dos
+    presente(es.experiencia[1]).periodo = uno
+    const { p, resultado, llamadas } = await ejecutar(es, lock)
+    assert.equal(p.llamadas, 0)
+    assert.equal(llamadas.length, 0)
+    assert.equal(
+      presente(resultado.en.experiencia[0]).periodo,
+      presente(cvEn.experiencia[1]).periodo,
+    )
+    assert.equal(
+      presente(resultado.en.experiencia[1]).periodo,
+      presente(cvEn.experiencia[0]).periodo,
+    )
+    assert.equal(resultado.cambios.length, 2)
+  })
+
+  it('mover una viñeta de un puesto a otro SÍ reescribe', async () => {
+    const lock = await sembrarLock(cvEs, cvEn, glosario)
+    const es = clonar(cvEs)
+    const puesto0 = presente(es.experiencia[0])
+    const puesto1 = presente(es.experiencia[1])
+    const movida = presente(puesto0.puntos[3])
+    const movidaEn = presente(presente(cvEn.experiencia[0]).puntos[3])
+    puesto0.puntos.splice(3, 1)
+    puesto1.puntos.push(movida)
+    const { p, resultado, llamadas } = await ejecutar(es, lock)
+    assert.equal(p.llamadas, 0)
+    assert.equal(llamadas.length, 0)
+    assert.ok(presente(resultado.en.experiencia[1]).puntos.includes(movidaEn))
+    assert.ok(!presente(resultado.en.experiencia[0]).puntos.includes(movidaEn))
+    assert.ok(resultado.cambios.length > 0)
+  })
+
+  it('intercambiar viñetas DENTRO de la misma lista no reescribe (deriva de orden)', async () => {
+    const lock = await sembrarLock(cvEs, cvEn, glosario)
+    const es = clonar(cvEs)
+    const puntos = presente(es.experiencia[0]).puntos
+    const [a, b] = [presente(puntos[0]), presente(puntos[1])]
+    puntos[0] = b
+    puntos[1] = a
+    const { p, resultado } = await ejecutar(es, lock)
+    assert.equal(p.llamadas, 0)
+    // Un reorder puro dentro de la MISMA lista se conserva: el EN no se toca y
+    // su orden deja de seguir al ES dentro de esa lista. Es la deriva aceptada.
+    assert.deepEqual(resultado.en, cvEn)
+    assert.deepEqual(resultado.cambios, [])
+  })
+
+  it('un reorder puro dentro de una lista se conserva', async () => {
+    const lock = await sembrarLock(cvEs, cvEn, glosario)
+    const es = clonar(cvEs)
+    es.blandas.reverse()
+    es.idiomas.reverse()
+    const { p, resultado } = await ejecutar(es, lock)
+    assert.equal(p.llamadas, 0)
+    assert.deepEqual(resultado.en, cvEn)
+    assert.deepEqual(resultado.cambios, [])
   })
 })
 

@@ -274,25 +274,47 @@ export function hojasDeEn(en: unknown): HojaEn[] {
   return hojas
 }
 
-/** Multiconjunto de textos de un documento: cuántas veces aparece cada uno. */
-function textosDe(documento: unknown): Map<string, number> {
-  const cuenta = new Map<string, number>()
-  for (const hoja of hojasDeEn(documento)) {
-    cuenta.set(hoja.texto, (cuenta.get(hoja.texto) ?? 0) + 1)
+/**
+ * La forma canónica de un documento: las listas se ordenan (por su forma
+ * canónica serializada) y las claves de objeto también.
+ *
+ * ═══ POR QUÉ NO BASTA UN MULTICONJUNTO GLOBAL DE TEXTOS ═══
+ *
+ * Contar textos en todo el documento confunde «reordenar» con «mover»:
+ * intercambiar dos periodos entre puestos, o mover una viñeta de un puesto a
+ * otro, deja el mismo multiconjunto y sin embargo cambia qué texto pertenece a
+ * qué padre. Aquí la comparación es ESTRUCTURAL: en cada nodo lista se compara
+ * el multiconjunto de sus subárboles, así que un reorder puro DENTRO de la misma
+ * lista es igual, pero un intercambio entre puestos, un movimiento entre listas
+ * o un cambio de padre no lo es.
+ */
+function canonizar(valor: unknown): unknown {
+  if (Array.isArray(valor)) {
+    const elementos = valor.map(canonizar)
+    const claves = elementos.map((elemento) => JSON.stringify(elemento))
+    return elementos
+      .map((elemento, i) => ({ elemento, clave: claves[i] as string }))
+      .sort((a, b) => (a.clave < b.clave ? -1 : a.clave > b.clave ? 1 : 0))
+      .map(({ elemento }) => elemento)
   }
-  return cuenta
+  if (esObjeto(valor)) {
+    const salida: Record<string, unknown> = {}
+    for (const clave of Object.keys(valor).sort()) salida[clave] = canonizar(valor[clave])
+    return salida
+  }
+  return valor
 }
 
 /**
- * ¿Los dos documentos tienen el MISMO contenido, aunque las hojas estén en otro
- * orden? Es la vara para decidir si un reordenamiento merece reescribir el EN.
+ * ¿Los dos documentos tienen el MISMO contenido, salvo reordenar elementos
+ * dentro de una misma lista?
+ *
+ * Es la vara para decidir si un reordenamiento merece reescribir el EN. Lo que
+ * NO considera igual: una hoja que cambia de padre o de posición en otra lista,
+ * porque el subárbol de cada elemento cambia.
  */
 export function mismoContenido(a: unknown, b: unknown): boolean {
-  const uno = textosDe(a)
-  const dos = textosDe(b)
-  if (uno.size !== dos.size) return false
-  for (const [texto, cuantas] of uno) if (dos.get(texto) !== cuantas) return false
-  return true
+  return JSON.stringify(canonizar(a)) === JSON.stringify(canonizar(b))
 }
 
 /** Los cambios REALES hoja a hoja entre dos documentos EN. */
@@ -768,10 +790,11 @@ export function tieneBidi(texto: string): boolean {
 /**
  * ¿Hay caracteres invisibles que no son texto del CV?
  *
- * Cubre lo que \u0060tieneControl\u0060 de CV-14 no ve: los controles C1
+ * Cubre lo que `tieneControl` de CV-14 no ve: los controles C1
  * (U+0080–U+009F, con NEL U+0085), DEL (U+007F), el espacio de ancho cero
- * (U+200B) y el BOM (U+FEFF). Un BOM o un ZWSP en medio de una frase es una
- * edición invisible: no se ve, no se puede revisar y cambia el texto.
+ * (U+200B), el word joiner (U+2060), el guion blando (U+00AD) y el BOM
+ * (U+FEFF). Cualquiera de ellos en medio de una frase es una edición
+ * invisible: no se ve, no se puede revisar y cambia el texto.
  *
  * No se rechazan ZWNJ/ZWJ (U+200C/U+200D): son ortografía legítima en otros
  * idiomas. Este CV es ES → EN, pero la validación no tiene por qué romper un
@@ -780,7 +803,8 @@ export function tieneBidi(texto: string): boolean {
 export function tieneInvisibles(texto: string): boolean {
   for (const caracter of texto) {
     const codigo = caracter.codePointAt(0) ?? 0
-    if (codigo === 0x7f || codigo === 0x200b || codigo === 0xfeff) return true
+    if (codigo === 0x7f || codigo === 0xad || codigo === 0xfeff) return true
+    if (codigo === 0x200b || codigo === 0x2060) return true
     if (codigo >= 0x80 && codigo <= 0x9f) return true
   }
   return false
