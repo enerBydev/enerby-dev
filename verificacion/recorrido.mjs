@@ -372,6 +372,11 @@ for (const nombreMotor of MOTORES) {
    */
   const QUIESCENCIA = Number(process.env.QUIESCENCIA ?? 600)
   const PLAZO_PAYLOADS = Number(process.env.PLAZO_PAYLOADS ?? 20000)
+  // Un fallo de ESPERA no siempre deja E7002 ni un payload roto: el fetch puede
+  // seguir en vuelo y la navegación ni llegar a abortarlo. Se cuenta aparte y se
+  // imprime en una línea propia para que el banco de fiabilidad no confunda
+  // «el arnés se desbordó» con «todo bien» solo porque no hubo error de consola.
+  let esperasFallidas = 0
   const esperarPayloads = async (etiqueta) => {
     const limite = Date.now() + PLAZO_PAYLOADS
     try {
@@ -417,6 +422,7 @@ for (const nombreMotor of MOTORES) {
       }
     } catch (e) {
       fallos++
+      esperasFallidas++
       const enVuelo = [...rastreo.enVuelo]
         .map((r) => r.url())
         .slice(0, 3)
@@ -1197,6 +1203,11 @@ for (const nombreMotor of MOTORES) {
   problemasPayload.slice(0, 4).forEach((p) => {
     console.log(`         payload: ${p.slice(0, 170)}`)
   })
+  // La marca que lee el banco de fiabilidad. Si falta, el banco la echa en falta
+  // y da la repetición por mala: una espera vencida no puede quedar en verde.
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'móvil: esperas'.padEnd(22)} ${esperasFallidas === 0 ? 'OK ' : 'MAL'} vencidas=${esperasFallidas}`,
+  )
 
   // La espera de arriba es también la de este cierre: entre ella y aquí no hay
   // ningún `await` que pueda dejar una petición nueva en vuelo desde la página,

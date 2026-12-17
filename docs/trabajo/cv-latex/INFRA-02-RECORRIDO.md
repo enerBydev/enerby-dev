@@ -59,6 +59,11 @@ El contador de la página se amplió a `/_nuxt/builds/` (meta y latest) y ahora
 registra los fetch rechazados o con HTTP ≥ 400 con su URL, para que un
 `NUXT_E7002` no llegue mudo.
 
+Y el recorrido imprime una marca propia, `móvil: esperas OK/MAL vencidas=N`, que
+el banco de fiabilidad EXIGE. Hacía falta porque un timeout de `esperarPayloads`
+imprime MAL pero puede no dejar ni E7002 ni payload roto: sin la marca, el banco
+daba la repetición por buena (falso verde demostrado por el evaluador).
+
 ### El prefetch NO se desactiva
 
 Se consideró desactivarlo solo en el arnés. Se descarta: el camino real del
@@ -75,60 +80,74 @@ observación.
 
 ```text
 payload-reps: http://127.0.0.1:8188 · carrera (retraso 1500 ms en /servicios/_payload.json) · 10 repetición(es) · firefox
-  OK  repetición 1/10 · exit 0 · E7002=0 · payloads rotos=0 · firefox  móvil OK  {"desborde":0,"opaco":true,"cubre":true,"alto":"844/844"} errores=0
-  OK  repetición 2/10 · exit 0 · E7002=0 · payloads rotos=0 · ...
-  OK  repetición 3/10 · exit 1 · E7002=0 · payloads rotos=0 · ...   ← rojo ajeno, no del payload
-  OK  repetición 4/10 · exit 0 · E7002=0 · payloads rotos=0 · ...
-  OK  repetición 5/10 · exit 0 · E7002=0 · payloads rotos=0 · ...
-  OK  repetición 6/10 · exit 1 · E7002=0 · payloads rotos=0 · ...   ← rojo ajeno, no del payload
-  OK  repetición 7/10 · exit 0 · E7002=0 · payloads rotos=0 · ...
-  OK  repetición 8/10 · exit 0 · E7002=0 · payloads rotos=0 · ...
-  OK  repetición 9/10 · exit 0 · E7002=0 · payloads rotos=0 · ...
-  OK  repetición 10/10 · exit 0 · E7002=0 · payloads rotos=0 · ...
+  OK  repetición 1/10  · exit 1 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · firefox  móvil OK  {"desborde":0,"opaco":true,"cubre":true,"alto":"844/844"} errores=0
+  OK  repetición 2/10  · exit 0 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...
+  OK  repetición 3/10  · exit 0 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...
+  OK  repetición 4/10  · exit 1 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...  ← rojo ajeno
+  OK  repetición 5/10  · exit 0 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...
+  OK  repetición 6/10  · exit 0 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...
+  OK  repetición 7/10  · exit 0 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...
+  OK  repetición 8/10  · exit 1 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...  ← rojo ajeno
+  OK  repetición 9/10  · exit 0 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...
+  OK  repetición 10/10 · exit 1 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...  ← rojo ajeno
 PAYLOAD-REPS: TODO OK (10/10)
 ```
 
-Las 10 con `móvil OK`, `E7002=0` y cero payloads rotos. Dos (3 y 6) tuvieron
-exit 1 por comprobaciones ajenas que miden esperas fijas de 600 ms bajo el
-retraso artificial; ninguna fue la línea `móvil` ni un payload. Eso no se
-oculta: el banco exige el VEREDICTO AFECTADO, y el recorrido entero sin retraso
-es otro gate (`just recorrido`).
+Las 10 con `móvil OK`, `E7002=0`, cero payloads rotos y cero esperas vencidas.
+Cuatro (1, 4, 8 y 10) tuvieron exit 1 por comprobaciones ajenas que miden esperas
+fijas de 600 ms bajo el retraso artificial; ninguna fue la línea `móvil` ni un
+payload. Eso no se oculta: el banco exige el VEREDICTO AFECTADO, y el recorrido
+entero sin retraso es otro gate (`just recorrido`).
 
 ### 4.2 Modo natural (sin retraso), Firefox, 10 repeticiones
 
 ```text
 payload-reps: http://127.0.0.1:8188 · natural (sin retraso) · 10 repetición(es) · firefox
-  OK  repetición 1/10  · exit 0 · E7002=0 · payloads rotos=0 · firefox  móvil OK  {...} errores=0
-  OK  repetición 2/10  · exit 0 · E7002=0 · payloads rotos=0 · firefox  móvil OK  {...} errores=0
-  OK  repetición 3/10  · exit 1 · E7002=0 · payloads rotos=0 · firefox  móvil OK  {...} errores=0
-  OK  repetición 4/10  · exit 0 · E7002=0 · payloads rotos=0 · firefox  móvil OK  {...} errores=0
-  OK  repetición 5/10  · exit 0 · E7002=0 · payloads rotos=0 · firefox  móvil OK  {...} errores=0
-  OK  repetición 6/10  · exit 1 · E7002=0 · payloads rotos=0 · firefox  móvil OK  {...} errores=0
-  OK  repetición 7/10  · exit 0 · E7002=0 · payloads rotos=0 · firefox  móvil OK  {...} errores=0
-  OK  repetición 8/10  · exit 0 · E7002=0 · payloads rotos=0 · firefox  móvil OK  {...} errores=0
-  OK  repetición 9/10  · exit 0 · E7002=0 · payloads rotos=0 · firefox  móvil OK  {...} errores=0
-  OK  repetición 10/10 · exit 1 · E7002=0 · payloads rotos=0 · firefox  móvil OK  {...} errores=0
+  OK  repetición 1/10  · exit 0 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · firefox  móvil OK  {...} errores=0
+  OK  repetición 2/10  · exit 0 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...
+  OK  repetición 3/10  · exit 0 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...
+  OK  repetición 4/10  · exit 0 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...
+  OK  repetición 5/10  · exit 0 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...
+  OK  repetición 6/10  · exit 0 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...
+  OK  repetición 7/10  · exit 0 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...
+  OK  repetición 8/10  · exit 0 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...
+  OK  repetición 9/10  · exit 0 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...
+  OK  repetición 10/10 · exit 1 · E7002=0 · payloads rotos=0 · esperas vencidas=0 · ...  ← rojo ajeno
 PAYLOAD-REPS: TODO OK (10/10)
 ```
 
-Otra vez 10 de 10 con el tramo afectado en verde. Tres repeticiones (3, 6 y 10)
-salieron con exit 1 por comprobaciones ajenas al tramo móvil (el flake de
-miniaturas bajo carga ya documentado en INFRA-01 es el candidato), sin E7002 ni
-payload roto. No se oculta: el banco mide el veredicto afectado, y el recorrido
-completo es el otro gate.
+Otra vez 10 de 10 con el tramo afectado en verde: cero E7002, cero payloads rotos,
+cero esperas vencidas. La repetición 10 salió con exit 1 por comprobaciones ajenas
+al tramo móvil, sin E7002 ni payload roto. No se oculta: el banco mide el
+veredicto afectado, y el recorrido completo es el otro gate.
 
 ### 4.3 Sensibilidad: la mutación que quita la espera TIENE que ponerse roja
 
 Sobre una COPIA de `recorrido.mjs` con `esperarPayloads` neutralizada
-(`MUTAR=sin-espera`), mismo retraso de 1,5 s:
+(`MUTAR=sin-espera`). Esta parte también se calibró midiendo, y el primer diseño
+NO funcionaba:
+
+- Retrasando `/servicios/_payload.json` 4 s (una ruta que solo se precarga):
+  **0/3 cazas**. El aborto se difería al cierre final, después del veredicto, y
+  la copia sin espera salía verde. Un «cazada a la primera» anterior era una
+  afirmación no medida: con una sola repetición no se puede decir nada de la tasa.
+- Retrasando `/cv/_payload.json` 3 s (una ruta que se navega y se abandona
+  enseguida): **3/3 cazas**, con E7002=3 y cuatro abortos
+  `NS_BINDING_ABORTED` del mismo payload:
 
 ```text
-payload-reps: http://127.0.0.1:8188 · mutación del arnés (espera quitada en una copia) · 3 repetición(es) · firefox
-  OK  mutación sin-espera cazada · repetición 1/3 · exit 1 · E7002=1 · payloads rotos=1 · firefox  móvil MAL {"desborde":0,"opaco":true,"cubre":true,"alto":"844/844"} errores=1
-PAYLOAD-REPS: mutación «sin-espera» cazada
+  OK  mutación sin-espera cazada · repetición 1/3 · exit 1 · E7002=3 · payloads rotos=4 · esperas vencidas=0 · firefox  móvil MAL {...} errores=3
+      payload: abortada (NS_BINDING_ABORTED): http://127.0.0.1:8188/cv/_payload.json?_b=...
+  OK  mutación sin-espera cazada · repetición 2/3 · ...
+  OK  mutación sin-espera cazada · repetición 3/3 · ...
+PAYLOAD-REPS: mutación «sin-espera» cazada (3/3, mínimo 2)
 ```
 
-Sin la espera, la carrera reaparece a la primera. Con ella, 10 de 10.
+Por eso la mutación usa por defecto `/cv/_payload.json` a 3 s y exige
+`MIN_CAZAS=2` (medido 3/3; el umbral se deja en 2 para no convertir la
+demostración en otro flake). La sensibilidad es, por tanto, la de la carrera
+amplificada: no es una prueba formal de que CUALQUIER eliminación de la espera se
+cace, es una demostración con umbral y medición.
 
 ### 4.4 Las mutaciones del servidor siguen tumbando `móvil`
 
@@ -174,6 +193,32 @@ RECORRIDO: TODO OK
 Dos ejecuciones del mismo código, una con el flake de miniaturas y otra sin él:
 eso es exactamente un rojo intermitente ajeno, y por eso se enseñan las dos.
 
+### 4.6 Control negativo: un timeout del arnés NO puede ser verde
+
+Con `PLAZO_PAYLOADS=500` (menor que el retraso de 1,5 s) la espera vence, el hijo
+sale 1 y E7002 sigue a 0:
+
+```text
+  OK  control plazo-corto en rojo · exit 1 · E7002=0 · payloads rotos=0 · esperas vencidas=1 · firefox  móvil OK {...} errores=0
+PAYLOAD-REPS: la espera vencida se marcó en rojo, como debe
+```
+
+Antes de la corrección, ese mismo escenario producía `OK repetición · exit 1 ·
+E7002=0 · payloads rotos=0 · móvil OK` y `PAYLOAD-REPS: TODO OK`: el falso verde
+que el evaluador demostró. Ahora el banco mira la marca `móvil: esperas`; si la
+línea falta (proceso muerto antes de imprimirla), también cuenta como rojo.
+
+### 4.7 Mutaciones del servidor: el criterio también se endureció
+
+Antes bastaba `exit ≠ 0` y «móvil MAL o payload roto», lo que podía contar un
+crash sin línea móvil como caza. Ahora se exige la línea `móvil` PRESENTE y en
+MAL, con evidencia de payload (roto o E7002). Resultado medido:
+
+```text
+MUTAR=404    OK mutación 404   · exit 1 · E7002=0 · payloads rotos=4 · esperas vencidas=0 · móvil MAL  {...} errores=0
+MUTAR=reset  OK mutación reset · exit 1 · E7002=3 · payloads rotos=4 · esperas vencidas=0 · móvil MAL  {...} errores=5
+```
+
 ## 5. Límite formal que queda, y por qué es aceptable
 
 No hay una garantía formal de que ningún callback futuro dispare un prefetch
@@ -183,12 +228,19 @@ después de la ventana. Lo que hace aceptable el mecanismo:
   el observer hace `unobserve` al primer aviso. Agotado el conjunto de enlaces
   visibles, no queda nada que pueda nacer solo; una navegación crea un documento
   nuevo y la siguiente espera vuelve a cubrirlo.
-- Si aun así naciera algo después de la ventana y una navegación lo abortara, el
-  `requestfailed` del rastreo o el E7002 de consola lo convierten en **rojo**, no
-  en falso verde. El peor caso del límite es un rojo intermitente, nunca un gate
-  que certifica algo que no miró.
-- La ventana de 600 ms es configurable (`QUIESCENCIA`) y la prueba de fiabilidad
-  mide su sensibilidad: con la espera quitada, el rojo reaparece.
+- La ventana de quiescencia es una HEURÍSTICA: entre la última comprobación y la
+  acción (navegar, pulsar, cerrar) hay milisegundos en los que el navegador
+  podría iniciar una petición. El bucle se reinicia si ve actividad DURANTE la
+  ventana, pero no puede demostrar que no habrá actividad después. Si ocurriera,
+  el aborto quedaría registrado (`requestfailed`) y el E7002 contado: el peor
+  caso del límite es un **rojo intermitente**, nunca un gate que certifica sin
+  mirar.
+- La sensibilidad del banco se mide con umbral, no se supone: la copia sin espera
+  se cazó 3 de 3 veces con `MIN_CAZAS=2` (y 0 de 3 con la calibración anterior,
+  que se descartó por eso).
+- La ventana de 600 ms es configurable (`QUIESCENCIA`) y el plazo también
+  (`PLAZO_PAYLOADS`); un plazo vencido ya no puede quedar verde (control
+  `MUTAR=plazo-corto`).
 
 ## 6. Comandos y resultados
 
@@ -210,10 +262,13 @@ PUERTO=8188 node verificacion/payload-reps.mjs              # PAYLOAD-REPS: TODO
 # banco de fiabilidad, modo natural (10 reps)
 DELAY=0 PUERTO=8188 node verificacion/payload-reps.mjs      # PAYLOAD-REPS: TODO OK (10/10), exit 0
 
-# la mutación del arnés TIENE que cazarse
-MUTAR=sin-espera PUERTO=8188 node verificacion/payload-reps.mjs   # cazada en 1/3, exit 0
+# la mutación del arnés TIENE que cazarse (mínimo 2 de 3)
+MUTAR=sin-espera PUERTO=8188 node verificacion/payload-reps.mjs   # 3/3 cazas, exit 0
 
-# las mutaciones del servidor TIENEN que tumbar móvil
+# control negativo: un timeout de la espera NO puede quedar verde
+MUTAR=plazo-corto PUERTO=8188 node verificacion/payload-reps.mjs  # espera vencida marcada roja, exit 0
+
+# las mutaciones del servidor TIENEN que tumbar móvil con evidencia de payload
 MUTAR=404   PUERTO=8188 node verificacion/payload-reps.mjs  # cazada, exit 0
 MUTAR=reset PUERTO=8188 node verificacion/payload-reps.mjs  # cazada, exit 0
 
