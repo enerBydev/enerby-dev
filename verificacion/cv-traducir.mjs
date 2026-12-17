@@ -41,10 +41,12 @@ import { basename, dirname, isAbsolute, relative, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { variablesDeEntorno } from '../app/cv/traduccion/entorno.ts'
 import { leerGlosario } from '../app/cv/traduccion/glosario.ts'
-import { crearTraductorMock, PROVEEDOR_MOCK } from '../app/cv/traduccion/mock.ts'
+import { crearTraductorMock, MODELO_MOCK, PROVEEDOR_MOCK } from '../app/cv/traduccion/mock.ts'
 import {
   crearTraductorOpenAICompatible,
+  leerModelo,
   PROVEEDOR_OPENAI_COMPATIBLE,
 } from '../app/cv/traduccion/openai-compatible.ts'
 import {
@@ -334,7 +336,20 @@ function leerLock(ruta) {
     throw new ErrorTraduccion('CV_TRAD_LOCK_INVALIDO', `«${ruta}» no es un objeto`)
   }
   if (documento.pipeline === undefined) return null
-  return validarLockPipeline(documento.pipeline)
+  return { pipeline: validarLockPipeline(documento.pipeline), documento }
+}
+
+/**
+ * La vista heredada que se va a escribir.
+ *
+ * Si el EN NO cambió, se conserva la que ya había: recomputarla desde un ES
+ * reordenado cambiaría hashes de sección y reescribiría el lock sin que el
+ * contenido EN haya cambiado. Si el EN cambió (o no hay lock), se recalcula
+ * para que el archivo no mienta sobre los hashes observados.
+ */
+async function entradasCompat(es, en, lockLeido, enCambio) {
+  if (!enCambio && lockLeido?.documento?.entradas) return lockLeido.documento.entradas
+  return vistaCompat(es, en)
 }
 
 /**
@@ -394,6 +409,30 @@ function leerPresupuesto(valor) {
     )
   }
   return numero
+}
+
+/**
+ * La identidad sin construir el proveedor: en los modos que no llaman no se
+ * exige configuración. Si el modelo no está en el entorno, no se comprueba la
+ * invalidación por modelo (se avisa) en vez de fallar.
+ */
+function identidadSinLlamadas(proveedor) {
+  if (proveedor === undefined) return null
+  if (proveedor === PROVEEDOR_MOCK) return { proveedor: PROVEEDOR_MOCK, modelo: MODELO_MOCK }
+  if (proveedor === PROVEEDOR_OPENAI_COMPATIBLE) {
+    try {
+      return { proveedor: PROVEEDOR_OPENAI_COMPATIBLE, modelo: leerModelo(variablesDeEntorno()) }
+    } catch {
+      console.warn(
+        'cv-traducir: sin CV_TRADUCCION_MODELO no se comprueba la invalidación por proveedor/modelo',
+      )
+      return null
+    }
+  }
+  throw new ErrorTraduccion(
+    'CV_TRAD_PROVEEDOR_DESCONOCIDO',
+    `«${proveedor}» no existe; usa «${PROVEEDOR_MOCK}» o «${PROVEEDOR_OPENAI_COMPATIBLE}»`,
+  )
 }
 
 function crearTraductor(proveedor, glosario) {
@@ -477,22 +516,35 @@ async function ejecutarPipeline(valores) {
   const es = leerIdioma(rutas.es, 'es')
   const en = leerIdioma(rutas.en, 'en')
   const glosario = leerGlosario(leerJson(rutas.glosario))
-  const lockGuardado = leerLock(rutas.lock)
+  const lockLeido = leerLock(rutas.lock)
+  const lockGuardado = lockLeido?.pipeline ?? null
   const presupuesto = leerPresupuesto(valores.presupuesto)
 
+  // --check y --revisar no hacen llamadas: no se construye el proveedor ni se
+  // exige su configuración (URL/clave). La identidad, si se puede saber sin
+  // red, solo sirve para detectar invalidación por proveedor/modelo.
+  const sinLlamadas = valores.check || valores.revisar
+  if (valores.revisar && valores.proveedor === undefined) {
+    salirConUso(
+      '--revisar necesita --proveedor: se aprueba una configuración concreta (el mock no requiere configuración)',
+    )
+  }
   let traductor = null
-  if (valores.proveedor !== undefined) {
+  if (valores.proveedor !== undefined && !sinLlamadas) {
     traductor = crearTraductor(valores.proveedor, glosario)
   }
-  const identidad =
-    traductor === null ? null : { proveedor: traductor.proveedor, modelo: traductor.modelo }
+  const identidad = sinLlamadas
+    ? identidadSinLlamadas(valores.proveedor)
+    : traductor === null
+      ? null
+      : { proveedor: traductor.proveedor, modelo: traductor.modelo }
 
   if (valores.revisar) {
-    await ejecutarRevision({ es, en, glosario, lockGuardado, rutas, valores, identidad })
+    await ejecutarRevision({ es, en, glosario, lockLeido, rutas, valores, identidad })
     return
   }
 
-  if (!traductor) salirConUso('falta --proveedor (mock | openai-compatible)')
+  if (!traductor && !valores.check) salirConUso('falta --proveedor (mock | openai-compatible)')
 
   let lock = lockGuardado
   let sembrado = false
@@ -530,15 +582,21 @@ async function ejecutarPipeline(valores) {
     return
   }
 
-  const resultado = await ejecutarPlan({ plan, es, traductor, presupuesto, glosario, lock })
+  const resultado = await ejecutarPlan({ plan, es, en, traductor, presupuesto, glosario, lock })
+  const recorte = (texto) =>
+    texto === undefined ? '(ausente)' : texto.length <= 80 ? texto : `${texto.slice(0, 80)}…`
   for (const cambio of resultado.cambios) {
-    console.log(`  ${cambio.accion} «${cambio.ruta}» → ${cambio.estado ?? '(estructura)'}`)
+    console.log(`  «${cambio.ruta}»: ${recorte(cambio.antes)} → ${recorte(cambio.despues)}`)
   }
 
   const textoEn = `${JSON.stringify(resultado.en, null, 2)}\n`
-  const textoLock = serializarLock(await vistaCompat(es, resultado.en), resultado.lock)
+  const enCambio = readFileSync(rutas.en, 'utf8') !== textoEn
+  const textoLock = serializarLock(
+    await entradasCompat(es, resultado.en, lockLeido, enCambio),
+    resultado.lock,
+  )
   const archivos = []
-  if (readFileSync(rutas.en, 'utf8') !== textoEn) archivos.push({ ruta: rutas.en, texto: textoEn })
+  if (enCambio) archivos.push({ ruta: rutas.en, texto: textoEn })
   if (!existsSync(rutas.lock) || readFileSync(rutas.lock, 'utf8') !== textoLock) {
     archivos.push({ ruta: rutas.lock, texto: textoLock })
   }
@@ -550,8 +608,8 @@ async function ejecutarPipeline(valores) {
   )
 }
 
-async function ejecutarRevision({ es, en, glosario, lockGuardado, rutas, valores, identidad }) {
-  const lock = lockGuardado ?? (await sembrarLock(es, en, glosario))
+async function ejecutarRevision({ es, en, glosario, lockLeido, rutas, valores, identidad }) {
+  const lock = lockLeido?.pipeline ?? (await sembrarLock(es, en, glosario))
   const plan = await planificar({ es, en, lock, glosario, identidad })
   const revisables = unidadesRevisables(plan)
   for (const decision of revisables) console.log(diffUnidad(decision))
@@ -591,7 +649,7 @@ async function ejecutarRevision({ es, en, glosario, lockGuardado, rutas, valores
       console.log('cv-traducir: dry-run, el lock no se escribió')
       return
     }
-    const textoLock = serializarLock(await vistaCompat(es, en), resultado.lock)
+    const textoLock = serializarLock(await entradasCompat(es, en, lockLeido, false), resultado.lock)
     const archivos = []
     if (!existsSync(rutas.lock) || readFileSync(rutas.lock, 'utf8') !== textoLock) {
       archivos.push({ ruta: rutas.lock, texto: textoLock })

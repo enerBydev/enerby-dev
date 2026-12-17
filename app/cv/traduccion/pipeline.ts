@@ -139,6 +139,8 @@ export interface DecisionUnidad {
   hashEs: string
   textoEs: string
   textoEn: string | undefined
+  /** Hash del EN observado en su ruta (undefined si no hay EN). */
+  hashEnObservado: string | undefined
   accion: AccionUnidad
   estado: EstadoPipeline | null
   motivo: string
@@ -169,12 +171,12 @@ export interface OpcionesPlan {
   versionPrompt?: number
 }
 
+/** Un cambio REAL de texto, medido hoja a hoja entre el EN de antes y el de después. */
 export interface Cambio {
+  /** Ruta con índices: `experiencia[0].puntos[1]`. */
   ruta: string
   antes: string | undefined
   despues: string
-  accion: AccionUnidad
-  estado: EstadoPipeline | null
 }
 
 export interface ResultadoEjecucion {
@@ -208,6 +210,14 @@ const error = (codigo: CodigoErrorTraduccion, mensaje: string): ErrorTraduccion 
 
 function esObjeto(valor: unknown): valor is Record<string, unknown> {
   return valor !== null && typeof valor === 'object' && !Array.isArray(valor)
+}
+
+/** El tipo de un valor para los mensajes de error: «ausente», «lista», «texto»… */
+function tipoDe(valor: unknown): string {
+  if (valor === undefined) return 'ausente'
+  if (valor === null) return 'null'
+  if (Array.isArray(valor)) return 'lista'
+  return typeof valor
 }
 
 function unir(ruta: string, clave: string): string {
@@ -262,6 +272,42 @@ export function hojasDeEn(en: unknown): HojaEn[] {
   }
   recorrer(en, '')
   return hojas
+}
+
+/** Multiconjunto de textos de un documento: cuántas veces aparece cada uno. */
+function textosDe(documento: unknown): Map<string, number> {
+  const cuenta = new Map<string, number>()
+  for (const hoja of hojasDeEn(documento)) {
+    cuenta.set(hoja.texto, (cuenta.get(hoja.texto) ?? 0) + 1)
+  }
+  return cuenta
+}
+
+/**
+ * ¿Los dos documentos tienen el MISMO contenido, aunque las hojas estén en otro
+ * orden? Es la vara para decidir si un reordenamiento merece reescribir el EN.
+ */
+export function mismoContenido(a: unknown, b: unknown): boolean {
+  const uno = textosDe(a)
+  const dos = textosDe(b)
+  if (uno.size !== dos.size) return false
+  for (const [texto, cuantas] of uno) if (dos.get(texto) !== cuantas) return false
+  return true
+}
+
+/** Los cambios REALES hoja a hoja entre dos documentos EN. */
+export function diferenciasEn(antes: unknown, despues: unknown): Cambio[] {
+  const a = new Map(hojasDeEn(antes).map((hoja) => [hoja.rutaIndice, hoja.texto]))
+  const b = new Map(hojasDeEn(despues).map((hoja) => [hoja.rutaIndice, hoja.texto]))
+  const rutas = [...new Set([...a.keys(), ...b.keys()])].sort()
+  const cambios: Cambio[] = []
+  for (const ruta of rutas) {
+    const previo = a.get(ruta)
+    const nuevo = b.get(ruta)
+    if (previo === nuevo) continue
+    cambios.push({ ruta, antes: previo, despues: nuevo ?? '' })
+  }
+  return cambios
 }
 
 // ── El lock ─────────────────────────────────────────────────────────────────
@@ -529,7 +575,12 @@ export async function planificar(opciones: OpcionesPlan): Promise<Plan> {
       textoFinal = IDIOMA_DESTINO
     } else if (grupo.clase === 'intacta') {
       accion = 'intacta'
-      estado = 'humano'
+      // Una hoja neutra no se traduce, pero tampoco se olvida: si el lock ya la
+      // tenía revisada, se conserva el estado en vez de degradarlo a humano.
+      estado =
+        entrada && entrada.hashEn === hashEnObservado && entrada.estado === 'revisado'
+          ? 'revisado'
+          : 'humano'
       motivo = 'texto neutro: se copia del ES sin llamar al proveedor'
       textoFinal = grupo.textoEs
     } else if (grupo.clase === 'revisar') {
@@ -609,6 +660,7 @@ export async function planificar(opciones: OpcionesPlan): Promise<Plan> {
       hashEs: grupo.hashEs,
       textoEs: grupo.textoEs,
       textoEn,
+      hashEnObservado,
       accion,
       estado,
       motivo,
@@ -623,7 +675,11 @@ export async function planificar(opciones: OpcionesPlan): Promise<Plan> {
       if (d.accion === 'traducir' || d.accion === 'pendiente' || d.accion === 'humano') return true
       const entrada = lock.unidades[d.clave]
       if (!entrada) return d.accion !== 'estructura'
-      return d.textoFinal !== d.textoEn || entrada.estado !== d.estado
+      return (
+        d.textoFinal !== d.textoEn ||
+        entrada.estado !== d.estado ||
+        entrada.hashEn !== d.hashEnObservado
+      )
     })
 
   const bloqueos: string[] = []
@@ -636,6 +692,31 @@ export async function planificar(opciones: OpcionesPlan): Promise<Plan> {
   if (humanos > 0) bloqueos.push(`${humanos} correcciones humanas sin registrar en el lock`)
   if (huerfanas.length > 0)
     bloqueos.push(`${huerfanas.length} entradas del lock ya no existen en el ES`)
+
+  // Una hoja neutra que el lock no conoce, que cambió de hash o cuyo EN ya no
+  // coincide con el ES es un desfase: --check NO puede decir «vigente» y una
+  // corrida normal la reescribiría en silencio.
+  const intactasDesfasadas = decisiones.filter((d) => {
+    if (d.clase !== 'intacta') return false
+    const entrada = lock.unidades[d.clave]
+    return (
+      d.textoEn === undefined ||
+      entrada === undefined ||
+      entrada.hashEn !== d.hashEnObservado ||
+      d.textoFinal !== d.textoEn
+    )
+  })
+  if (intactasDesfasadas.length > 0) {
+    bloqueos.push(
+      `${intactasDesfasadas.length} hojas neutras desfasadas (sin entrada, con hash viejo o con el EN distinto del ES): ` +
+        intactasDesfasadas.map((d) => d.rutaIndice).join(', '),
+    )
+  }
+
+  // Red de seguridad: si algo se va a escribir, --check no puede salir verde.
+  if (requiereEscritura && bloqueos.length === 0) {
+    bloqueos.push('hay cambios en el EN o en el lock sin escribir; corre el pipeline')
+  }
 
   return { decisiones, llamadas, huerfanas, resumen, requiereEscritura, bloqueos }
 }
@@ -684,6 +765,27 @@ export function tieneBidi(texto: string): boolean {
   return false
 }
 
+/**
+ * ¿Hay caracteres invisibles que no son texto del CV?
+ *
+ * Cubre lo que \u0060tieneControl\u0060 de CV-14 no ve: los controles C1
+ * (U+0080–U+009F, con NEL U+0085), DEL (U+007F), el espacio de ancho cero
+ * (U+200B) y el BOM (U+FEFF). Un BOM o un ZWSP en medio de una frase es una
+ * edición invisible: no se ve, no se puede revisar y cambia el texto.
+ *
+ * No se rechazan ZWNJ/ZWJ (U+200C/U+200D): son ortografía legítima en otros
+ * idiomas. Este CV es ES → EN, pero la validación no tiene por qué romper un
+ * texto que sí los necesita.
+ */
+export function tieneInvisibles(texto: string): boolean {
+  for (const caracter of texto) {
+    const codigo = caracter.codePointAt(0) ?? 0
+    if (codigo === 0x7f || codigo === 0x200b || codigo === 0xfeff) return true
+    if (codigo >= 0x80 && codigo <= 0x9f) return true
+  }
+  return false
+}
+
 /** Marcadores del prompt: no son texto del CV. El NUL se comprueba aparte. */
 const MARCADORES = /<<<\s*(FIN_)?DATOS/
 
@@ -724,6 +826,12 @@ export function validarTraduccionMaquina(unidad: Unidad, texto: string, glosario
       `la traducción de «${unidad.ruta}» lleva caracteres bidi`,
     )
   }
+  if (tieneInvisibles(texto)) {
+    throw error(
+      'CV_TRAD_SALIDA_CARACTERES',
+      `la traducción de «${unidad.ruta}» lleva controles C1/DEL, ZWSP o BOM`,
+    )
+  }
   if (tieneMarcadores(texto)) {
     throw error('CV_TRAD_SALIDA_CARACTERES', `la traducción de «${unidad.ruta}» lleva marcadores`)
   }
@@ -758,6 +866,7 @@ export function avisosDeValorHumano(
   const avisos: string[] = []
   if (textoEn.trim() === '') avisos.push(`${ruta}: el EN está vacío`)
   if (tieneBidi(textoEn)) avisos.push(`${ruta}: el EN lleva caracteres bidi`)
+  if (tieneInvisibles(textoEn)) avisos.push(`${ruta}: el EN lleva controles C1/DEL, ZWSP o BOM`)
   if (tieneMarcadores(textoEn)) avisos.push(`${ruta}: el EN lleva marcadores`)
   if (!longitudAceptable(textoEs, textoEn)) {
     avisos.push(`${ruta}: el EN es mucho más largo que el ES`)
@@ -826,6 +935,8 @@ export interface OpcionesEjecucion {
   versionPrompt?: number
   /** El lock de entrada, para conservar la procedencia de lo reutilizado. */
   lock: LockPipeline
+  /** El EN actual: los cambios se miden contra él, no contra lo que el plan creía. */
+  en: CV
 }
 
 /**
@@ -851,7 +962,6 @@ export async function ejecutarPlan(opciones: OpcionesEjecucion): Promise<Resulta
 
   const hashDelGlosario = await hashGlosario(glosario)
   const valores = new Map<string, string>()
-  const cambios: Cambio[] = []
   const entradas: Record<string, EntradaPipeline> = {}
   let llamadas = 0
 
@@ -900,18 +1010,16 @@ export async function ejecutarPlan(opciones: OpcionesEjecucion): Promise<Resulta
               hashGlosario: hashDelGlosario,
             }
     }
-    if (decision.textoEn !== texto) {
-      cambios.push({
-        ruta: decision.rutaIndice,
-        antes: decision.textoEn,
-        despues: texto,
-        accion: decision.accion,
-        estado: estadoFinal,
-      })
-    }
   }
 
-  const en = await reconstruir(opciones.es, valores)
+  // El documento se monta en el orden del ES. Si el CONTENIDO final es el mismo
+  // que ya había (solo cambió el orden), se conserva el EN tal cual: reordenar
+  // el ES no es motivo para reescribir el EN ni para fingir que no pasó nada.
+  const enMontado = await reconstruir(opciones.es, valores)
+  const en = mismoContenido(opciones.en, enMontado) ? opciones.en : enMontado
+  // Los cambios se miden hoja a hoja contra el EN real: un reordenamiento
+  // aparece como lo que es, no como cero cambios.
+  const cambios = diferenciasEn(opciones.en, en)
   const validado = validarIdiomaCV(en, 'en', 'en')
   if (validado.errores.length > 0) {
     throw error(
@@ -927,12 +1035,62 @@ export async function ejecutarPlan(opciones: OpcionesEjecucion): Promise<Resulta
 // ── Siembra ────────────────────────────────────────────────────────────────
 
 /**
+ * Exige que ES y EN tengan la misma ESTRUCTURA antes de sembrar.
+ *
+ * Las listas tienen que tener el mismo número de elementos: sembrar por índice
+ * con una lista EN más corta asignaría el EN de una posición al ES de otra y
+ * dejaría hojas sin par en silencio. Las claves de objeto que solo están en EN
+ * también son un error (el ES manda). Una clave opcional del ES ausente en EN
+ * sí se admite: el esquema la declara opcional y no hay nada que emparejar.
+ */
+export function exigirParidadEstructural(es: unknown, en: unknown): void {
+  const recorrer = (valorEs: unknown, valorEn: unknown, ruta: string): void => {
+    if (Array.isArray(valorEs)) {
+      if (!Array.isArray(valorEn)) {
+        throw error('CV_TRAD_ESTRUCTURA', `«${ruta}» es lista en ES y ${tipoDe(valorEn)} en EN`)
+      }
+      if (valorEs.length !== valorEn.length) {
+        throw error(
+          'CV_TRAD_ESTRUCTURA',
+          `«${ruta}» tiene ${valorEs.length} elementos en ES y ${valorEn.length} en EN: ` +
+            'la siembra por índice no puede emparejarlos',
+        )
+      }
+      for (const [i, item] of valorEs.entries()) recorrer(item, valorEn[i], `${ruta}[${i}]`)
+      return
+    }
+    if (esObjeto(valorEs)) {
+      if (!esObjeto(valorEn)) {
+        throw error('CV_TRAD_ESTRUCTURA', `«${ruta}» es objeto en ES y ${tipoDe(valorEn)} en EN`)
+      }
+      for (const clave of Object.keys(valorEn)) {
+        if (!(clave in valorEs)) {
+          throw error(
+            'CV_TRAD_ESTRUCTURA',
+            `«${unir(ruta, clave)}» existe en EN y no en ES: el ES manda`,
+          )
+        }
+      }
+      for (const [clave, hijo] of Object.entries(valorEs)) {
+        recorrer(hijo, valorEn[clave], unir(ruta, clave))
+      }
+      return
+    }
+    if (valorEn !== undefined && typeof valorEs === 'string' && typeof valorEn !== 'string') {
+      throw error('CV_TRAD_ESTRUCTURA', `«${ruta}» es texto en ES y ${tipoDe(valorEn)} en EN`)
+    }
+  }
+  recorrer(es, en, '')
+}
+
+/**
  * Siembra el lock desde el EN actual: cada hoja con EN queda como `humano`.
  * Es lo que se hizo con el EN existente, que lo escribió una persona.
  *
  * Empareja por ruta con índices: la siembra es la operación inicial, cuando los
- * dos documentos están alineados. Una hoja del EN que no corresponda a ninguna
- * ruta del ES es un error, no se descarta en silencio.
+ * dos documentos están alineados. La estructura se exige antes (paridad de
+ * listas incluida): una hoja del EN que no corresponda a ninguna ruta del ES es
+ * un error, no se descarta en silencio.
  */
 export async function sembrarLock(
   es: CV,
@@ -940,17 +1098,16 @@ export async function sembrarLock(
   glosario: Glosario,
   versionPrompt: number = VERSION_PROMPT,
 ): Promise<LockPipeline> {
+  exigirParidadEstructural(es, en)
   const hojasEs = hojasDeEs(es)
   const porRuta = new Map(hojasDeEn(en).map((hoja) => [hoja.rutaIndice, hoja.texto]))
   const hashDelGlosario = await hashGlosario(glosario)
   const unidades: Record<string, EntradaPipeline> = {}
   const textos = new Map<string, string | undefined>()
-  const consumidas = new Set<string>()
 
   for (const hoja of hojasEs) {
     const politica = clasificarHoja(hoja.rutaLogica)
     const textoEn = porRuta.get(hoja.rutaIndice)
-    if (textoEn !== undefined) consumidas.add(hoja.rutaIndice)
     if (politica.clase === 'estructura') continue
     const hashEs = await hashUnidadTraduccion({
       ruta: hoja.rutaLogica,
@@ -979,14 +1136,6 @@ export async function sembrarLock(
       versionPrompt,
       hashGlosario: hashDelGlosario,
     }
-  }
-
-  const sobrantes = hojasDeEn(en).filter((hoja) => !consumidas.has(hoja.rutaIndice))
-  if (sobrantes.length > 0) {
-    throw error(
-      'CV_TRAD_ESTRUCTURA',
-      `el EN tiene hojas que no existen en el ES: ${sobrantes.map((h) => h.rutaIndice).join(', ')}`,
-    )
   }
 
   return { version: VERSION_PIPELINE, unidades }
@@ -1105,10 +1254,19 @@ export interface ArchivoAEscribir {
  *
  * Primero se escriben TODOS los temporales (en el mismo directorio que su
  * destino, para que el rename no cruce sistemas de archivos), y solo cuando
- * todos están completos se renombran. Un fallo mientras se escriben los
- * temporales deja los destinos intactos y borra los temporales; el único hueco
- * que queda es un fallo entre dos renames, que no puede ser atómico sin un
- * diario y que se detecta porque el lock y el EN dejan de coincidir.
+ * todos están completos se renombran, EN ORDEN: el lock va el último.
+ *
+ * ═══ LO QUE ESTO NO ES ═══
+ *
+ * No es una transacción de dos archivos: POSIX renombra uno cada vez. Un fallo
+ * mientras se escriben los temporales deja los destinos intactos y borra los
+ * temporales (probado). Un fallo ENTRE los dos renames deja un par
+ * inconsistente, y ningún orden lo evita sin un diario o un sistema de archivos
+ * transaccional. La mitigación es el orden: con el lock al final, el peor caso
+ * es un EN nuevo con un lock viejo, que la siguiente corrida detecta
+ * (--check: el EN cambió sin registrar) y se recupera marcando lo que haya como
+ * humano/corrigiendo a mano. Nunca queda un archivo a medias: cada rename es
+ * atómico.
  */
 export function escribirArchivosAtomicos(
   archivos: readonly ArchivoAEscribir[],

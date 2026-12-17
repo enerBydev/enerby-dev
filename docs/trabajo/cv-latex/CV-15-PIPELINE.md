@@ -22,7 +22,7 @@ pudo ejecutar se dice en «Límites y coordinación» en vez de afirmarse.
 | `content/cv/glosario.json` | 33 términos de marca/tecnología que no se traducen |
 | `content/cv/traduccion.lock.json` | Sección `pipeline` sembrada (119 entradas humanas) junto a la vista heredada de CV-03 |
 | `verificacion/cv-traducir.mjs` | CLI: modo pipeline (`--dry-run`, `--check`, `--presupuesto`, `--revisar`) y modo borrador de CV-13 intacto |
-| `pruebas/cv-traduccion-pipeline.test.ts` | 56 pruebas del pipeline, del lock, de la política y del CLI |
+| `pruebas/cv-traduccion-pipeline.test.ts` | 68 pruebas del pipeline, del lock, de la política y del CLI |
 | `pruebas/cv-traduccion-proveedor.test.ts` | +6 URLs: los rangos IPv4 que faltaban (0/8, 100.64/10, 192.0.0/24) |
 | `app/cv/traduccion/tipos.ts` | Siete códigos de error nuevos del pipeline |
 | `app/cv/traduccion/unidades.ts` | `coincide` pasa a exportada (la política la reutiliza) |
@@ -149,6 +149,10 @@ planificar(es, en, lock, glosario, identidad)   ← decide, no llama, no escribe
 - **Emparejado por hash, no por índice:** cada hoja EN se reclama primero por el
   `hashEn` del lock y solo después por su ruta. Reordenar el ES o el EN no
   convierte una traducción vigente en una corrección humana falsa.
+- **El plan dice la verdad:** los cambios se miden hoja a hoja contra el EN real
+  (`diferenciasEn`), no contra lo que el plan creía. Tras reordenar solo el ES,
+  el contenido final es idéntico, así que se conserva el EN tal cual y el lock
+  no se reescribe: el CLI imprime «sin escrituras» y de verdad no escribe.
 - **Un texto EN que nadie reclama** es un error (`CV_TRAD_CONFLICTO`), salvo que
   sea una traducción conocida de la misma ruta lógica: o es el EN viejo de una
   unidad cambiada, o hay que reconciliar los archivos a mano. Nunca se pierde en
@@ -156,6 +160,13 @@ planificar(es, en, lock, glosario, identidad)   ← decide, no llama, no escribe
 - **Presupuesto:** `--presupuesto N` (por defecto 100) es el número de unidades
   únicas a traducir. Si el plan no cabe, `CV_TRAD_PRESUPUESTO`: no se traduce
   nada y no se escribe nada.
+- **`--check` es rojo si algo se escribiría:** cualquier unidad por traducir,
+  pendiente, de máquina sin revisar, corrección humana sin registrar, entrada
+  huérfana o **hoja neutra desfasada** (sin entrada en el lock, con el hash
+  viejo o con el EN editado distinto del ES) es un bloqueo. Una red de
+  seguridad añade un bloqueo genérico si `requiereEscritura` sigue siendo
+  cierto sin ninguno: `--check` no puede salir verde mientras una corrida
+  normal fuera a reescribir algo.
 - **Escritura atómica:** temporales en el mismo directorio + `rename`. Primero
   se escriben TODOS los temporales y solo entonces se renombran. Un fallo
   mientras se escribe el segundo temporal deja los dos destinos intactos y no
@@ -178,8 +189,10 @@ Toda traducción de MÁQUINA pasa, antes de escribirse, por
 - la validación de CV-14: no vacía, no el ES normalizado (espacios, mayúsculas,
   puntuación final), sin controles nuevos, sin saltos nuevos, con números,
   URLs, correos, marcadores, código entre comillas e identificadores intactos;
-- sin caracteres bidi (U+061C, U+200E/F, U+202A–E, U+2066–9) ni marcadores del
-  prompt (`<<<DATOS…`, `<<<FIN_DATOS…`, NUL);
+- sin caracteres bidi (U+061C, U+200E/F, U+202A–E, U+2066–9), sin controles
+  C1 (U+0080–U+009F, NEL U+0085 incluido), sin DEL (U+007F), sin ZWSP
+  (U+200B), sin BOM (U+FEFF) ni marcadores del prompt (`<<<DATOS…`,
+  `<<<FIN_DATOS…`, NUL);
 - longitud acotada: `min(2000, 3·len(ES) + 40)` caracteres;
 - todos los términos del glosario que el ES usa, conservados.
 
@@ -204,6 +217,11 @@ node --experimental-strip-types verificacion/cv-traducir.mjs --proveedor mock --
 
 - `--proveedor mock | openai-compatible`: el real lee su configuración del
   entorno (`CV_TRADUCCION_BASE_URL`, `CV_TRADUCCION_MODELO`, `CV_TRADUCCION_API_KEY`).
+- **`--check` y `--revisar` no hacen llamadas y no exigen configurar el
+  proveedor** (ni URL ni clave): solo se usa el nombre y, si el modelo está en
+  el entorno, se comprueba la invalidación por proveedor/modelo; si no, se
+  avisa. `--revisar` sí exige `--proveedor` (se aprueba una configuración
+  concreta; el mock no requiere configuración).
 - `--dry-run`: decide y cuenta, no llama y no escribe.
 - `--check`: no escribe; falla si hay unidades por traducir, pendientes,
   traducciones de máquina sin revisar, correcciones humanas sin registrar o
@@ -225,18 +243,19 @@ pipeline al gate es CV-18.
 
 | Bloque | Qué demuestra |
 |---|---|
-| Siembra | 119 entradas humanas, claves sin índices, hoja EN sobrante = error, mismo ES con dos EN = error |
-| Sin cambios | 0 llamadas, 0 escrituras, 0 bloqueos; **reordenar** experiencia, destacados, puntos, líneas, blandas, idiomas y habilidades → 0 llamadas |
+| Siembra | 119 entradas humanas, claves sin índices, hoja EN sobrante = error, listas EN más cortas o más largas = error, mismo ES con dos EN = error |
+| Sin cambios | 0 llamadas, 0 escrituras, 0 bloqueos; **reordenar** experiencia, destacados, puntos, líneas, blandas, idiomas y habilidades → 0 llamadas y ejecutar devuelve EXACTAMENTE el mismo EN y el mismo lock |
 | Una viñeta | Cambiar UNA viñeta → exactamente 1 llamada; solo esa ruta cambia en EN; el lock queda `maquina`; la segunda corrida no pide nada |
 | Configuración | Otro modelo/prompt/glosario invalida SOLO la unidad de máquina; lo humano no; lo revisado sobrevive; la corrección humana se conserva |
 | Presupuesto | Si no cabe, aborta ANTES de llamar; presupuesto negativo = error; con presupuesto suficiente traduce |
-| Validación | cifra, placeholder, URL y glosario perdidos → rechazo; bidi, marcadores, vacío, ES disfrazado y longitud → rechazo; humano solo avisa |
+| Validación | cifra, placeholder, URL y glosario perdidos → rechazo; bidi, C1/DEL/ZWSP/BOM, marcadores, vacío, ES disfrazado y longitud → rechazo; humano solo avisa; el **cableado** de `ejecutarPlan` valida la salida del proveedor (no solo la función suelta) |
+| Hojas neutras | entrada borrada, hash desfasado o EN editado → `requiereEscritura` y bloqueo de `--check` (los tres casos) |
 | Política | cubre el 100% de las hojas del ES (traducible 79 · revisar 39 · intacta 5 · estructura 1), hoja nueva = error, patrones únicos, opcionales clasificados |
 | Fechas | todo `periodo` es `revisar`; cambiarlo deja `pendiente` y 0 llamadas |
 | Lock | el real valida; clave/versión/estado/campo/hash malos = error nombrado |
 | Escritura atómica | escribe los dos; un fallo en el segundo temporal no deja nada a medias ni temporales |
 | Glosario | valida el real; repetido/vacío/versión mala = error; el hash cambia; `conGlosario` añade los términos al contexto |
-| CLI | sin cambios no escribe y `--check` pasa; `--dry-run` no escribe; `--check` detecta ES desfasado; presupuesto insuficiente aborta sin escribir; periodo cambiado → pendiente → `--revisar` → check OK sin tocar `es.json`; `--revisar` con máquina → revisado sin tocar EN; sin `--si` no aprueba; el pipeline SÍ escribe `en.json` y la segunda corrida no; proveedor mal configurado = error; `--publicar` no aplica; `--check` sin sección = error |
+| CLI | sin cambios no escribe y `--check` pasa; `--dry-run` no escribe; reordenar el ES no reescribe EN ni lock y `--check` pasa; `--check` detecta ES desfasado; `--check` detecta una hoja neutra sin entrada; presupuesto insuficiente aborta sin escribir; periodo cambiado → pendiente → `--revisar` → check OK sin tocar `es.json`; `--revisar` con máquina → revisado sin tocar EN; sin `--si` no aprueba; `--check` no exige `--proveedor`; `--revisar` sin `--proveedor` se rechaza; el pipeline SÍ escribe `en.json` y la segunda corrida no; proveedor mal configurado = error; `--publicar` no aplica; `--check` sin sección = error |
 
 Además, en `pruebas/cv-traduccion-proveedor.test.ts` se añadieron los rangos
 IPv4 que faltaban (`0.0.0.1`, `0.0.0.0`, `100.64.0.1`, `100.127.255.254`,
@@ -247,8 +266,8 @@ un caso.
 
 | Comando | Exit | Resultado |
 |---|---|---|
-| `node --test --experimental-strip-types pruebas/**/*.test.ts` | 0 | 453 pruebas, 453 pasan, 0 fallan |
-| `nix develop --offline -c just ci` | 0 | lint, estilos, typecheck, probar, secretos, build, teléfono, metadatos; audit es advisory |
+| `node --test --experimental-strip-types pruebas/**/*.test.ts` | 0 | 465 pruebas, 465 pasan, 0 fallan |
+| `nix develop --offline -c just ci` | 0 | 465/465 pruebas; lint, estilos, typecheck, secretos, build, teléfono y metadatos; audit es advisory |
 | `nix develop --offline -c pnpm exec vue-tsc --build --force` | 0 | sin errores |
 | `nix develop --offline -c biome check .` | 0 | sin errores (quedan avisos preexistentes de otros archivos) |
 | `git diff --check` | 0 | sin espacios sobrantes |
@@ -268,14 +287,18 @@ Cada mutación se aplicó a una copia desechable en `/tmp/opencode/cv15-mut-*`
 | C · sin presupuesto | se ignora `plan.llamadas > presupuesto` | **rojo**: «si el plan no cabe, aborta ANTES de llamar» (y el CLI) |
 | D · sin invariantes | se quita `validarTraduccion` de la validación de máquina | **rojo**: cifra, placeholder y URL cambiados (6 fallos) |
 | E · sin política | una hoja desconocida se clasifica como `traducible` en vez de fallar | **rojo**: «una hoja nueva sin clasificar rompe con nombre» |
+| F · sin bloqueo de hoja neutra | se desactiva el bloqueo de `intacta` desfasada | **rojo**: los tres casos de hoja neutra y el CLI (4 fallos) |
+| G · sin validar al ejecutar | se quita la llamada a `validarTraduccionMaquina` de `ejecutarPlan` | **rojo**: «el cableado valida la salida del proveedor» (solo esa) |
+| H · sin rechazo de C1 | `tieneInvisibles` devuelve `false` | **rojo**: «rechaza controles C1, DEL, ZWSP y BOM» y su aviso humano |
+| I · sin paridad al sembrar | se quita `exigirParidadEstructural` de `sembrarLock` | **rojo**: hoja EN sobrante, lista más corta y lista más larga |
 
 ## 11 · Límites y coordinación
 
 - **La vista heredada del lock sigue viva.** `content/cv/traduccion.lock.json`
   conserva `entradas` por secciones porque `app/data/cv-esquema.ts`,
   `pruebas/cv-contrato.test.ts` y `verificacion/cv-datos.ts` (de CV-03/CV-10) la
-  leen y validan. El pipeline escribe la suya en `pipeline` y recalcula
-  `entradas` desde los archivos al escribir. Tras una corrida que cambie el EN,
+  leen y validan. El pipeline escribe la suya en `pipeline` y, cuando el EN
+  cambia, recalcula `entradas` desde los archivos. Tras una corrida que cambie el EN,
   `content/cv/lock.json` (de CV-10) queda desfasado y hay que regenerarlo con su
   flujo; ese flujo reescribe este archivo, y si borra la sección `pipeline`, la
   siguiente corrida la vuelve a sembrar desde el EN tratándolo todo como
@@ -283,12 +306,24 @@ Cada mutación se aplicó a una copia desechable en `/tmp/opencode/cv15-mut-*`
   dicho aquí para que no sorprenda.
 - **El agregado `content/cv.json`** no lo escribe el pipeline: tras una corrida
   que cambie el EN hay que correr `verificacion/cv-datos.ts agregar` (CV-04).
+- **La escritura es atómica por archivo, no transaccional en pareja.** POSIX
+  renombra uno cada vez: primero el EN y al final el lock. Un fallo mientras se
+  escriben los temporales deja los dos destinos intactos (probado); un fallo
+  ENTRE los dos renames deja un par inconsistente (EN nuevo con lock viejo),
+  que la siguiente corrida detecta por la diferencia de hashes y se recupera
+  revisando a mano. Ningún orden lo evita sin un diario; el orden elegido deja
+  el lock como último commit lógico.
+- **La vista heredada del lock no se recalcula si el EN no cambió.** Si el ES
+  se reordena, los hashes de sección de `entradas` quedan viejos a propósito:
+  recomputarlos reescribiría el lock sin que el contenido EN cambiara. El
+  pipeline no usa esa vista.
 - **Reordenar el EN a mano** (no el ES) no es un caso que el pipeline distinga
   perfectamente: empareja por hash antes que por ruta, pero si además se edita el
   texto, la reconciliación es humana (`CV_TRAD_CONFLICTO`).
-- **La siembra inicial empareja por ruta con índices** (los documentos están
-  alineados). Si se siembra después de reordenar a mano, dos hojas iguales con
-  EN distinto hacen fallar la siembra en vez de elegir una.
+- **La siembra inicial empareja por ruta con índices**, con paridad
+  estructural exigida (listas de la misma longitud, sin claves EN que el ES no
+  tenga). Si se siembra después de reordenar a mano, dos hojas iguales con EN
+  distinto hacen fallar la siembra en vez de elegir una.
 - **El presupuesto cuenta unidades únicas**, no intentos HTTP: los reintentos
   del transporte de CV-14 (429/5xx) pueden multiplicar peticiones dentro de una
   unidad.

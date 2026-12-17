@@ -190,6 +190,18 @@ describe('la siembra del lock', () => {
     await assert.rejects(sembrarLock(cvEs, en, glosario), esError('CV_TRAD_ESTRUCTURA'))
   })
 
+  it('una lista EN más corta no se siembra en silencio', async () => {
+    const en = clonar(cvEn)
+    en.blandas.pop()
+    await assert.rejects(sembrarLock(cvEs, en, glosario), esError('CV_TRAD_ESTRUCTURA'))
+  })
+
+  it('una lista EN más larga tampoco', async () => {
+    const en = clonar(cvEn)
+    en.blandas.push('Una más')
+    await assert.rejects(sembrarLock(cvEs, en, glosario), esError('CV_TRAD_ESTRUCTURA'))
+  })
+
   it('el mismo ES con dos EN distintos no se puede sembrar', async () => {
     const en = clonar(cvEn)
     presente(en.experiencia[1]).lugar = 'Otro lugar'
@@ -226,7 +238,26 @@ describe('una corrida sin cambios no gasta', () => {
     const p = await plan(es, cvEn, lock)
     assert.equal(p.llamadas, 0)
     assert.equal(p.requiereEscritura, false)
+    assert.deepEqual(p.bloqueos, [])
     assert.deepEqual(new Set(Object.keys(lock.unidades)), antes)
+
+    // Y el plan no miente: ejecutarlo no reescribe el EN ni el lock. El
+    // contenido final es idéntico (solo cambió el orden), así que se conserva
+    // el documento tal cual.
+    const { traductor, llamadas } = traductorFalso()
+    const resultado = await ejecutarPlan({
+      plan: p,
+      es,
+      en: cvEn,
+      traductor,
+      presupuesto: 0,
+      glosario,
+      lock,
+    })
+    assert.equal(llamadas.length, 0)
+    assert.deepEqual(resultado.cambios, [])
+    assert.deepEqual(resultado.en, cvEn)
+    assert.deepEqual(resultado.lock, lock)
   })
 
   it('la clave usa la ruta lógica, no el índice', async () => {
@@ -254,6 +285,7 @@ describe('cambiar una viñeta', () => {
     const resultado = await ejecutarPlan({
       plan: p,
       es,
+      en: cvEn,
       traductor,
       presupuesto: 10,
       glosario,
@@ -301,6 +333,7 @@ describe('cambiar la configuración invalida lo que corresponde', () => {
     const resultado = await ejecutarPlan({
       plan: p,
       es,
+      en: cvEn,
       traductor,
       presupuesto: 10,
       glosario,
@@ -368,6 +401,7 @@ describe('cambiar la configuración invalida lo que corresponde', () => {
     const resultado = await ejecutarPlan({
       plan: p,
       es,
+      en: corregido,
       traductor,
       presupuesto: 10,
       glosario,
@@ -413,7 +447,7 @@ describe('el presupuesto', () => {
     const { lock, es, p } = await preparar()
     const { traductor, llamadas } = traductorFalso()
     await assert.rejects(
-      ejecutarPlan({ plan: p, es, traductor, presupuesto: 0, glosario, lock }),
+      ejecutarPlan({ plan: p, es, en: cvEn, traductor, presupuesto: 0, glosario, lock }),
       esError('CV_TRAD_PRESUPUESTO'),
     )
     assert.equal(llamadas.length, 0)
@@ -423,15 +457,58 @@ describe('el presupuesto', () => {
     const { lock, es, p } = await preparar()
     const { traductor } = traductorFalso()
     await assert.rejects(
-      ejecutarPlan({ plan: p, es, traductor, presupuesto: -1, glosario, lock }),
+      ejecutarPlan({ plan: p, es, en: cvEn, traductor, presupuesto: -1, glosario, lock }),
       esError('CV_TRAD_PRESUPUESTO'),
+    )
+  })
+
+  it('el cableado valida la salida del proveedor (no solo la función suelta)', async () => {
+    const lock = await sembrarLock(cvEs, cvEn, glosario)
+    const es = clonar(cvEs)
+    presente(es.destacados[2]).lineas[0] =
+      `${presente(presente(es.destacados[2]).lineas[0])} (nueva)`
+    const p = await plan(es, cvEn, lock)
+    assert.equal(p.llamadas, 1)
+    const traductorMalo: Traductor = {
+      proveedor: IDENTIDAD.proveedor,
+      modelo: IDENTIDAD.modelo,
+      async traducir(unidad) {
+        return {
+          unidad,
+          hash: await hashUnidad(unidad),
+          // Pierde la cifra «4» y los términos del glosario del original.
+          texto: 'Portfolio without numbers or brands.',
+          proveedor: IDENTIDAD.proveedor,
+          modelo: IDENTIDAD.modelo,
+        }
+      },
+    }
+    await assert.rejects(
+      ejecutarPlan({
+        plan: p,
+        es,
+        en: cvEn,
+        traductor: traductorMalo,
+        presupuesto: 10,
+        glosario,
+        lock,
+      }),
+      esError('CV_TRAD_PROVEEDOR_TEXTO'),
     )
   })
 
   it('con presupuesto suficiente traduce', async () => {
     const { lock, es, p } = await preparar()
     const { traductor, llamadas } = traductorFalso()
-    const resultado = await ejecutarPlan({ plan: p, es, traductor, presupuesto: 1, glosario, lock })
+    const resultado = await ejecutarPlan({
+      plan: p,
+      es,
+      en: cvEn,
+      traductor,
+      presupuesto: 1,
+      glosario,
+      lock,
+    })
     assert.equal(llamadas.length, 1)
     assert.equal(resultado.llamadas, 1)
   })
@@ -517,6 +594,26 @@ describe('la validación de la salida de máquina', () => {
     )
   })
 
+  it('rechaza controles C1, DEL, ZWSP y BOM', () => {
+    for (const raro of ['\u0085', '\u007f', '\u200b', '\ufeff']) {
+      assert.throws(
+        () => validarTraduccionMaquina(unidad('Hola mundo'), `Hello${raro} world`, glosario),
+        esError('CV_TRAD_SALIDA_CARACTERES'),
+        JSON.stringify(raro),
+      )
+    }
+  })
+
+  it('los avisos humanos también nombran C1, DEL, ZWSP y BOM', () => {
+    for (const raro of ['\u0085', '\u007f', '\u200b', '\ufeff']) {
+      const avisos = avisosDeValorHumano('x', 'Hola', `Hello${raro}`, glosario)
+      assert.ok(
+        avisos.some((aviso) => aviso.includes('C1/DEL, ZWSP o BOM')),
+        `${JSON.stringify(raro)}: ${avisos.join(' · ')}`,
+      )
+    }
+  })
+
   it('rechaza una salida desbocada', () => {
     assert.throws(
       () => validarTraduccionMaquina(unidad('Hola'), 'x'.repeat(3000), glosario),
@@ -590,7 +687,15 @@ describe('fechas y periodos', () => {
       (d) => d.ruta === 'experiencia[].periodo' && d.accion === 'pendiente',
     )
     assert.ok(pendiente, 'el periodo cambiado no quedó pendiente')
-    const resultado = await ejecutarPlan({ plan: p, es, traductor, presupuesto: 0, glosario, lock })
+    const resultado = await ejecutarPlan({
+      plan: p,
+      es,
+      en: cvEn,
+      traductor,
+      presupuesto: 0,
+      glosario,
+      lock,
+    })
     assert.equal(llamadas.length, 0)
     assert.equal(
       presente(resultado.en.experiencia[0]).periodo,
@@ -648,6 +753,54 @@ describe('el lock del pipeline', () => {
     const mutado = clonar(lock)
     mutado.unidades[clave] = { ...entrada, hashEn: 'no-es-un-hash' }
     assert.throws(() => validarLockPipeline(mutado), esError('CV_TRAD_LOCK_INVALIDO'))
+  })
+})
+
+// ── Hojas neutras desfasadas ─────────────────────────────────────────────
+
+describe('una hoja neutra desfasada es un bloqueo, no un verde', () => {
+  const claveDeStack = (lock: LockPipeline): string => {
+    const clave = Object.keys(lock.unidades).find((k) => k.startsWith('etiquetas.stack::'))
+    return presente(clave, 'falta la entrada de etiquetas.stack')
+  }
+
+  it('con la entrada borrada del lock', async () => {
+    const lock = await sembrarLock(cvEs, cvEn, glosario)
+    delete lock.unidades[claveDeStack(lock)]
+    const p = await plan(cvEs, cvEn, lock)
+    assert.equal(p.requiereEscritura, true)
+    assert.ok(
+      p.bloqueos.some((b) => b.includes('hojas neutras desfasadas')),
+      p.bloqueos.join(' · '),
+    )
+  })
+
+  it('con el hash de la entrada desfasado', async () => {
+    const lock = await sembrarLock(cvEs, cvEn, glosario)
+    const clave = claveDeStack(lock)
+    const entrada = presente(lock.unidades[clave])
+    lock.unidades[clave] = { ...entrada, hashEn: 'f'.repeat(64) }
+    const p = await plan(cvEs, cvEn, lock)
+    assert.equal(p.requiereEscritura, true)
+    assert.ok(
+      p.bloqueos.some((b) => b.includes('hojas neutras desfasadas')),
+      p.bloqueos.join(' · '),
+    )
+  })
+
+  it('con el EN editado (textoFinal ≠ textoEn)', async () => {
+    const lock = await sembrarLock(cvEs, cvEn, glosario)
+    const en = clonar(cvEn)
+    en.etiquetas.stack = 'Tech stack'
+    const p = await plan(cvEs, en, lock)
+    assert.equal(p.requiereEscritura, true)
+    const decision = p.decisiones.find((d) => d.ruta === 'etiquetas.stack')
+    assert.equal(decision?.textoFinal, 'Stack')
+    assert.equal(decision?.textoEn, 'Tech stack')
+    assert.ok(
+      p.bloqueos.some((b) => b.includes('hojas neutras desfasadas')),
+      p.bloqueos.join(' · '),
+    )
   })
 })
 
@@ -805,6 +958,24 @@ describe('el CLI del pipeline', () => {
     assert.match(check.salida, /check OK/)
   })
 
+  it('reordenar solo el ES no reescribe ni el EN ni el lock (y --check pasa)', () => {
+    const dir = copia()
+    const es = JSON.parse(readFileSync(ruta(dir, 'es.json'), 'utf8'))
+    es.experiencia.reverse()
+    for (const puesto of es.experiencia) puesto.puntos.reverse()
+    es.blandas.reverse()
+    writeFileSync(ruta(dir, 'es.json'), JSON.stringify(es, null, 2))
+    const antesEn = md5(ruta(dir, 'en.json'))
+    const antesLock = md5(ruta(dir, 'traduccion.lock.json'))
+    const r = cli(dir, ['--proveedor', 'mock'])
+    assert.equal(r.estado, 0, r.error)
+    assert.match(r.salida, /sin escrituras/)
+    assert.equal(md5(ruta(dir, 'en.json')), antesEn)
+    assert.equal(md5(ruta(dir, 'traduccion.lock.json')), antesLock)
+    const check = cli(dir, ['--check'])
+    assert.equal(check.estado, 0, check.error)
+  })
+
   it('--dry-run no escribe', () => {
     const dir = copia()
     const es = JSON.parse(readFileSync(ruta(dir, 'es.json'), 'utf8'))
@@ -860,7 +1031,7 @@ describe('el CLI del pipeline', () => {
     assert.equal(check.estado, 1)
     assert.match(check.error, /pendientes de revisión humana/)
 
-    const revision = cli(dir, ['--revisar', '--si'])
+    const revision = cli(dir, ['--proveedor', 'mock', '--revisar', '--si'])
     assert.equal(revision.estado, 0, revision.error)
     assert.match(revision.salida, /marcadas como revisado/)
     assert.match(revision.salida, /- ES:/)
@@ -881,7 +1052,7 @@ describe('el CLI del pipeline', () => {
     lock.pipeline.unidades[clave] = entrada
     writeFileSync(ruta(dir, 'traduccion.lock.json'), JSON.stringify(lock, null, 2))
     const antesEn = md5(ruta(dir, 'en.json'))
-    const r = cli(dir, ['--revisar', '--si'])
+    const r = cli(dir, ['--proveedor', 'mock', '--revisar', '--si'])
     assert.equal(r.estado, 0, r.error)
     assert.equal(md5(ruta(dir, 'en.json')), antesEn)
     const despues = JSON.parse(readFileSync(ruta(dir, 'traduccion.lock.json'), 'utf8'))
@@ -895,7 +1066,7 @@ describe('el CLI del pipeline', () => {
     entrada.estado = 'maquina'
     lock.pipeline.unidades[clave] = entrada
     writeFileSync(ruta(dir, 'traduccion.lock.json'), JSON.stringify(lock, null, 2))
-    const r = cli(dir, ['--revisar'])
+    const r = cli(dir, ['--proveedor', 'mock', '--revisar'])
     assert.equal(r.estado, 0, r.error)
     assert.match(r.salida, /sin aceptar/)
     const despues = JSON.parse(readFileSync(ruta(dir, 'traduccion.lock.json'), 'utf8'))
@@ -929,6 +1100,34 @@ describe('el CLI del pipeline', () => {
     const r = cli(dir, ['--proveedor', 'mock', '--publicar'])
     assert.equal(r.estado, 2)
     assert.match(r.error, /solo aplica al modo borrador/)
+  })
+
+  it('--check no exige --proveedor (no hace llamadas)', () => {
+    const dir = copia()
+    const r = cli(dir, ['--check'])
+    assert.equal(r.estado, 0, r.error)
+    assert.match(r.salida, /check OK/)
+  })
+
+  it('--revisar sin --proveedor se rechaza (se aprueba una configuración concreta)', () => {
+    const dir = copia()
+    const r = cli(dir, ['--revisar', '--si'])
+    assert.equal(r.estado, 2)
+    assert.match(r.error, /--revisar necesita --proveedor/)
+  })
+
+  it('--check detecta una hoja neutra sin entrada en el lock', () => {
+    const dir = copia()
+    const lock = JSON.parse(readFileSync(ruta(dir, 'traduccion.lock.json'), 'utf8'))
+    const clave = Object.keys(lock.pipeline.unidades).find((k) => k.startsWith('etiquetas.stack::'))
+    assert.ok(clave)
+    delete lock.pipeline.unidades[clave]
+    writeFileSync(ruta(dir, 'traduccion.lock.json'), JSON.stringify(lock, null, 2))
+    const antesEn = md5(ruta(dir, 'en.json'))
+    const r = cli(dir, ['--check'])
+    assert.equal(r.estado, 1)
+    assert.match(r.error, /hojas neutras desfasadas/)
+    assert.equal(md5(ruta(dir, 'en.json')), antesEn)
   })
 
   it('--check sin sección pipeline falla con nombre', () => {
