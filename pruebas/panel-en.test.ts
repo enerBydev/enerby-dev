@@ -158,6 +158,30 @@ describe('publicar el CV: ES y agregado exacto, nunca EN', () => {
   })
 })
 
+describe('el arnés de cableado mide el contrato de hoy', () => {
+  // El incidente del PR #78: el arnés mandaba un EN modificado (para probar
+  // guardias de CV sin que interfiriera otro) y huellas inventadas. Con el EN de
+  // solo lectura eso es un 400 del guardia del EN, y seis casos dejaron de medir
+  // lo que decían medir. Esta prueba fija las piezas que los casos válidos usan.
+  const arnes = fuente('verificacion/cableado.mjs')
+
+  it('las peticiones válidas parten del EN vigente y de las huellas servidas', () => {
+    assert.match(arnes, /const HUELLAS = servido\?\.huellas/, 'huellas inventadas')
+    assert.match(
+      arnes,
+      /const cvSoloEs = \(cambios\) => cvBase\(\{ es: cambios \}\)/,
+      'los casos de CV vuelven a tocar el EN',
+    )
+    assert.match(arnes, /cv: clonar\(cvArchivo\)/, 'el control válido no manda el par real')
+    assert.doesNotMatch(arnes, /cvSinDestacados/, 'vuelve el CV con el EN modificado')
+  })
+
+  it('el caso de destacado sin proyecto quita una ficha real, no inventa el EN', () => {
+    assert.match(arnes, /enDisco\.filter\(\(p\) => p\.slug !== slugFantasma\)/)
+    assert.match(arnes, /new RegExp\(slugFantasma\)/)
+  })
+})
+
 describe('la proyección del estado: unidad, estado y procedencia', () => {
   const es = leerJSON('content/cv/es.json') as CV
   const en = leerJSON('content/cv/en.json') as CV

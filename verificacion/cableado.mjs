@@ -850,10 +850,12 @@ const publicarCrudo = (cuerpo) =>
   })
 
 // La punta y las huellas que manda el panel. Aquí no hay GitHub detrás (ni token),
-// así que solo importa que tengan FORMA válida: sin token, el endpoint responde
-// 503 antes de mirarlas. Los casos de 400 por contenido siguen siendo 400.
+// así que la rama no se consulta: sin token, el endpoint responde 503 después de
+// validar el cuerpo. Las huellas son las REALES que sirve el panel (incluida la
+// del EN, que desde CV-16 es una dependencia de lo que se publica); una huella
+// inventada ya no representa lo que el panel manda.
 const BASE_SHA = 'a'.repeat(40)
-const HUELLAS = {
+const HUELLAS = servido?.huellas ?? {
   'content/proyectos.json': '0'.repeat(64),
   'content/cv/es.json': '0'.repeat(64),
   'content/cv/en.json': '0'.repeat(64),
@@ -874,11 +876,6 @@ const cvBase = (cambios = {}) => {
   for (const idioma of ['es', 'en']) Object.assign(par[idioma], cambios[idioma] ?? {})
   return par
 }
-const cvCon = (slug) =>
-  cvBase({
-    es: { destacados: [{ slug, lineas: ['x'] }] },
-    en: { destacados: [{ slug, lineas: ['x'] }] },
-  })
 
 // ── UN SOLO CONTRATO: lo que publica es lo que se pinta ─────────────────────
 //
@@ -900,11 +897,10 @@ const fichaBase = {
   anio: '2026',
   clave: 'x/y',
 }
-// El CV va SIN destacados en todos estos casos, para que el único motivo posible de
-// un 400 sea el contrato de la ficha. Sin eso, publicar una lista de proyectos que
-// no incluye los que el CV destaca da 400 por el OTRO guardia — correcto, pero
-// entonces el gate no mediría lo que dice medir. Lo cazó su propio caso de control.
-const cvSinDestacados = cvBase({ es: { destacados: [] }, en: { destacados: [] } })
+// Los proyectos REALES van delante y no se manda CV: desde CV-16 el EN no se
+// edita desde el panel, y un EN cambiado da 400 ANTES de mirar la ficha. Con la
+// lista completa, `validarDestacados` encuentra todos los slugs del CV real y el
+// único motivo posible de un 400 es el contrato de la ficha que se añade.
 for (const [comoRompe, parche] of [
   ['stack vacío', { stack: [] }],
   ['aporte vacío', { aporte: [] }],
@@ -917,7 +913,7 @@ for (const [comoRompe, parche] of [
   ['sin categoría', { categoria: undefined }],
   ['categoría inventada', { categoria: 'movil' }],
 ]) {
-  const r = await publicar({ proyectos: [{ ...fichaBase, ...parche }], cv: cvSinDestacados })
+  const r = await publicar({ proyectos: [...enDisco, { ...fichaBase, ...parche }] })
   const texto = await r.text()
   anota(
     `contrato: ${comoRompe}`,
@@ -938,7 +934,7 @@ for (const [comoRompe, parche] of [
 // El control: la misma ficha SIN romper pasa la validación y falla después, en el
 // commit, por no haber token de GitHub. Sin esto, un validador que rechazara todo
 // pasaría las seis comprobaciones de arriba.
-const fichaSana = await publicar({ proyectos: [fichaBase], cv: cvSinDestacados })
+const fichaSana = await publicar({ proyectos: [...enDisco, fichaBase] })
 anota(
   'contrato: una ficha sana SÍ pasa',
   fichaSana.status !== 400,
@@ -954,16 +950,15 @@ for (const [comoEs, lista] of [
   ['cadena', ['x']],
   ['lista anidada', [[]]],
 ]) {
-  const r = await publicar({ proyectos: lista, cv: cvSinDestacados })
+  const r = await publicar({ proyectos: lista })
   anota(`ficha basura: ${comoEs}`, r.status === 400, `HTTP ${r.status} (400 esperado, NUNCA 500)`)
 }
 
 // Y el cuerpo basura no puede costar un 500, igual que en el formulario público.
 //
-// El MISMO valor basura en los dos idiomas. Con `en: []` el 400 podía venir de
-// que los idiomas no cuentan lo mismo (otro guardia, correcto) y este caso no
-// mediría lo que dice medir: que un `destacados` que no es una lista se rechaza
-// por su forma. Iguales, la única causa posible es la basura.
+// La basura va SOLO en el ES: el EN es el vigente y no se toca. Así el 400 solo
+// puede venir de la forma del ES (`cargarCV`), no de un EN cambiado ni de la
+// pareja de idiomas, y el caso mide lo que dice medir.
 for (const [comoEs, destacados] of [
   ['objeto', {}],
   ['número', 7],
@@ -971,7 +966,7 @@ for (const [comoEs, destacados] of [
   ['cadena', 'abc'],
 ]) {
   const r = await publicar({
-    cv: cvBase({ es: { destacados }, en: { destacados } }),
+    cv: cvBase({ es: { destacados } }),
   })
   anota(
     `destacados basura: ${comoEs}`,
@@ -986,8 +981,7 @@ for (const [comoEs, destacados] of [
 // haría que la comprobación de concurrencia siempre coincidiera, o sea, decoración.
 // Estas dos puertas se miden sin token porque son validación del cuerpo.
 const sinBase = await publicarCrudo({
-  proyectos: [fichaBase],
-  cv: cvSinDestacados,
+  cv: clonar(cvArchivo),
   huellas: HUELLAS,
 })
 const textoSinBase = await sinBase.text()
@@ -998,8 +992,7 @@ anota(
 )
 
 const sinHuellas = await publicarCrudo({
-  proyectos: [fichaBase],
-  cv: cvSinDestacados,
+  cv: clonar(cvArchivo),
   baseSha: BASE_SHA,
 })
 const textoSinHuellas = await sinHuellas.text()
@@ -1011,19 +1004,17 @@ anota(
 
 // ── EL CV QUE SE PUBLICA TIENE QUE ESTAR ENTERO Y EMPAREJADO ────────────────
 //
-// El editor del panel cuelga de `cv[idioma]` y el botón «+ Destacado» siembra
-// `lineas: ['']`. Sin estas puertas, publicar dejaba pasar: una viñeta vacía en el
-// CV, el mismo proyecto pintado dos veces, y —lo peor— un CV español con un
-// proyecto y uno inglés sin él. Ese último es el defecto reportado movido de sitio.
+// El ES es la única fuente editable del panel; el EN lo escribe el pipeline y
+// publicar exige que sea exactamente el vigente. Aun así el endpoint comprueba
+// que los dos idiomas cuenten lo mismo: un ES con un destacado de más y un EN
+// viejo desplegaría un CV incoherente (Pages ejecuta `pnpm run build`, no
+// `just ci`, así que la prueba que compara los dos idiomas se pondría roja
+// DESPUÉS del despliegue).
 //
-// Y llegarían a producción: Pages ejecuta `pnpm run build`, no `just ci`, así que
-// la prueba que compara los dos idiomas se pondría roja DESPUÉS del despliegue.
-const cvPar = (destacadosEs, destacadosEn, cursos) =>
-  cvBase({
-    es: { destacados: destacadosEs, cursos: cursos ?? [] },
-    en: { destacados: destacadosEn ?? destacadosEs, cursos: cursos ?? [] },
-  })
-const conProsa = (slug) => ({ slug, lineas: ['algo que decir'] })
+// Cada caso parte del par REAL y cambia solo el ES: si se cambiara el EN, el 400
+// vendría del guardia del EN de solo lectura y el gate dejaría de medir lo que
+// dice medir.
+const cvSoloEs = (cambios) => cvBase({ es: cambios })
 
 // ── UN SOLO IDIOMA NO PUEDE BORRAR EL OTRO ──────────────────────────────────
 //
@@ -1045,20 +1036,34 @@ for (const [nombre, cuerpo] of [
 }
 
 for (const [comoRompe, cuerpo] of [
-  ['destacado sin prosa', cvPar([{ slug: 'enerby-dev', lineas: [''] }])],
-  ['destacado sin la clave lineas', cvPar([{ slug: 'enerby-dev' }])],
-  ['destacado repetido', cvPar([conProsa('enerby-dev'), conProsa('enerby-dev')])],
   [
-    'idiomas desparejados',
-    cvPar([conProsa('enerby-dev'), conProsa('oc-diagdoc')], [conProsa('enerby-dev')]),
+    'destacado sin prosa',
+    cvSoloEs({
+      destacados: cvArchivo.es.destacados.map((d, i) => (i === 0 ? { ...d, lineas: [''] } : d)),
+    }),
   ],
   [
+    'destacado sin la clave lineas',
+    cvSoloEs({
+      destacados: cvArchivo.es.destacados.map((d, i) => (i === 0 ? { slug: d.slug } : d)),
+    }),
+  ],
+  [
+    'destacado repetido',
+    cvSoloEs({
+      destacados: [
+        cvArchivo.es.destacados[0],
+        { ...cvArchivo.es.destacados[1], slug: cvArchivo.es.destacados[0].slug },
+        ...cvArchivo.es.destacados.slice(2),
+      ],
+    }),
+  ],
+  ['idiomas desparejados', cvSoloEs({ destacados: cvArchivo.es.destacados.slice(1) })],
+  [
     'cursos desparejados',
-    (() => {
-      const c = cvPar([conProsa('enerby-dev')])
-      c.es.cursos = [{ titulo: 'X', emisor: 'Y', periodo: '2026' }]
-      return c
-    })(),
+    cvSoloEs({
+      cursos: [...(cvArchivo.es.cursos ?? []), { titulo: 'X', emisor: 'Y', periodo: '2026' }],
+    }),
   ],
 ]) {
   const r = await publicar({ cv: cuerpo })
@@ -1071,14 +1076,19 @@ for (const [comoRompe, cuerpo] of [
 
 // El control: un CV entero y emparejado pasa la validación y falla después, en el
 // commit, por no haber token de GitHub.
-const cvSano = await publicar({ cv: cvPar([conProsa('enerby-dev')]) })
+const cvSano = await publicar({ cv: clonar(cvArchivo) })
 anota(
   'CV: uno entero SÍ pasa',
   cvSano.status !== 400,
   `HTTP ${cvSano.status} (cualquier cosa menos 400)`,
 )
 
-const conSlugFantasma = await publicar({ cv: cvCon('proyecto-que-no-existe') })
+// El destacado real que se queda sin su ficha en la lista publicada: es el
+// camino de verdad (un proyecto borrado), y el EN no se toca.
+const slugFantasma = cvArchivo.en.destacados[0]?.slug
+const conSlugFantasma = await publicar({
+  proyectos: enDisco.filter((p) => p.slug !== slugFantasma),
+})
 const textoFantasma = await conSlugFantasma.text()
 anota(
   'un destacado sin proyecto se RECHAZA',
@@ -1089,7 +1099,7 @@ anota(
   'y el error dice cuál y qué hay',
   // Debe decir CUÁL falla, QUÉ pasaría si se publicara, y qué hacer al respecto.
   // Un «no válido» a secas obliga a adivinar cuál de los destacados es.
-  /proyecto-que-no-existe/.test(textoFantasma) &&
+  new RegExp(slugFantasma).test(textoFantasma) &&
     /isponibles/.test(textoFantasma) &&
     /desaparecer/.test(textoFantasma),
   textoFantasma.slice(0, 110),
@@ -1098,7 +1108,7 @@ anota(
 // El control que le da dientes: con un slug que SÍ existe, la validación pasa y el
 // fallo llega más tarde y por otro motivo (no hay token de GitHub en el cableado).
 // Sin este caso, una validación que rechazara todo pasaría la prueba de arriba.
-const conSlugReal = await publicar({ cv: cvCon('enerby-dev') })
+const conSlugReal = await publicar({ proyectos: enDisco, cv: clonar(cvArchivo) })
 anota(
   'y un destacado real SÍ pasa la validación',
   conSlugReal.status !== 400,

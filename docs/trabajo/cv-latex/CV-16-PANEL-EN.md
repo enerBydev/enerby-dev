@@ -168,16 +168,16 @@ sino porque ya existe y está revisada.
 
 | Comando | Exit | Resultado |
 |---|---|---|
-| `nix develop --offline -c just probar` | 0 | 543 pruebas, 543 pasan, 0 fallan |
+| `nix develop --offline -c just probar` | 0 | 545 pruebas, 545 pasan, 0 fallan |
 | `nix develop --offline -c just typecheck` | 0 | `vue-tsc --build --force` sin errores |
 | `nix develop --offline -c just lint` | 0 | sin errores (quedan avisos preexistentes) |
 | `nix develop --offline -c just build` | 0 | Nuxt/Nitro construye |
-| `nix develop --offline -c just ci` | 0 | 543/543 pruebas, lint, typecheck, build, teléfono y metadatos; `audit` es advisory (127 avisos preexistentes) |
+| `nix develop --offline -c just ci` | 0 | 545/545 pruebas, lint, typecheck, build, teléfono y metadatos; `audit` es advisory (127 avisos preexistentes) |
 | `nix develop --offline -c just cableado` | 1 | **NO verde, y no se declara verde**: `wrangler pages dev` nunca llega a «Ready on http». Clasificado como limitación del sandbox (ver abajo) |
 | `git diff --check` | 0 | sin espacios sobrantes |
 
 Después de corregir un comentario (sin cambio de código) se repitieron
-`just lint typecheck probar` sobre el árbol final: exit 0, 543/543.
+`just lint typecheck probar` sobre el árbol final: exit 0, 545/545.
 
 **El cableado, clasificado:** el fallo es `CABLEADO: el worker no arrancó`, con
 avisos de empaquetado del wrangler del nix store (`@cloudflare/workers-tsconfig`
@@ -214,3 +214,46 @@ del panel.
   enviado con otro orden de claves es aceptado (es el mismo contenido).
 - El panel no edita el lock: marcar `revisado` es el CLI, con terminal.
 - `just cableado` no se pudo ejecutar en este sandbox (wrangler no arranca; ver §10): queda sin declarar verde, no como pasado.
+
+## 13 · Incidente del cableado (PR #78) y su corrección
+
+El primer HEAD (`bda776d`) puso rojo el cableado del runner. **No era
+infraestructura**: el runner ejecutó workerd, y `verificacion/cableado.mjs`
+seguía escrito para el contrato anterior del panel.
+
+**Causa.** El arnés fabricaba un CV con el EN modificado para aislar cada
+guardia (`cvSinDestacados`, `cvPar`, `cvCon`) y mandaba huellas inventadas. Con
+el EN de solo lectura, el endpoint compara el EN del cuerpo con el vigente y
+responde 400 antes de llegar al guardia que cada caso quería medir. Seis casos
+fallaron: la ficha sana, el CV entero, los dos controles de destacado y los dos
+de `baseSha`/`huellas` (cuyo 400 pasó a hablar del EN, no de lo que faltaba).
+
+**Corrección (sin relajar ninguna aserción y sin cambiar la intención del
+contrato):**
+
+- las peticiones válidas mandan el par REAL (`clonar(cvArchivo)`);
+- `HUELLAS` son las que sirve el propio panel (`servido.huellas`), no ceros;
+- los casos de CV parten del par real y cambian solo el ES (`cvSoloEs`), para
+  que el 400 venga del guardia de forma o de pareja que se quiere medir;
+- los casos de ficha publican la lista REAL de proyectos + la ficha (o sin CV),
+  así `validarDestacados` no intercepta;
+- «un destacado sin proyecto» ya no inventa un EN: quita una ficha real de la
+  lista publicada, que es el camino de verdad, y el mensaje se comprueba contra
+  ese slug;
+- `publicar sin baseSha` y `publicar sin huellas` mandan el CV real para llegar
+  a `validarLectura`, que es quien da los mensajes que el arnés espera.
+
+`pruebas/panel-en.test.ts` fija las piezas del arnés (huellas servidas, CV real,
+casos de CV solo-ES, destacado fantasma por ficha real ausente) para que no se
+vuelva a desincronizar en silencio.
+
+**Verificación local.** En este sandbox workerd no arranca (§10), pero el
+contrato se ejerció contra el **servidor de desarrollo Nuxt** (`nuxt dev`,
+`NUXT_PANEL_TOKEN` de prueba), replicando los casos del arnés con un script
+aparte: ficha sana 503 · sin baseSha 400 con «baseSha» · sin huellas 400 con
+«huellas» · CV entero 503 · EN editado 400 nombrando `cv.en` · ficha rota 400 ·
+destacado sin proyecto 400 con el slug, «Disponibles» y «desaparecerá» ·
+destacado real 503, más los casos de CV (solo ES, solo EN, tercer idioma,
+destacado sin prosa, sin `lineas`, repetido, idiomas y cursos desparejados) y los
+de `destacados` basura. **21/21 OK** (503 = alcanzó la etapa de commit, que sin token
+de GitHub es lo máximo que puede lograrse; 200 con el GitHub falso).
