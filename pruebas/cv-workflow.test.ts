@@ -1,17 +1,28 @@
 /**
- * El workflow del CV: congelado, manual y de solo lectura.
+ * El workflow del CV (CV-12): verifica en PR, regenera a mano, nunca escribe main.
  *
- * ═══ POR QUÉ CAMBIA ESTA PRUEBA ═══
+ * ═══ QUÉ SE VIGILA ═══
  *
- * Antes vigilaba que un push a main con cambios en la hoja regenerase los PDF.
- * Ese pipeline escribía en main con `git commit` + `git push`, y durante la
- * campaña LaTeX es un segundo escritor sobre la rama que solo debe moverse con
- * el release aprobado (CV-22). La reescritura completa es CV-12; hasta entonces
- * el workflow queda congelado a mano, sin escritura.
+ *  · Solo dos disparadores: pull_request (verificación de solo lectura) y
+ *    workflow_dispatch (regeneración protegida). Ni push ni pull_request_target.
+ *  · Los paths del PR incluyen TODAS las entradas del lock (derivadas de
+ *    modules/cv-lock/frescura.ts) y EXCLUYEN las salidas generadas
+ *    (content/cv/en.json, content/cv/*lock*.json, public/cv/**): el workflow no
+ *    se muerde la cola.
+ *  · contents: write existe SOLO en el job de regeneración, que corre por
+ *    workflow_dispatch y abre la PR hacia develop. Los jobs de PR son read.
+ *  · La clave del traductor solo la ve el job de traducción, en su Environment,
+ *    y ese job no compila. La compilación no recibe secretos.
+ *  · Ningún git push puede apuntar a main (ni a develop): se empuja una rama.
+ *  · Concurrencia por ref y cancel-in-progress: false: una escritura a medias no
+ *    se cancela.
  *
- * La comprobación de frescura por fechas de commit se retira a propósito:
- * mientras el pipeline está congelado los PDF no se regeneran. Vuelve en CV-17,
- * que es el único issue autorizado a tocar `public/cv/`.
+ * ═══ POR QUÉ NO HAY GREP ═══
+ *
+ * El YAML se parsea con un analizador estricto (más abajo): entiende mapas,
+ * secuencias, escalares de bloque y de flujo, y LANZA en vez de adivinar cuando
+ * no entiende una línea. Un grep sobre el texto se satisface con un comentario
+ * y no distingue `paths:` de `paths-ignore:`.
  *
  * ═══ POR QUÉ HAY MUTACIONES EN MEMORIA ═══
  *
@@ -21,136 +32,709 @@
  * estas pruebas se ponen rojas.
  */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
-import { disparadores, problemasCvWorkflow } from './apoyo/gobierno.ts'
+import {
+  DIR_FUENTES,
+  ENTRADAS_GENERADOR,
+  ENTRADAS_JSON,
+  ENTRADAS_OPCIONALES,
+  LOCK_CV,
+  PDF_PUBLICO,
+} from '../modules/cv-lock/frescura.ts'
 
 const raiz = new URL('../', import.meta.url)
-const flujo = readFileSync(new URL('.github/workflows/cv.yml', raiz), 'utf8')
+const leer = (ruta: string) => readFileSync(new URL(ruta, raiz), 'utf8')
+const flujo = leer('.github/workflows/cv.yml')
 
-/** Copia del workflow con un `push` a la rama de integración y un path dado. */
-const conPath = (patron: string) =>
-  flujo.replace(
-    'on:\n  workflow_dispatch:',
-    `on:\n  push:\n    branches: [feature/cv-latex]\n    paths:\n      - "${patron}"\n  workflow_dispatch:`,
+// ── Analizador YAML (subconjunto estricto) ──────────────────────────────────
+//
+// No es un grep: construye el árbol. Soporta lo que usa un workflow de GitHub:
+// mapas y secuencias por sangría, escalares planos, entre comillas y de bloque
+// (| y >), y listas de flujo [a, b]. Lo que no entiende LANZA con la línea: un
+// parser que adivina convierte una guarda en una tautología.
+
+type Escalar = string | number | boolean | null
+type Yaml = Escalar | Yaml[] | { [clave: string]: Yaml }
+type Mapa = { [clave: string]: Yaml }
+
+function analizarYaml(fuente: string): Mapa {
+  const crudas = fuente.split('\n')
+  let i = 0
+
+  const saltarVacias = () => {
+    while (i < crudas.length && /^\s*(#.*)?$/.test(crudas[i] ?? '')) i++
+  }
+
+  const sangriaDe = (linea: string): number => {
+    const espacios = /^ */.exec(linea)?.[0].length ?? 0
+    if (linea[espacios] === '\t') throw new Error(`tabulador en la línea ${i + 1}`)
+    return espacios
+  }
+
+  /** Quita un comentario en línea, respetando comillas. */
+  const sinComentario = (texto: string): string => {
+    let comillas: string | null = null
+    for (let j = 0; j < texto.length; j++) {
+      const caracter = texto[j] ?? ''
+      if (comillas) {
+        if (caracter === comillas && texto[j - 1] !== '\\') comillas = null
+        continue
+      }
+      if (caracter === "'" || caracter === '"') {
+        comillas = caracter
+        continue
+      }
+      if (caracter === '#' && (j === 0 || /\s/.test(texto[j - 1] ?? ''))) {
+        return texto.slice(0, j)
+      }
+    }
+    return texto
+  }
+
+  const partirFlujo = (texto: string): string[] => {
+    const items: string[] = []
+    let actual = ''
+    let comillas: string | null = null
+    for (const caracter of texto) {
+      if (comillas) {
+        actual += caracter
+        if (caracter === comillas) comillas = null
+        continue
+      }
+      if (caracter === "'" || caracter === '"') {
+        comillas = caracter
+        actual += caracter
+        continue
+      }
+      if (caracter === ',') {
+        items.push(actual)
+        actual = ''
+        continue
+      }
+      actual += caracter
+    }
+    if (actual.trim() !== '') items.push(actual)
+    return items
+  }
+
+  const escalar = (bruto: string): Escalar => {
+    const texto = sinComentario(bruto).trim()
+    if (texto === '') return null
+    if (/^'.*'$/.test(texto)) return texto.slice(1, -1).replaceAll("''", "'")
+    if (/^".*"$/.test(texto)) return JSON.parse(texto) as string
+    if (texto === 'true') return true
+    if (texto === 'false') return false
+    if (texto === 'null' || texto === '~') return null
+    if (/^-?\d+$/.test(texto)) return Number(texto)
+    if (texto.startsWith('[') && texto.endsWith(']')) {
+      const dentro = texto.slice(1, -1).trim()
+      return dentro === '' ? [] : partirFlujo(dentro).map((item) => escalar(item))
+    }
+    return texto
+  }
+
+  const escalarDeBloque = (sangriaPadre: number, indicador: string): string => {
+    const recolectadas: string[] = []
+    while (i < crudas.length) {
+      const linea = crudas[i] ?? ''
+      if (/^\s*$/.test(linea)) {
+        recolectadas.push('')
+        i++
+        continue
+      }
+      if (sangriaDe(linea) <= sangriaPadre) break
+      recolectadas.push(linea)
+      i++
+    }
+    while (recolectadas.length > 0 && (recolectadas[recolectadas.length - 1] ?? '').trim() === '') {
+      recolectadas.pop()
+    }
+    const minimo = Math.min(
+      ...recolectadas.filter((linea) => linea.trim() !== '').map((linea) => sangriaDe(linea)),
+    )
+    const lineas = recolectadas.map((linea) => (linea.trim() === '' ? '' : linea.slice(minimo)))
+    const plegado = indicador.startsWith('>')
+    let contenido = ''
+    if (plegado) {
+      for (const linea of lineas) {
+        if (linea === '') contenido += '\n'
+        else contenido += (contenido === '' || contenido.endsWith('\n') ? '' : ' ') + linea
+      }
+    } else {
+      contenido = lineas.join('\n')
+    }
+    const recortado = indicador.startsWith('|-') || indicador.startsWith('>-')
+    return recortado ? contenido : `${contenido}\n`
+  }
+
+  const bloque = (sangria: number): Yaml => {
+    saltarVacias()
+    if (i >= crudas.length) return null
+    const primera = crudas[i] ?? ''
+    if (sangriaDe(primera) < sangria) return null
+    if (/^ *-(?: |$)/.test(primera)) return secuencia(sangriaDe(primera))
+    return mapa(sangriaDe(primera))
+  }
+
+  const secuencia = (sangria: number): Yaml[] => {
+    const salida: Yaml[] = []
+    while (true) {
+      saltarVacias()
+      if (i >= crudas.length) break
+      const linea = crudas[i] ?? ''
+      const espacios = sangriaDe(linea)
+      if (espacios < sangria) break
+      if (espacios > sangria) throw new Error(`sangría inesperada en la línea ${i + 1}`)
+      const item = /^ *-(?: (.*))?$/.exec(linea)
+      if (!item) break
+      const resto = (item[1] ?? '').trimEnd()
+      if (resto === '') {
+        i++
+        salida.push(bloque(sangria + 1) ?? null)
+        continue
+      }
+      if (/^[\w.@/-]+:(?:\s|$)/.test(resto)) {
+        // El ítem abre un mapa: se reescribe la línea con la sangría de sus claves.
+        crudas[i] = ' '.repeat(sangria + 2) + resto
+        salida.push(mapa(sangria + 2))
+        continue
+      }
+      salida.push(escalar(resto))
+      i++
+    }
+    return salida
+  }
+
+  const mapa = (sangria: number): Mapa => {
+    const salida: Mapa = {}
+    while (true) {
+      saltarVacias()
+      if (i >= crudas.length) break
+      const linea = crudas[i] ?? ''
+      const espacios = sangriaDe(linea)
+      if (espacios < sangria) break
+      if (espacios > sangria) throw new Error(`sangría inesperada en la línea ${i + 1}`)
+      if (/^ *-(?: |$)/.test(linea)) throw new Error(`secuencia sin clave en la línea ${i + 1}`)
+      const entrada = /^ *([^:\s][^:]*?):(?:\s+(.*))?$/.exec(linea)
+      if (!entrada) throw new Error(`no entiendo la línea ${i + 1}: ${JSON.stringify(linea)}`)
+      const clave = entrada[1] ?? ''
+      const resto = (entrada[2] ?? '').trimEnd()
+      i++
+      let valor: Yaml
+      if (/^[|>]/.test(resto)) {
+        valor = escalarDeBloque(sangria, resto)
+      } else if (sinComentario(resto).trim() === '') {
+        valor = bloque(sangria + 1)
+      } else {
+        valor = escalar(resto)
+      }
+      if (Object.hasOwn(salida, clave)) throw new Error(`clave duplicada «${clave}»`)
+      salida[clave] = valor
+    }
+    return salida
+  }
+
+  const documento = bloque(0)
+  if (documento === null || typeof documento !== 'object' || Array.isArray(documento)) {
+    throw new Error('el documento no es un mapa')
+  }
+  saltarVacias()
+  if (i < crudas.length) throw new Error(`contenido inesperado en la línea ${i + 1}: ${crudas[i]}`)
+  return documento
+}
+
+// ── Guardas sobre el YAML parseado ─────────────────────────────────────────
+
+interface Problema {
+  regla: string
+  detalle: string
+}
+
+const CLAVE_TRADUCTOR = 'CV_TRADUCCION_API_KEY'
+
+/** La expresión de GitHub Actions, armada por partes para que biome no la lea como plantilla. */
+const expresionSecreto = ['$', '{{ secrets.', CLAVE_TRADUCTOR, ' }}'].join('')
+
+/** Salidas que el pipeline genera: si los paths las cubren, el workflow se muerde la cola. */
+const SALIDAS_GENERADAS = [
+  'content/cv/en.json',
+  'content/cv/traduccion.lock.json',
+  LOCK_CV,
+  ...Object.values(PDF_PUBLICO),
+  'public/cv/otro.pdf',
+]
+
+/** Todo lo que el lock hashea como entrada, derivado de sus fuentes reales. */
+const ENTRADAS_LOCK = [
+  ...ENTRADAS_JSON,
+  ...ENTRADAS_GENERADOR,
+  ...ENTRADAS_OPCIONALES,
+  // Proyecciones del lock (modules/cv-lock/frescura.ts).
+  'content/proyectos.json',
+  'app/data/perfil.ts',
+  // Fuentes vendorizadas: todas las que hay hoy en el directorio.
+  ...readdirSync(new URL(`../${DIR_FUENTES}`, import.meta.url))
+    .filter((archivo) => archivo.endsWith('.ttf'))
+    .map((archivo) => `${DIR_FUENTES}/${archivo}`),
+]
+
+function globARegExp(patron: string): RegExp {
+  let fuente = ''
+  for (let i = 0; i < patron.length; i++) {
+    const caracter = patron[i] ?? ''
+    if (caracter === '*') {
+      if (patron[i + 1] === '*') {
+        fuente += '.*'
+        i++
+      } else {
+        fuente += '[^/]*'
+      }
+    } else if (caracter === '?') {
+      fuente += '[^/]'
+    } else {
+      fuente += caracter.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    }
+  }
+  return new RegExp(`^${fuente}$`)
+}
+
+/** ¿Los paths (con negaciones y orden, como GitHub) cubren este archivo? */
+function cubierto(paths: string[], archivo: string): boolean {
+  let cubre = false
+  for (const patron of paths) {
+    const negativo = patron.startsWith('!')
+    const limpio = negativo ? patron.slice(1) : patron
+    if (globARegExp(limpio).test(archivo)) cubre = !negativo
+  }
+  return cubre
+}
+
+function pideEscritura(permisos: Yaml | undefined): boolean {
+  if (permisos === undefined || permisos === null) return false
+  const texto = typeof permisos === 'string' ? permisos : JSON.stringify(permisos)
+  return (
+    /contents["']?\s*:\s*["']?write/.test(texto) ||
+    /pull-requests["']?\s*:\s*["']?write/.test(texto) ||
+    /\bwrite-all\b/.test(texto)
   )
+}
 
-describe('el workflow del CV queda congelado y sin escritura', () => {
+function guionesDelJob(job: Mapa): string[] {
+  const salida: string[] = []
+  for (const paso of (job.steps ?? []) as Mapa[]) {
+    if (typeof paso.run === 'string') salida.push(paso.run)
+  }
+  return salida
+}
+
+const lineasDeGuiones = (job: Mapa): string[] => guionesDelJob(job).join('\n').split('\n')
+
+/**
+ * Lo que este workflow no puede hacer.
+ *
+ * Devuelve TODOS los problemas, no el primero: arreglar una regla y descubrir
+ * la siguiente en la ronda siguiente cuesta una ronda por regla.
+ */
+function problemasDeWorkflow(fuente: string): Problema[] {
+  const problemas: Problema[] = []
+  const anotar = (regla: string, detalle: string) => problemas.push({ regla, detalle })
+  let documento: Mapa
+  try {
+    documento = analizarYaml(fuente)
+  } catch (error) {
+    return [{ regla: 'yaml', detalle: String(error) }]
+  }
+
+  const on = (documento.on ?? {}) as Mapa
+  const jobs = (documento.jobs ?? {}) as Record<string, Mapa>
+
+  // 1 · Disparadores
+  for (const prohibido of ['push', 'pull_request_target', 'schedule', 'release']) {
+    if (prohibido in on) anotar('seguridad', `disparador prohibido: ${prohibido}`)
+  }
+  if (!('pull_request' in on)) anotar('disparador', 'falta pull_request')
+  if (!('workflow_dispatch' in on)) anotar('disparador', 'falta workflow_dispatch')
+
+  const pr = (on.pull_request ?? {}) as Mapa
+  const ramas = pr.branches
+  if (!Array.isArray(ramas) || ramas.length === 0) {
+    anotar('disparador', 'pull_request sin filtro de ramas')
+  } else if (ramas.some((rama) => ['main', '*', '**'].includes(String(rama)))) {
+    anotar('disparador', 'pull_request alcanza main')
+  }
+  const paths = Array.isArray(pr.paths) ? pr.paths.map(String) : []
+  if (paths.length === 0) anotar('paths-lock', 'pull_request sin paths')
+
+  // 2 · Paths: todas las entradas del lock, ninguna salida generada
+  for (const entrada of ENTRADAS_LOCK) {
+    if (SALIDAS_GENERADAS.includes(entrada)) continue
+    if (!cubierto(paths, entrada)) anotar('paths-lock', `ningún path cubre la entrada ${entrada}`)
+  }
+  for (const salida of SALIDAS_GENERADAS) {
+    if (cubierto(paths, salida)) anotar('bucle', `los paths cubren una salida propia: ${salida}`)
+  }
+
+  // 3 · Permisos: escribir solo en la regeneración manual que abre la PR
+  const permisosGlobal = documento.permissions
+  if (pideEscritura(permisosGlobal)) anotar('permisos-pr', 'permissions global pide escritura')
+  for (const [nombre, job] of Object.entries(jobs)) {
+    if (!pideEscritura(job.permissions) && !pideEscritura(permisosGlobal)) continue
+    const soloDispatch = /workflow_dispatch/.test(String(job.if ?? ''))
+    const abrePr = guionesDelJob(job).join('\n').includes('gh pr create')
+    if (!soloDispatch || !abrePr) {
+      anotar('permisos-pr', `el job «${nombre}» pide escritura y no es la regeneración manual`)
+    }
+  }
+
+  // 4 · Secretos: solo en el job de traducción y solo en su Environment
+  for (const [nombre, job] of Object.entries(jobs)) {
+    const texto = JSON.stringify(job)
+    if (!texto.includes('secrets.') && !texto.includes(CLAVE_TRADUCTOR)) continue
+    if (nombre !== 'traduccion') {
+      anotar('secretos', `el job «${nombre}» usa secretos; solo «traduccion» puede`)
+    }
+    if (job.environment !== 'cv-traduccion') {
+      anotar('secretos', `el job «${nombre}» usa secretos fuera del Environment cv-traduccion`)
+    }
+    if (/just cv-(?:pdf|tex|ats|lock)|cv-pdf\.mjs|cv-tex\.mjs/.test(texto)) {
+      anotar('secretos', `el job «${nombre}» traduce y compila en el mismo job`)
+    }
+  }
+  if (jobs.traduccion?.environment !== 'cv-traduccion') {
+    anotar('secretos', 'falta el job de traducción en el Environment cv-traduccion')
+  }
+
+  // 5 · Escritura: nunca a main ni a develop; la PR siempre a develop
+  for (const [nombre, job] of Object.entries(jobs)) {
+    for (const linea of lineasDeGuiones(job)) {
+      if (/(^|[\s;&|(])git\s+(?:-c\s+\S+\s+)*push\b/.test(linea)) {
+        const tokens = linea.trim().split(/\s+/)
+        const refspecs = tokens.slice(tokens.indexOf('push') + 2)
+        if (refspecs.length === 0)
+          anotar('escritura-main', `«${nombre}» empuja sin refspec explícita`)
+        for (const refspec of refspecs) {
+          if (/(^|[:/])(main|develop)$/.test(refspec.replace(/["']/g, ''))) {
+            anotar('escritura-main', `«${nombre}» empuja a ${refspec}`)
+          }
+        }
+      }
+      if (/\bgh\s+pr\s+create\b/.test(linea)) {
+        if (!/--base\s+develop\b/.test(linea)) {
+          anotar('escritura-main', `«${nombre}» abre una PR que no apunta a develop`)
+        }
+        if (!/workflow_dispatch/.test(String(job.if ?? ''))) {
+          anotar('escritura-main', `«${nombre}» abre una PR fuera del dispatch manual`)
+        }
+      }
+    }
+  }
+
+  // 6 · Checkout sin credenciales persistentes y acciones fijadas
+  for (const [nombre, job] of Object.entries(jobs)) {
+    for (const paso of (job.steps ?? []) as Mapa[]) {
+      const uses = typeof paso.uses === 'string' ? paso.uses : null
+      if (!uses) continue
+      if (!/@[0-9a-f]{40}$/.test(uses))
+        anotar('acciones', `«${nombre}»: ${uses} no está fijada por SHA`)
+      if (uses.startsWith('actions/checkout')) {
+        const con = (paso.with ?? {}) as Mapa
+        if (con['persist-credentials'] !== false) {
+          anotar('checkout', `«${nombre}»: checkout sin persist-credentials: false`)
+        }
+      }
+    }
+  }
+
+  // 7 · Concurrencia: por ref y sin cancelar
+  const concurrencia = (documento.concurrency ?? {}) as Mapa
+  if (!String(concurrencia.group ?? '').includes('github.ref')) {
+    anotar('concurrencia', 'el grupo de concurrencia no es por ref')
+  }
+  if (concurrencia['cancel-in-progress'] !== false) {
+    anotar(
+      'concurrencia',
+      'cancel-in-progress debe ser false: no se cancela una escritura a medias',
+    )
+  }
+
+  // 8 · Límites y artefactos de los jobs de PR
+  for (const nombre of ['tex', 'verificar', 'paridad']) {
+    const job = jobs[nombre]
+    if (!job) {
+      anotar('artefactos', `falta el job «${nombre}»`)
+      continue
+    }
+    if (!job['timeout-minutes']) anotar('limites', `«${nombre}» sin timeout-minutes`)
+    const pasos = (job.steps ?? []) as Mapa[]
+    const sube = pasos.find((paso) => String(paso.uses ?? '').startsWith('actions/upload-artifact'))
+    if (!sube) anotar('artefactos', `«${nombre}» no sube artefactos`)
+  }
+  const subidaTex = ((jobs.tex?.steps ?? []) as Mapa[]).find((paso) =>
+    String(paso.uses ?? '').startsWith('actions/upload-artifact'),
+  )
+  const pathTex = String(((subidaTex?.with ?? {}) as Mapa).path ?? '')
+  if (!pathTex.includes('.pdf') || !pathTex.includes('.png')) {
+    anotar('artefactos', 'la compilación no sube PDF y PNG')
+  }
+
+  // 9 · Environments de la regeneración
+  if (jobs.traduccion?.environment !== 'cv-traduccion') {
+    anotar('environment', 'el job de traducción no está en el Environment cv-traduccion')
+  }
+  if (jobs.regenerar?.environment !== 'cv-regeneracion') {
+    anotar('environment', 'el job de regeneración no está en el Environment cv-regeneracion')
+  }
+
+  // 10 · El dispatch abre una PR hacia develop
+  const regenerar = guionesDelJob(jobs.regenerar ?? {}).join('\n')
+  if (!regenerar.includes('gh pr create')) anotar('dispatch-pr', 'la regeneración no abre PR')
+  if (!regenerar.includes('--base develop'))
+    anotar('dispatch-pr', 'la PR de regeneración no apunta a develop')
+
+  return problemas
+}
+
+// ── El archivo real ────────────────────────────────────────────────────────
+
+const documento = analizarYaml(flujo)
+const on = (documento.on ?? {}) as Mapa
+const jobs = (documento.jobs ?? {}) as Record<string, Mapa>
+
+describe('el workflow del CV verifica en PR y regenera a mano sin escribir main', () => {
   it('no tiene ningún problema de gobierno', () => {
-    assert.deepEqual(problemasCvWorkflow(flujo), [])
+    assert.deepEqual(problemasDeWorkflow(flujo), [])
   })
 
-  it('solo se dispara a mano', () => {
-    assert.deepEqual(disparadores(flujo), ['workflow_dispatch'])
+  it('solo se dispara en pull_request y workflow_dispatch', () => {
+    assert.deepEqual(Object.keys(on).sort(), ['pull_request', 'workflow_dispatch'])
+  })
+
+  it('la verificación de PR cubre solo las ramas de la campaña, nunca main', () => {
+    assert.deepEqual(((on.pull_request ?? {}) as Mapa).branches, ['feature/cv-latex', 'develop'])
+  })
+
+  it('los paths cubren el lock y excluyen las salidas generadas', () => {
+    const paths = (((on.pull_request ?? {}) as Mapa).paths ?? []).map(String)
+    for (const entrada of [
+      'content/cv/es.json',
+      'content/proyectos.json',
+      'app/data/perfil.ts',
+      'app/cv/tex.ts',
+    ]) {
+      assert.ok(
+        paths.some((patron: string) => globARegExp(patron).test(entrada)),
+        `falta ${entrada}`,
+      )
+    }
+    for (const salida of [
+      'content/cv/en.json',
+      'content/cv/lock.json',
+      'content/cv/traduccion.lock.json',
+      'public/cv/enerby-cv-es.pdf',
+    ]) {
+      assert.ok(
+        !paths.some((patron: string) => globARegExp(patron).test(salida)),
+        `sobra ${salida}`,
+      )
+    }
+  })
+
+  it('los jobs de PR no reciben secretos ni Environment', () => {
+    for (const nombre of ['tex', 'verificar', 'paridad']) {
+      const job = jobs[nombre] ?? {}
+      assert.equal(job.environment, undefined, `${nombre} no debe tener environment`)
+      assert.doesNotMatch(JSON.stringify(job), /secrets\.|CV_TRADUCCION_API_KEY/, nombre)
+    }
+  })
+
+  it('la compilación TeX pasa por el gate que compila con --untrusted', () => {
+    const guiones = guionesDelJob(jobs.tex ?? {}).join('\n')
+    assert.match(guiones, /just cv-tex-pdf/)
+    // El --untrusted no vive en el YAML: vive en el script que el YAML invoca.
+    assert.match(leer('pruebas/cv-tex-pdf.mjs'), /'--untrusted'/)
+  })
+
+  it('el único job con contents: write es la regeneración manual', () => {
+    const conEscritura = Object.entries(jobs)
+      .filter(([, job]) => pideEscritura(job.permissions))
+      .map(([nombre]) => nombre)
+    assert.deepEqual(conEscritura, ['regenerar'])
+    const regenerar = jobs.regenerar ?? {}
+    assert.match(String(regenerar.if), /workflow_dispatch/)
+    assert.match(guionesDelJob(regenerar).join('\n'), /gh pr create --base develop/)
+  })
+
+  it('la regeneración empuja una rama y nunca main ni develop', () => {
+    const pushes = guionesDelJob(jobs.regenerar ?? {})
+      .join('\n')
+      .split('\n')
+      .filter((linea) => /(^|[\s;&|(])git\s+(?:-c\s+\S+\s+)*push\b/.test(linea))
+    assert.ok(pushes.length > 0, 'la regeneración tiene que empujar la rama del PR')
+    for (const linea of pushes) assert.doesNotMatch(linea, /(^|[\s:/])main(\s|$)/)
+    for (const linea of pushes) assert.doesNotMatch(linea, /(^|[\s:/])develop(\s|$)/)
+  })
+
+  it('commit, push y PR solo existen si hubo cambios', () => {
+    const pasos = (jobs.regenerar?.steps ?? []) as Mapa[]
+    const escrituras = pasos.filter((paso) =>
+      /(^|\s)(git add|git push|gh pr create)\b/.test(String(paso.run ?? '')),
+    )
+    // commit + push + gh pr create: los tres pasos que una segunda ejecución
+    // sin cambios NO debe ejecutar.
+    assert.equal(
+      escrituras.length,
+      3,
+      `se esperaban 3 pasos de escritura y hay ${escrituras.length}`,
+    )
+    for (const paso of escrituras) {
+      assert.match(String(paso.if), /cambios\.outputs\.hay == 'true'/, String(paso.name))
+    }
+  })
+
+  it('la clave del traductor solo aparece en el job de traducción', () => {
+    const conClave = Object.entries(jobs)
+      .filter(([, job]) => JSON.stringify(job).includes(CLAVE_TRADUCTOR))
+      .map(([nombre]) => nombre)
+    assert.deepEqual(conClave, ['traduccion'])
+    assert.equal(jobs.traduccion?.environment, 'cv-traduccion')
+    assert.equal(jobs.regenerar?.environment, 'cv-regeneracion')
+  })
+
+  it('la concurrencia es por ref y no cancela', () => {
+    const concurrencia = (documento.concurrency ?? {}) as Mapa
+    assert.match(String(concurrencia.group), /github\.ref/)
+    assert.equal(concurrencia['cancel-in-progress'], false)
+  })
+
+  it('todas las acciones están fijadas por SHA', () => {
+    for (const job of Object.values(jobs)) {
+      for (const paso of (job.steps ?? []) as Mapa[]) {
+        if (typeof paso.uses === 'string') assert.match(paso.uses, /@[0-9a-f]{40}$/)
+      }
+    }
   })
 
   it('termina en salto de línea', () => {
     assert.ok(flujo.endsWith('\n'), 'cv.yml debe terminar con un salto de línea')
   })
+})
 
-  it('declara permisos de solo lectura', () => {
-    assert.match(flujo, /^permissions:\n {2}contents: read$/m)
+// ── El parser no es un grep ────────────────────────────────────────────────
+
+describe('el analizador YAML entiende de verdad (las guardas no son un grep)', () => {
+  it('parsea mapas, secuencias, escalares de bloque y listas de flujo', () => {
+    const doc = analizarYaml(
+      [
+        '# comentario fuera',
+        'on:',
+        '  pull_request:',
+        "    branches: [a, 'b']",
+        '    paths:',
+        '      - uno/**',
+        '      - dos',
+        'jobs:',
+        '  x:',
+        '    steps:',
+        '      - name: hola',
+        '        run: |',
+        '          echo hola',
+        '          # esto es contenido, no comentario',
+        '        if: true',
+        '',
+      ].join('\n'),
+    )
+    assert.deepEqual(doc, {
+      on: { pull_request: { branches: ['a', 'b'], paths: ['uno/**', 'dos'] } },
+      jobs: {
+        x: {
+          steps: [
+            { name: 'hola', run: 'echo hola\n# esto es contenido, no comentario\n', if: true },
+          ],
+        },
+      },
+    })
   })
 
-  it('no commitea ni empuja los PDF', () => {
-    // Sin comentarios: el encabezado NOMBRA el write-back que se retiró, y una
-    // guarda que se dispara con la explicación obliga a borrar la explicación.
-    const codigo = flujo
-      .split('\n')
-      .filter((linea) => !/^\s*#/.test(linea))
-      .join('\n')
-    for (const prohibido of [
-      /\bgit push\b/,
-      /\bgit commit\b/,
-      /\bgit add\b/,
-      /\bgit config user\./,
-    ]) {
-      assert.doesNotMatch(codigo, prohibido)
-    }
+  it('rechaza un tabulador en vez de adivinar', () => {
+    assert.throws(() => analizarYaml('a:\n\tb: 1\n'))
+  })
+
+  it('rechaza una clave duplicada en vez de quedarse con la última', () => {
+    assert.throws(() => analizarYaml('a: 1\na: 2\n'))
   })
 })
 
+// ── Las guardas se ponen rojas ─────────────────────────────────────────────
+
 describe('las guardas se ponen rojas con las mutaciones que vigilan', () => {
-  // Copias en memoria: ninguna de estas mutaciones toca el archivo real.
-  const conPushAMain = flujo.replace(
-    'on:\n  workflow_dispatch:',
-    'on:\n  push:\n    branches: [main]\n  workflow_dispatch:',
-  )
-
-  it('detectan un git push a main', () => {
-    const mutado = `${flujo}\n      - run: git push origin main\n`
-    assert.ok(problemasCvWorkflow(mutado).some((problema) => problema.regla === 'escritura'))
-  })
-
-  it('detectan un push a main', () => {
-    assert.ok(problemasCvWorkflow(conPushAMain).some((problema) => problema.regla === 'disparador'))
-  })
-
-  it('detectan contents: write', () => {
-    // Contra la línea de CÓDIGO, no contra la primera coincidencia: el comentario
-    // también dice «contents: read» y mutarlo no cambiaría el permiso real.
-    const mutado = flujo.replace(
-      'permissions:\n  contents: read',
-      'permissions:\n  contents: write',
-    )
-    assert.ok(problemasCvWorkflow(mutado).some((problema) => problema.regla === 'permisos'))
-  })
-
-  it('detectan un path que se muerde la cola', () => {
+  const mutar = (cambio: (texto: string) => string, regla: string) => {
+    const mutado = cambio(flujo)
+    assert.notEqual(mutado, flujo, 'la mutación no cambió nada: esta prueba no vigila lo que dice')
+    const problemas = problemasDeWorkflow(mutado)
     assert.ok(
-      problemasCvWorkflow(conPath('public/cv/**')).some((problema) => problema.regla === 'bucle'),
+      problemas.some((problema) => problema.regla === regla),
+      `se esperaba la regla «${regla}» y salió: ${JSON.stringify(problemas)}`,
+    )
+  }
+
+  it('detecta un git push a main', () => {
+    mutar(
+      (texto) => texto.replace('git push origin "HEAD:refs/heads/$RAMA"', 'git push origin main'),
+      'escritura-main',
     )
   })
 
-  it('detectan pull_request_target', () => {
-    const mutado = flujo.replace('workflow_dispatch:', 'pull_request_target:')
-    assert.ok(problemasCvWorkflow(mutado).some((problema) => problema.regla === 'seguridad'))
-  })
-
-  it('detectan un path AMPLIO que cubre public/cv', () => {
-    // `public/**` no nombra public/cv, pero lo cubre. La regla no puede ser una
-    // lista de prefijos literales.
-    assert.ok(
-      problemasCvWorkflow(conPath('public/**')).some((problema) => problema.regla === 'bucle'),
+  it('detecta contents: write en un job de PR', () => {
+    mutar(
+      (texto) =>
+        texto.replace(/( {2}tex:\n[\s\S]*? {4}permissions:\n {6}contents: )read/, '$1write'),
+      'permisos-pr',
     )
   })
 
-  it('NO marcan un path que no toca la salida del CV', () => {
-    // Control contra el falso positivo: app/** no se dispara por los PDF.
-    assert.deepEqual(problemasCvWorkflow(conPath('app/**')), [])
-  })
-
-  it('detectan git -c ... push', () => {
-    const mutado = `${flujo}\n      - run: git -c user.name=x push origin main\n`
-    assert.ok(problemasCvWorkflow(mutado).some((problema) => problema.regla === 'escritura'))
-  })
-
-  it('NO marcan un git log que solo menciona push', () => {
-    // Control contra el falso positivo: «push» como argumento de log no es un push.
-    const mutado = `${flujo}\n      - run: git log --grep push\n`
-    assert.deepEqual(problemasCvWorkflow(mutado), [])
-  })
-
-  it('detectan contents: write entre comillas', () => {
-    for (const valor of ['"write"', "'write'"]) {
-      const mutado = flujo.replace(
-        'permissions:\n  contents: read',
-        `permissions:\n  contents: ${valor}`,
-      )
-      assert.ok(problemasCvWorkflow(mutado).some((problema) => problema.regla === 'permisos'))
-    }
-  })
-
-  it('detectan contents: write a nivel de job', () => {
-    const mutado = flujo.replace(
-      '  pdf:\n    runs-on: ubuntu-latest',
-      '  pdf:\n    permissions:\n      contents: write\n    runs-on: ubuntu-latest',
+  it('detecta meter public/cv en los paths', () => {
+    mutar(
+      (texto) =>
+        texto.replace(
+          '      - content/cv/es.json\n',
+          '      - content/cv/es.json\n      - public/cv/**\n',
+        ),
+      'bucle',
     )
-    assert.ok(problemasCvWorkflow(mutado).some((problema) => problema.regla === 'permisos'))
   })
 
-  it('detectan permissions: write-all', () => {
-    const mutado = flujo.replace('permissions:\n  contents: read', 'permissions: write-all')
-    assert.ok(problemasCvWorkflow(mutado).some((problema) => problema.regla === 'permisos'))
+  it('detecta pull_request_target con secretos', () => {
+    mutar(
+      (texto) =>
+        texto
+          .replace('  pull_request:\n', '  pull_request_target:\n')
+          .replace(
+            '  tex:\n',
+            () => `  tex:\n    env:\n      ${CLAVE_TRADUCTOR}: ${expresionSecreto}\n`,
+          ),
+      'seguridad',
+    )
+  })
+
+  it('detecta unir la traducción y la compilación en un job', () => {
+    mutar(
+      (texto) =>
+        texto.replace(
+          '  tex:\n',
+          () => `  tex:\n    env:\n      ${CLAVE_TRADUCTOR}: ${expresionSecreto}\n`,
+        ),
+      'secretos',
+    )
+  })
+
+  it('detecta quitar una entrada del lock de los paths', () => {
+    mutar((texto) => texto.replace('      - content/proyectos.json\n', ''), 'paths-lock')
+  })
+
+  it('NO marca un cambio que no toca ninguna regla (control del falso positivo)', () => {
+    const mutado = flujo.replace('retention-days: 14', 'retention-days: 7')
+    assert.notEqual(mutado, flujo)
+    assert.deepEqual(problemasDeWorkflow(mutado), [])
   })
 })
