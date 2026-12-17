@@ -6,6 +6,11 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
+  // La frescura del CV se comprueba en el PROCESO del build, no en el cliente:
+  // Cloudflare Pages ejecuta `pnpm run build`, no `just`, así que un gate que
+  // solo viva en el justfile no protege el despliegue. Ver modules/cv-lock.ts.
+  modules: ['./modules/cv-lock'],
+
   // Tailwind v4 entra por su plugin de Vite. No hay tailwind.config.js: la v4 es
   // CSS-first y toda la configuración vive en @theme dentro de main.css.
   vite: {
