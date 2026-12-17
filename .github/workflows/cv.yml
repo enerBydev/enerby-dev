@@ -1,72 +1,357 @@
-# CONGELADO durante la campaña LaTeX (CV-01).
+# ─────────────────────────────────────────────────────────────────────────────
+# Pipeline de artefactos del CV (CV-12).
 #
-# El pipeline anterior se disparaba en push a main y hacía git commit + git push
-# de public/cv/*.pdf. Durante la campaña eso es un segundo escritor sobre main,
-# justo la rama que solo debe moverse con el release aprobado (CV-22), y además
-# publicaría PDFs del generador viejo mientras se sustituye.
+# Este workflow VERIFICA en cada PR y REGENERA a mano. Nunca escribe en main:
 #
-# Este archivo queda reducido a un verificador MANUAL y de SOLO LECTURA:
-#   - solo workflow_dispatch;
-#   - contents: read;
-#   - no commitea, no empuja y no abre PRs;
-#   - el resultado se sube como artefacto, no al repositorio.
+#   pull_request       verifica en SOLO LECTURA (contents: read, sin secretos,
+#                      sin Environment): compila el TeX, verifica PDF/ATS/lock y
+#                      la paridad web/PDF, y sube PDF, PNG e informes como
+#                      artefactos para inspección.
+#   workflow_dispatch  regenera dentro de GitHub Environments protegidos con
+#                      revisores: (traducción) → generar TeX → compilar →
+#                      verificar → lock. Si hay cambios, empuja una rama NUEVA y
+#                      ABRE UNA PR hacia develop. Si no hay cambios, no
+#                      commitea ni abre PR.
 #
-# La reescritura completa (PRs a develop, jobs separados de traducción,
-# compilación, verificación y artefactos) es CV-12. El workflow está además
-# deshabilitado en GitHub (disabled_manually, id 343502054).
+# POR QUÉ NADA ESCRIBE EN MAIN: durante la campaña, main solo se mueve con el
+# release aprobado (CV-22). El pipeline anterior hacía commit + push de los PDF
+# sobre main: era un segundo escritor de la misma rama.
 #
-# Se conservan los pasos de generación para poder inspeccionar a mano el estado
-# del pipeline viejo durante la transición.
-name: CV (congelado, solo lectura)
+# POR QUÉ LAS SALIDAS NO ESTÁN EN `paths`: content/cv/en.json, content/cv/*lock*.json
+# y public/cv/** los produce este pipeline; si dispararan la verificación, cada
+# regeneración dispararía la siguiente (el bucle clásico). La lista de paths se
+# deriva de las entradas reales del lock (modules/cv-lock/frescura.ts) y la
+# prueba pruebas/cv-workflow.test.ts la compara contra ellas.
+#
+# La PROTECCIÓN de los Environments (revisores requeridos) es configuración del
+# repositorio, no se declara en YAML: ver docs/trabajo/cv-latex/CV-12-WORKFLOW.md.
+name: CV
 
 on:
+  pull_request:
+    # Ramas BASE donde aterrizan las PRs de la campaña. main no está: solo se
+    # mueve con el release aprobado (CV-22), no con PRs de trabajo.
+    branches: [feature/cv-latex, develop]
+    paths:
+      # Entradas del lock de frescura (modules/cv-lock/frescura.ts).
+      - content/cv/es.json
+      - content/cv/fuentes/**
+      - content/cv/glosario.json
+      - content/proyectos.json
+      - app/data/perfil.ts
+      # Validación y contrato que importa el generador.
+      - app/data/cv-esquema.ts
+      - app/data/contrato-proyecto.ts
+      # Generador TeX y pipeline de traducción.
+      - app/cv/**
+      # Verificación del lock y su hook de build.
+      - modules/cv-lock.ts
+      - modules/cv-lock/**
+      # Scripts y pruebas del pipeline.
+      - verificacion/cv-*
+      - pruebas/cv-*.test.ts
+      - pruebas/cv-tex-pdf.mjs
+      - pruebas/fixtures/cv/**
+      # El propio workflow, las recetas y el toolchain.
+      - .github/workflows/cv.yml
+      - justfile
+      - flake.nix
+      - flake.lock
+      - package.json
+      - pnpm-lock.yaml
+      - nuxt.config.ts
   workflow_dispatch:
+    inputs:
+      traducir:
+        description: 'Traducir ES→EN antes de regenerar (exige el proveedor real: CV-15)'
+        type: boolean
+        default: false
 
+# NUNCA cancelar: un dispatch puede estar a medias de empujar la rama del PR, y
+# cancelar ahí deja trabajo parcial. Se serializa por ref y se espera.
 concurrency:
-  group: cv-congelado-${{ github.ref }}
-  cancel-in-progress: true
+  group: cv-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
+# Permiso mínimo por defecto: los jobs de PR no pueden escribir aunque quieran.
+# El único job que escribe (regenerar) lo sube a propósito y solo para empujar
+# una rama y abrir la PR.
 permissions:
   contents: read
 
+env:
+  # El lock hashea el bundle de Tectonic que vive en esta caché, y la caché de CI
+  # usa la misma ruta. Explícita para no depender del XDG_CACHE_HOME del runner.
+  XDG_CACHE_HOME: ${{ github.workspace }}/.cache
+
 jobs:
-  pdf:
+  # ── PR: compilación TeX ─────────────────────────────────────────────────────
+  # Sin secretos y sin Environment: un PR (también de un fork) solo compila.
+  # La compilación de verdad (pruebas/cv-tex-pdf.mjs) pasa SIEMPRE --untrusted.
+  tex:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          version: 11.20.0
-
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      # La versión de los navegadores va atada a la del paquete: por eso
-      # playwright está clavado sin rango en package.json.
-      - run: pnpm exec playwright install --with-deps chromium
-
-      - run: pnpm run build
-
-      - name: Servir el build y generar los PDF
+          path: .cache/tectonic
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}
+          restore-keys: tectonic-${{ runner.os }}-
+      - name: Toolchain del flake
+        run: nix develop -c just cv-toolchain
+      - name: Generar y validar el TeX (ES y EN)
         run: |
-          (cd dist && python3 -m http.server 8099 --bind 127.0.0.1 &)
-          # Esperar a que responda, en vez de dormir un número mágico.
-          for _ in $(seq 1 30); do
-            curl -sf -o /dev/null http://127.0.0.1:8099/cv/ && break
-            sleep 1
+          nix develop -c just cv-tex
+          nix develop -c just cv-tex-en
+      - name: Compilar el PDF (--untrusted, compilación doble)
+        timeout-minutes: 25
+        run: nix develop -c just cv-tex-pdf --prefetch
+      - name: Compilar el corpus adversarial (CV-08)
+        timeout-minutes: 15
+        run: nix develop -c just cv-tex-seguridad
+      - name: PNG por página para inspección visual
+        run: |
+          mkdir -p build/cv-png
+          for idioma in es en; do
+            nix develop -c mutool draw -F png -r 110 \
+              -o "build/cv-png/${idioma}-%d.png" "build/cv-pdf/${idioma}.pdf"
           done
-          node verificacion/cv.mjs
-
-      # NO hay write-back: el PDF se revisa como artefacto y desaparece solo.
-      - name: Publicar los PDF como artefacto (no en el repositorio)
-        uses: actions/upload-artifact@v4
+      - name: Subir PDF, PNG, TeX y logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: cv-pdf-${{ github.run_id }}
-          path: public/cv/*.pdf
+          name: cv-tex-${{ github.run_id }}
+          path: |
+            build/cv-pdf/*.pdf
+            build/cv-pdf/*.log
+            build/cv/*.tex
+            build/cv-png/*.png
+          if-no-files-found: warn
+          retention-days: 14
+
+  # ── PR: verificación PDF/ATS/lock ───────────────────────────────────────────
+  verificar:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .cache/tectonic
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}
+          restore-keys: tectonic-${{ runner.os }}-
+      - name: Preparar el bundle de Tectonic (si la caché está fría)
+        run: nix develop -c just cv-hola --prefetch
+      - name: Verificar el lock (contenido, PDF y entorno)
+        run: |
+          set -o pipefail
+          mkdir -p informes
+          nix develop -c just cv-lock-verificar 2>&1 | tee informes/cv-lock.txt
+      - name: Verificación ATS del PDF servido
+        run: |
+          set -o pipefail
+          mkdir -p informes
+          nix develop -c just cv-ats --sin-html 2>&1 | tee informes/cv-ats.txt
+      - name: Subir los informes
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cv-informes-verificar-${{ github.run_id }}
+          path: informes/*.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+  # ── PR: paridad web/PDF ─────────────────────────────────────────────────────
+  # El PDF es lo que imprime la web: si divergen, uno de los dos miente. Se
+  # construye dist/ y cv-ats compara secciones, hojas y tokens en esa dirección.
+  paridad:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - name: Instalar dependencias
+        run: nix develop -c pnpm install --frozen-lockfile
+      - name: Construir el sitio (dist/)
+        run: nix develop -c pnpm run build
+      - name: Paridad web/PDF
+        run: |
+          set -o pipefail
+          mkdir -p informes
+          nix develop -c just cv-ats 2>&1 | tee informes/cv-paridad.txt
+      - name: Subir el informe
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cv-informes-paridad-${{ github.run_id }}
+          path: informes/*.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+  # ── Dispatch: traducción (con la clave) ────────────────────────────────────
+  # ÚNICO job que recibe la clave del proveedor. Environment propio
+  # (cv-traduccion): otro runner, otro entorno y ninguna compilación aquí.
+  # La clave va por secret del Environment y nunca se imprime.
+  traduccion:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.traducir &&
+      github.ref_name != 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: cv-traduccion
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - name: Traducir ES → EN (borrador)
+        env:
+          CV_TRADUCCION_API_KEY: ${{ secrets.CV_TRADUCCION_API_KEY }}
+          CV_TRADUCCION_BASE_URL: ${{ vars.CV_TRADUCCION_BASE_URL }}
+          CV_TRADUCCION_MODEL: ${{ vars.CV_TRADUCCION_MODEL }}
+          CV_TRADUCCION_PROVEEDOR: ${{ vars.CV_TRADUCCION_PROVEEDOR }}
+        run: |
+          nix develop -c node --experimental-strip-types verificacion/cv-traducir.mjs \
+            --proveedor "$CV_TRADUCCION_PROVEEDOR" \
+            --salida build/cv/en.json \
+            --publicar
+      - name: Subir el borrador EN
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cv-en-borrador
+          path: build/cv/en.json
           if-no-files-found: error
           retention-days: 7
+
+  # ── Dispatch: regeneración y PR ────────────────────────────────────────────
+  # El ÚNICO job que escribe: empuja UNA rama nueva y abre la PR hacia develop.
+  # Nunca hace push a main ni a develop. Environment propio (cv-regeneracion),
+  # protegido con revisores. Si no hay cambios, no commitea ni abre PR.
+  regenerar:
+    # !cancelled() y no success(): el caso normal es que «traduccion» esté
+    # SKIPPED (traducir: false), y un needs saltado saltaría este job también.
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      (needs.traduccion.result == 'success' || needs.traduccion.result == 'skipped')
+    needs: [traduccion]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: cv-regeneracion
+    permissions:
+      # Lo mínimo para empujar la rama y abrir la PR. Nada más.
+      contents: write
+      pull-requests: write
+    steps:
+      - name: 'Guarda: la regeneración no corre desde main'
+        run: |
+          if [[ "${GITHUB_REF_NAME}" == "main" ]]; then
+            echo "regenerar: no se corre desde main; usa develop o feature/cv-latex" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .cache/tectonic
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}
+          restore-keys: tectonic-${{ runner.os }}-
+      - name: Descargar el borrador EN
+        if: inputs.traducir
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: cv-en-borrador
+          path: build/cv
+      - name: Promover el borrador EN
+        if: inputs.traducir
+        run: cp build/cv/en.json content/cv/en.json
+      - name: Generar y validar el TeX (ES y EN)
+        run: |
+          nix develop -c just cv-tex
+          nix develop -c just cv-tex-en
+      - name: Compilar, verificar el lock y promover los PDF
+        timeout-minutes: 40
+        run: |
+          set -o pipefail
+          mkdir -p informes
+          nix develop -c just cv-pdf --prefetch 2>&1 | tee informes/cv-pdf.txt
+      - name: Verificación ATS
+        run: |
+          set -o pipefail
+          mkdir -p informes
+          nix develop -c just cv-ats --sin-html 2>&1 | tee informes/cv-ats.txt
+      - name: ¿Cambió algo?
+        id: cambios
+        run: |
+          if [[ -n "$(git status --porcelain -- content/cv public/cv)" ]]; then
+            echo "hay=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "hay=false" >> "$GITHUB_OUTPUT"
+            echo "regenerar: sin cambios · no se commitea ni se abre PR"
+          fi
+      - name: Commit de los artefactos en una rama nueva
+        if: steps.cambios.outputs.hay == 'true'
+        env:
+          RAMA: cv/regeneracion-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          git checkout -B "$RAMA"
+          git add -- content/cv/en.json content/cv/lock.json content/cv/traduccion.lock.json public/cv
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "chore(cv): regenerar EN, PDF y lock (run ${GITHUB_RUN_ID})"
+      - name: Empujar la rama (nunca main)
+        if: steps.cambios.outputs.hay == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAMA: cv/regeneracion-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$RAMA"
+      - name: Abrir la PR hacia develop (si no existe)
+        if: steps.cambios.outputs.hay == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAMA: cv/regeneracion-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          existente="$(gh pr list --head "$RAMA" --base develop --json number --jq '.[0].number // empty')"
+          if [[ -n "$existente" ]]; then
+            echo "ya existe la PR #$existente para $RAMA"
+            exit 0
+          fi
+          gh pr create --base develop --head "$RAMA" \
+            --title "chore(cv): regeneración manual ${GITHUB_RUN_ID}" \
+            --body "Regeneración del CV desde workflow_dispatch (run ${GITHUB_RUN_ID}). Artefactos: PDF, TeX, logs e informes en el run."
+      - name: Subir artefactos de la regeneración
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cv-regeneracion-${{ github.run_id }}
+          path: |
+            public/cv/*.pdf
+            build/cv/*.tex
+            build/cv/*.log
+            informes/*.txt
+          if-no-files-found: warn
+          retention-days: 14
