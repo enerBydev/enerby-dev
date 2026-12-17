@@ -9,14 +9,10 @@
 import { esProyecto } from '../../../../app/data/contrato-proyecto'
 import type { CV } from '../../../../app/data/cv'
 import { cvEn, cvEs } from '../../../../app/data/cv'
-import {
-  cargarCV,
-  leerParDeIdiomasCV,
-  problemasDeParejaCV,
-  serializarAgregadoCV,
-} from '../../../../app/data/cv-esquema'
+import { cargarCV, leerParDeIdiomasCV, problemasDeParejaCV } from '../../../../app/data/cv-esquema'
 import type { Proyecto } from '../../../../app/data/proyectos'
 import { proyectos as proyectosPublicados } from '../../../../app/data/proyectos'
+import { archivosDelCv, mismoCV } from '../../../utils/publicacion'
 
 interface Cuerpo {
   proyectos?: Proyecto[]
@@ -138,6 +134,30 @@ function validarCV(cv: unknown): asserts cv is { es: CV; en: CV } {
 }
 
 /**
+ * El EN no se publica desde aquí: lo escribe el pipeline de traducción.
+ *
+ * El panel manda el CV entero que cargó, EN incluido, porque es la forma de
+ * demostrar que no perdió ninguna clave y de regenerar el agregado exacto. Pero
+ * ESCRIBIRLO no: el inglés lo produce `verificacion/cv-traducir.mjs` con su
+ * lock, su validación por unidad y su revisión humana (`--revisar`). Aceptar un
+ * EN editado a mano desde el panel devolvería dos escritores al mismo archivo y
+ * ningún registro de qué texto es de máquina y cuál de persona.
+ *
+ * Si llega distinto del vigente es un intento de escritura (o un panel viejo):
+ * 400, se dice qué hacer, y no se escribe nada.
+ */
+async function exigirEnSinCambios(en: CV): Promise<void> {
+  if (await mismoCV(en, cvEn)) return
+  throw createError({
+    statusCode: 400,
+    message:
+      'cv.en: el CV inglés lo escribe el pipeline de traducción, no el panel. ' +
+      'Corrige el ES, corre `node --experimental-strip-types verificacion/cv-traducir.mjs --proveedor <p> --revisar` ' +
+      'para revisar el EN, y vuelve a cargar el panel. Nada se ha escrito.',
+  })
+}
+
+/**
  * Que ningún destacado del CV apunte a un proyecto que no existe.
  *
  * ═══ POR QUÉ ESTO NO ES CELO, SINO UN AGUJERO MEDIDO ═══
@@ -174,7 +194,12 @@ function validarCV(cv: unknown): asserts cv is { es: CV; en: CV } {
 function validarParejaDeIdiomas(cv: { es: CV; en: CV }): void {
   const problemas = problemasDeParejaCV(cv)
   if (problemas.length > 0) {
-    throw createError({ statusCode: 400, message: problemas.join(' ') })
+    throw createError({
+      statusCode: 400,
+      message:
+        `${problemas.join(' ')} El EN no se edita desde el panel: si el cambio es del ES, ` +
+        'corre el pipeline de traducción (--revisar) para regenerar el EN antes de publicar.',
+    })
   }
 }
 
@@ -247,6 +272,17 @@ function validarLectura(
       })
     }
   }
+  // El agregado del CV se genera con el EN vigente, así que el EN es una
+  // dependencia aunque no se escriba: sin su huella no se puede saber si cambió
+  // en la rama y el agregado quedaría desfasado del par real.
+  if (archivos.some((a) => a.ruta === 'content/cv/es.json') && !huellas['content/cv/en.json']) {
+    throw createError({
+      statusCode: 400,
+      message:
+        'huellas: falta la de content/cv/en.json. El agregado se regenera con el EN vigente: ' +
+        'sin su huella no se sabe si cambió. Recarga el panel antes de publicar.',
+    })
+  }
   return { baseSha, huellas: huellas as Record<string, string> }
 }
 
@@ -266,19 +302,13 @@ export default defineEventHandler(async (evento) => {
 
   if (cuerpo.cv) {
     validarCV(cuerpo.cv)
+    await exigirEnSinCambios(cuerpo.cv.en)
     validarParejaDeIdiomas(cuerpo.cv)
-    // Los dos idiomas y el agregado, EN EL MISMO COMMIT. Escribir solo el
-    // agregado (o solo un idioma) separa las fuentes de su derivado, y el
-    // siguiente `verificar` lo denuncia; escribirlos juntos no puede quedar a
-    // medias.
-    archivos.push(
-      { ruta: 'content/cv/es.json', texto: `${JSON.stringify(cuerpo.cv.es, null, 2)}\n` },
-      { ruta: 'content/cv/en.json', texto: `${JSON.stringify(cuerpo.cv.en, null, 2)}\n` },
-      // El agregado es EXACTAMENTE {es,en}, con la misma serialización que usa
-      // `verificacion/cv-datos.ts`: una sola definición para no divergir en un
-      // espacio ni en el orden de claves.
-      { ruta: 'content/cv.json', texto: serializarAgregadoCV(cuerpo.cv.es, cuerpo.cv.en) },
-    )
+    // El ES y el agregado, EN EL MISMO COMMIT. El agregado es EXACTAMENTE
+    // {es, en vigente}, con la misma serialización que usa
+    // `verificacion/cv-datos.ts`: una sola definición para no divergir en un
+    // espacio ni en el orden de claves. El EN no se escribe: es del pipeline.
+    archivos.push(...archivosDelCv(cuerpo.cv.es, cuerpo.cv.en))
   }
 
   if (archivos.length === 0) {

@@ -6,8 +6,9 @@
  *   Un idioma indexado · dos documentos escritos · N idiomas de cortesía
  *
  * El sitio se escribe UNA vez, en español de México, y es lo único que Google
- * indexa. El CV está además escrito a mano en inglés, porque es el documento que
- * de verdad lee un reclutador de fuera y ahí una traducción automática se nota. Y
+ * indexa. El CV inglés parte de un texto escrito a mano y se mantiene con
+ * borradores de máquina que una persona revisa, porque es el documento que de
+ * verdad lee un reclutador de fuera y ahí una traducción sin revisar se nota. Y
  * cualquier otro idioma se ofrece en el navegador de quien visita, sin volver a
  * escribir una línea y sin publicar una URL más.
  *
@@ -70,13 +71,13 @@ export const IDIOMAS: Idioma[] = [
 ]
 
 /**
- * Las páginas que YA están escritas a mano en otro idioma.
+ * Las páginas que YA existen en otro idioma (hoy, el CV inglés).
  *
  * ═══ POR QUÉ ESTO EXISTE, Y ES LA PIEZA IMPORTANTE ═══
  *
- * Sin esta tabla, pedir «English» en `/cv/` traduciría a máquina un documento que
- * un humano ya escribió en inglés, y peor. Sería sustituir trabajo bueno por
- * trabajo automático teniendo el bueno a un enlace.
+ * Sin esta tabla, pedir «English» en `/cv/` traduciría a máquina un documento
+ * inglés que ya existe, y peor. Sería sustituir trabajo revisado por trabajo
+ * automático teniendo el bueno a un enlace.
  *
  * Con ella, la regla queda: **si hay versión escrita, se va a ella; si no, se
  * traduce**. La traducción automática es el suelo, no el techo.
@@ -94,7 +95,7 @@ export function rutaBase(ruta: string): string {
 }
 
 /**
- * Si existe una versión escrita a mano de esta ruta en ese idioma, su URL.
+ * Si existe una versión en ese idioma de esta ruta, su URL.
  *
  * Acepta `en-GB`, `en-US` o `en`: la tabla se indexa por la parte primaria, que es
  * lo único que distingue «hay un documento escrito» de «no lo hay».

@@ -134,19 +134,36 @@ describe('el panel no puede borrar lo que no entiende', () => {
     )
   })
 
-  it('y al publicar escribe los dos idiomas MÁS el agregado exacto', () => {
-    // El panel es la única escritura del CV, así que lo que publique tiene que
-    // dejar las tres piezas coherentes en el mismo commit: escribir solo el
-    // agregado (o solo un idioma) separa las fuentes de su derivado.
+  it('y al publicar escribe el ES y el agregado exacto, NUNCA el EN', () => {
+    // El EN lo escribe el pipeline de traducción, con su lock y su revisión. Si
+    // el panel también lo escribiera habría dos escritores y ningún registro de
+    // qué texto es de máquina y cuál de persona. El ES sí, y con él el agregado
+    // exacto, que se deriva del EN vigente.
     const publicar = readFileSync(new URL('server/routes/panel/api/publicar.post.ts', raiz), 'utf8')
+    const publicacion = readFileSync(new URL('server/utils/publicacion.ts', raiz), 'utf8')
     assert.match(publicar, /leerParDeIdiomasCV\(cv\)/, 'no se exige el par { es, en }')
-    assert.match(publicar, /ruta: 'content\/cv\/es\.json'/)
-    assert.match(publicar, /ruta: 'content\/cv\/en\.json'/)
     assert.match(
       publicar,
-      /ruta: 'content\/cv\.json', texto: serializarAgregadoCV\(cuerpo\.cv\.es, cuerpo\.cv\.en\)/,
-      'el agregado no se regenera desde los dos idiomas con la serialización compartida',
+      /exigirEnSinCambios\(cuerpo\.cv\.en\)/,
+      'no se rechaza un EN distinto del vigente',
     )
+    assert.doesNotMatch(
+      publicar,
+      /ruta: 'content\/cv\/en\.json'/,
+      'el panel vuelve a escribir el EN',
+    )
+    assert.match(
+      publicar,
+      /archivosDelCv\(cuerpo\.cv\.es, cuerpo\.cv\.en\)/,
+      'el CV no se publica por la función compartida',
+    )
+    assert.match(publicacion, /\{ ruta: 'content\/cv\/es\.json'/)
+    assert.match(
+      publicacion,
+      /\{ ruta: 'content\/cv\.json', texto: serializarAgregadoCV\(es, enVigente\) \}/,
+      'el agregado no se regenera desde el ES y el EN vigente con la serialización compartida',
+    )
+    assert.doesNotMatch(publicacion, /ruta: 'content\/cv\/en\.json'/, 'se escribe el EN')
   })
 
   it('y el CABLEADO lo comprueba además por comportamiento', () => {
