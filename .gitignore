@@ -10,6 +10,10 @@
 dist/
 .data/
 
+# Documentos de prueba LaTeX de la campaña CV (CV-02): se regeneran con
+# `just cv-hola`; ni el .tex ni el PDF se versionan.
+build/
+
 # Estado local de wrangler
 .wrangler/
 

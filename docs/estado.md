@@ -1,8 +1,8 @@
 # Estado — enerby.dev v4 (multipágina)
 
-Actualizado: **2026-08-27**. Rama: `main`. El estado vive aquí y no en el contexto de una
-conversación (methodOS LOOP-3): si mañana se abre una sesión limpia, esto es lo que hay que
-leer.
+Actualizado: **2026-12-17**. Rama: `main` (la campaña del CV vive en `feature/cv-latex`,
+sin tocar `main` ni `develop`). El estado vive aquí y no en el contexto de una conversación
+(methodOS LOOP-3): si mañana se abre una sesión limpia, esto es lo que hay que leer.
 
 ## Qué cambió
 
@@ -381,6 +381,33 @@ Pendiente, y por qué no está:
       redacté yo a partir del stack y del portafolio. Son plausibles y coherentes, pero
       comprometen a Rene con un alcance: conviene que los lea antes de que un cliente los use
       como referencia.
+
+### v10 — 2026-12-17 · el CV deja de ser una página impresa
+
+La campaña CV LaTeX (issues CV-01..CV-22) sustituye el PDF impreso por un documento LaTeX
+compilado con Tectonic, con ES canónico y EN derivado por un pipeline que una persona
+revisa.
+
+- **PDF propio:** `just cv` genera ES/EN con la plantilla de `app/cv/` y compila dos veces;
+  promueve a `public/cv/` solo si verifica. La web `/cv` y `/cv/en` sigue siendo la vista
+  navegable. El generador Playwright se eliminó (CV-17): no hay dos pipelines.
+- **ES canónico, EN derivado:** el panel edita solo ES; el EN lo escribe el pipeline por
+  hash de contenido, con estados humano/máquina/revisado/pendiente. Una unidad de máquina
+  sin revisar bloquea el release. El panel enseña el EN y no lo edita.
+- **Lock por contenido:** `content/cv/lock.json` hashea entradas, PDF y entorno, y el build
+  lo verifica. Reformatear no invalida; cambiar una palabra o un byte del PDF, sí.
+- **Panel → `develop`:** publicar escribe `content/cv/es.json` + el agregado
+  `content/cv.json` en `develop` (sin force; 409 si la rama se movió), nunca el EN ni
+  `main`.
+- **Workflow sin write-back:** `cv.yml` verifica en PR con `contents: read`; el dispatch
+  regenera y, si hay cambios, empuja una rama nueva y abre PR a `develop`. Nunca escribe en
+  `main` ni en `develop`.
+- **Gates:** `just cv-verificar` (TeX, PDF, ATS, lock y pruebas) y `just cv-mutaciones`
+  (17/17 detectadas). La caché de Tectonic se repara, no se reutiliza corrupta.
+- **Estado real:** CV-01..CV-19 integrados en `feature/cv-latex`; CV-20 (documentación,
+  runbook y rollback) en desarrollo; CV-21 (QA en `develop`) y CV-22 (release) pendientes.
+  No hay protección de ramas: GitHub la rechaza en este plan (HTTP 403) y se documentan
+  controles compensatorios, **sin afirmar que exista**.
 
 ## Reglas que este repo no negocia
 

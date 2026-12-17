@@ -9,13 +9,21 @@
 import { esProyecto } from '../../../../app/data/contrato-proyecto'
 import type { CV } from '../../../../app/data/cv'
 import { cvEn, cvEs } from '../../../../app/data/cv'
+import { cargarCV, leerParDeIdiomasCV, problemasDeParejaCV } from '../../../../app/data/cv-esquema'
 import type { Proyecto } from '../../../../app/data/proyectos'
 import { proyectos as proyectosPublicados } from '../../../../app/data/proyectos'
+import { archivosDelCv, mismoCV } from '../../../utils/publicacion'
 
 interface Cuerpo {
   proyectos?: Proyecto[]
   cv?: { es: CV; en: CV }
   mensaje?: string
+  /**
+   * La punta de rama que el panel cargó, y la huella de cada archivo que leyó.
+   * Las pone `/panel/api/contenido`; el panel las devuelve sin tocarlas.
+   */
+  baseSha?: unknown
+  huellas?: unknown
 }
 
 /** Comprobación mínima: lo que rompería el sitio si llegara mal. */
@@ -100,121 +108,53 @@ function validarProyectos(lista: unknown): asserts lista is Proyecto[] {
   }
 }
 
+/**
+ * El CV del cuerpo: exactamente { es, en }, y los dos cumpliendo el contrato.
+ *
+ * Exactamente, porque el agregado derivado también lo es: una clave de primer
+ * nivel que no sea un idioma se perdería al regenerarlo, y un idioma ausente se
+ * borraría del repositorio. Un cuerpo con solo ES no borra EN: se rechaza.
+ *
+ * La forma la decide el MISMO validador que usa la app al cargar (`cargarCV`),
+ * no una copia más floja escrita aquí: dos validadores para un mismo dato es cómo
+ * el panel acababa aceptando lo que el sitio luego no podía pintar.
+ */
 function validarCV(cv: unknown): asserts cv is { es: CV; en: CV } {
-  const c = cv as { es?: CV; en?: CV }
-  for (const idioma of ['es', 'en'] as const) {
-    const v = c?.[idioma]
-    if (!v || typeof v.titular !== 'string' || typeof v.resumen !== 'string') {
-      throw createError({ statusCode: 400, message: `cv.${idioma}: faltan titular o resumen` })
-    }
-    if (!Array.isArray(v.experiencia) || !Array.isArray(v.formacion)) {
-      throw createError({
-        statusCode: 400,
-        message: `cv.${idioma}: experiencia y formación deben ser listas`,
-      })
-    }
-    // `destacados` se recorre más abajo para cruzarlo con los proyectos. Sin esta
-    // comprobación, un `destacados` que no fuera una lista de objetos con `slug`
-    // daba 500 en vez de 400 — medido con `{}`, `7` y `[null]`. Este repo tiene
-    // siete comprobaciones de cableado tituladas «400 esperado, NUNCA 500» para el
-    // formulario público; el panel tiene que llegar al mismo listón.
-    // `cursos` es opcional, pero si viene tiene que ser utilizable: la hoja lo
-    // recorre y pinta título, emisor y periodo. Un elemento a medias pintaría una
-    // fila con huecos en un documento que se manda a una candidatura.
-    // `etiquetas.categorias` es lo que rotula los grupos de destacados. Sin ella el
-    // prerender se cae con un 500 y Cloudflare Pages no publica — medido: cuatro
-    // errores y `dist/cv/index.html` sin generar. La hoja tiene un respaldo para
-    // que un `cv.json` viejo no tumbe el despliegue, y esto impide que uno nuevo
-    // salga a medias: son las dos mitades de que el esquema pueda cambiar en fases.
-    const cat = (v.etiquetas as { categorias?: Record<string, unknown> } | undefined)?.categorias
-    if (
-      cat !== undefined &&
-      (typeof cat !== 'object' ||
-        cat === null ||
-        !['software', 'web'].every((k) => typeof cat[k] === 'string' && (cat[k] as string).trim()))
-    ) {
-      throw createError({
-        statusCode: 400,
-        message: `cv.${idioma}.etiquetas.categorias: hacen falta «software» y «web», con texto`,
-      })
-    }
-
-    if (v.cursos !== undefined) {
-      const incompleto = (c: unknown) => {
-        if (!c || typeof c !== 'object') return true
-        const campos = c as Record<string, unknown>
-        if (
-          !['titulo', 'emisor', 'periodo'].every(
-            (k) => typeof campos[k] === 'string' && (campos[k] as string).trim(),
-          )
-        ) {
-          return true
-        }
-        // `credencial` es opcional, pero si viene tiene que ser texto: la hoja la
-        // mete en un `href`, y un número o un objeto ahí produce un enlace roto en
-        // el CV publicado. Es el mismo motivo por el que `esProyecto` mira `repo`.
-        return campos.credencial !== undefined && typeof campos.credencial !== 'string'
-      }
-      const malos = !Array.isArray(v.cursos)
-        ? 'no es una lista'
-        : v.cursos.some(incompleto)
-          ? 'tiene alguno sin título, emisor o periodo'
-          : ''
-      if (malos) {
-        throw createError({
-          statusCode: 400,
-          message: `cv.${idioma}.cursos: ${malos}`,
-        })
-      }
-    }
-    if (
-      !Array.isArray(v.destacados) ||
-      !v.destacados.every(
-        (d) => d && typeof d === 'object' && typeof (d as { slug?: unknown }).slug === 'string',
-      )
-    ) {
-      throw createError({
-        statusCode: 400,
-        message: `cv.${idioma}: destacados debe ser una lista de objetos con «slug»`,
-      })
-    }
-
-    // ── Y EL MISMO LISTÓN QUE SE LE PUSO A `cursos` ──────────────────────────
-    //
-    // La asimetría era lo que dolía: a `cursos` se le exigió no estar «a medias»
-    // con el argumento de que una fila con huecos en un documento que se manda a
-    // una candidatura es inaceptable — y no se le exigió lo mismo a lo que el panel
-    // acababa de poner detrás de un botón. «+ Destacado» siembra `lineas: ['']`, así
-    // que publicar sin escribir la prosa pintaba una viñeta vacía en el CV.
-    const sinProsa = v.destacados.find(
-      (d) =>
-        !Array.isArray((d as { lineas?: unknown }).lineas) ||
-        (d as { lineas: unknown[] }).lineas.length === 0 ||
-        (d as { lineas: unknown[] }).lineas.some((l) => typeof l !== 'string' || !l.trim()),
-    )
-    if (sinProsa) {
-      throw createError({
-        statusCode: 400,
-        message:
-          `cv.${idioma}: el destacado «${(sinProsa as { slug: string }).slug}» no tiene sus ` +
-          `líneas escritas. Un destacado sin prosa sale como una viñeta vacía.`,
-      })
-    }
-
-    // Un slug repetido pinta el proyecto DOS VECES en el CV. `validarProyectos` ya
-    // hace esta misma comprobación con los slugs de proyecto, y por el mismo motivo.
-    const vistos = new Set<string>()
-    for (const d of v.destacados) {
-      const slug = (d as { slug: string }).slug
-      if (vistos.has(slug)) {
-        throw createError({
-          statusCode: 400,
-          message: `cv.${idioma}: el destacado «${slug}» está repetido`,
-        })
-      }
-      vistos.add(slug)
-    }
+  const par = leerParDeIdiomasCV(cv)
+  if (!par.ok) throw createError({ statusCode: 400, message: par.mensaje })
+  const resultado = cargarCV({ es: par.es, en: par.en })
+  if (!resultado.ok) {
+    throw createError({
+      statusCode: 400,
+      message:
+        'cv: no cumple el contrato. ' +
+        resultado.errores.map((e) => `${e.codigo} en ${e.ruta}: ${e.mensaje}`).join(' · '),
+    })
   }
+}
+
+/**
+ * El EN no se publica desde aquí: lo escribe el pipeline de traducción.
+ *
+ * El panel manda el CV entero que cargó, EN incluido, porque es la forma de
+ * demostrar que no perdió ninguna clave y de regenerar el agregado exacto. Pero
+ * ESCRIBIRLO no: el inglés lo produce `verificacion/cv-traducir.mjs` con su
+ * lock, su validación por unidad y su revisión humana (`--revisar`). Aceptar un
+ * EN editado a mano desde el panel devolvería dos escritores al mismo archivo y
+ * ningún registro de qué texto es de máquina y cuál de persona.
+ *
+ * Si llega distinto del vigente es un intento de escritura (o un panel viejo):
+ * 400, se dice qué hacer, y no se escribe nada.
+ */
+async function exigirEnSinCambios(en: CV): Promise<void> {
+  if (await mismoCV(en, cvEn)) return
+  throw createError({
+    statusCode: 400,
+    message:
+      'cv.en: el CV inglés lo escribe el pipeline de traducción, no el panel. ' +
+      'Corrige el ES, corre `node --experimental-strip-types verificacion/cv-traducir.mjs --proveedor <p> --revisar` ' +
+      'para revisar el EN, y vuelve a cargar el panel. Nada se ha escrito.',
+  })
 }
 
 /**
@@ -252,22 +192,13 @@ function validarCV(cv: unknown): asserts cv is { es: CV; en: CV } {
  * puede diferir es qué se destaca ni cuántos cursos hay.
  */
 function validarParejaDeIdiomas(cv: { es: CV; en: CV }): void {
-  const slugsEs = cv.es.destacados.map((d) => d.slug)
-  const slugsEn = cv.en.destacados.map((d) => d.slug)
-  if (slugsEs.length !== slugsEn.length || slugsEs.some((s, i) => s !== slugsEn[i])) {
+  const problemas = problemasDeParejaCV(cv)
+  if (problemas.length > 0) {
     throw createError({
       statusCode: 400,
       message:
-        `Los dos idiomas destacan proyectos distintos: ES [${slugsEs.join(', ')}] · ` +
-        `EN [${slugsEn.join(', ')}]. Son el mismo CV traducido, no dos CV.`,
-    })
-  }
-  if ((cv.es.cursos ?? []).length !== (cv.en.cursos ?? []).length) {
-    throw createError({
-      statusCode: 400,
-      message:
-        `Los dos idiomas tienen distinto número de cursos: ES ${(cv.es.cursos ?? []).length} · ` +
-        `EN ${(cv.en.cursos ?? []).length}.`,
+        `${problemas.join(' ')} El EN no se edita desde el panel: si el cambio es del ES, ` +
+        'corre el pipeline de traducción (--revisar) para regenerar el EN antes de publicar.',
     })
   }
 }
@@ -296,6 +227,65 @@ function validarDestacados(
   }
 }
 
+/**
+ * La prueba de que el panel no publica sobre una rama que ya no es la que leyó.
+ *
+ * Sin esto, dos publicaciones a la vez se pisan: la segunda crea un commit con el
+ * árbol viejo ENCIMA del de la primera, y como es un descendiente directo GitHub
+ * lo acepta sin force. El trabajo ajeno desaparece sin un solo error.
+ *
+ * `baseSha` es obligatorio a propósito. Un valor por defecto («la punta actual»)
+ * convertiría la comprobación en decoración: siempre coincidiría.
+ */
+function validarLectura(
+  cuerpo: Cuerpo,
+  archivos: { ruta: string }[],
+): { baseSha: string; huellas: Record<string, string> } {
+  const baseSha = cuerpo.baseSha
+  if (typeof baseSha !== 'string' || !/^[0-9a-f]{40}$/.test(baseSha)) {
+    throw createError({
+      statusCode: 400,
+      message:
+        'baseSha: falta la punta de rama que cargaste (o no es un SHA de commit). ' +
+        'Recarga el panel antes de publicar: sin ella no se puede saber si la rama se movió.',
+    })
+  }
+  if (!cuerpo.huellas || typeof cuerpo.huellas !== 'object' || Array.isArray(cuerpo.huellas)) {
+    throw createError({
+      statusCode: 400,
+      message: 'huellas: falta el mapa de huellas de los archivos que leíste. Recarga el panel.',
+    })
+  }
+  const huellas = cuerpo.huellas as Record<string, unknown>
+  for (const [ruta, valor] of Object.entries(huellas)) {
+    if (typeof valor !== 'string') {
+      throw createError({ statusCode: 400, message: `huellas.${ruta}: debe ser texto` })
+    }
+  }
+  for (const archivo of archivos) {
+    // El agregado es derivado: se regenera de `es` y `en`, que sí llevan huella.
+    if (archivo.ruta === 'content/cv.json') continue
+    if (!huellas[archivo.ruta]) {
+      throw createError({
+        statusCode: 400,
+        message: `huellas: falta la de ${archivo.ruta}. Recarga el panel antes de publicar.`,
+      })
+    }
+  }
+  // El agregado del CV se genera con el EN vigente, así que el EN es una
+  // dependencia aunque no se escriba: sin su huella no se puede saber si cambió
+  // en la rama y el agregado quedaría desfasado del par real.
+  if (archivos.some((a) => a.ruta === 'content/cv/es.json') && !huellas['content/cv/en.json']) {
+    throw createError({
+      statusCode: 400,
+      message:
+        'huellas: falta la de content/cv/en.json. El agregado se regenera con el EN vigente: ' +
+        'sin su huella no se sabe si cambió. Recarga el panel antes de publicar.',
+    })
+  }
+  return { baseSha, huellas: huellas as Record<string, string> }
+}
+
 export default defineEventHandler(async (evento) => {
   const quien = await exigirPanel(evento)
 
@@ -312,8 +302,13 @@ export default defineEventHandler(async (evento) => {
 
   if (cuerpo.cv) {
     validarCV(cuerpo.cv)
+    await exigirEnSinCambios(cuerpo.cv.en)
     validarParejaDeIdiomas(cuerpo.cv)
-    archivos.push({ ruta: 'content/cv.json', texto: `${JSON.stringify(cuerpo.cv, null, 2)}\n` })
+    // El ES y el agregado, EN EL MISMO COMMIT. El agregado es EXACTAMENTE
+    // {es, en vigente}, con la misma serialización que usa
+    // `verificacion/cv-datos.ts`: una sola definición para no divergir en un
+    // espacio ni en el orden de claves. El EN no se escribe: es del pipeline.
+    archivos.push(...archivosDelCv(cuerpo.cv.es, cuerpo.cv.en))
   }
 
   if (archivos.length === 0) {
@@ -330,6 +325,7 @@ export default defineEventHandler(async (evento) => {
     ? `contenido: ${cuerpo.mensaje.trim()}`
     : `contenido: ${que} desde el panel`
 
-  const commit = await commitear(evento, archivos, mensaje, quien)
+  const lectura = validarLectura(cuerpo, archivos)
+  const commit = await commitear(evento, archivos, mensaje, lectura, quien)
   return { ok: true, ...commit, archivos: archivos.map((a) => a.ruta) }
 })

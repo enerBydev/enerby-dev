@@ -1,0 +1,263 @@
+% Generado por app/cv/tex.ts desde content/cv/en.json. NO EDITAR A MANO.
+% Regenerar: nix develop -c just cv-tex-en
+\documentclass[10pt,a4paper]{article}
+% ── Extracción de texto ──────────────────────────────────────────────────
+% \XeTeXgenerateactualtext=1 NO se activa: medido con el Tectonic 0.17.0 del
+% flake, escribe /ActualText <00000000> en cada span (NUL, no el texto) y
+% pdftotext devuelve basura. Con 0 la extracción es limpia. Ver
+% docs/trabajo/cv-latex/CV-07-PLANTILLA.md §6. Se reactivará cuando CV-10 fije
+% un bundle/motor donde el primitivo funcione.
+\XeTeXgenerateactualtext=0
+% ── Geometría ────────────────────────────────────────────────────────────
+% A4, una columna, los márgenes del CV que se imprimía desde el navegador
+% (13–14 mm). Sin multicol y sin tablas para el contenido.
+\usepackage[a4paper,top=13mm,bottom=13mm,left=14mm,right=14mm,footskip=7mm]{geometry}
+% ── Tipografía ───────────────────────────────────────────────────────────
+\usepackage{fontspec}
+\usepackage[english]{babel}
+\usepackage{microtype}
+\setmainfont{Jost-400-Book}[Path=../../content/cv/fuentes/, Extension=.ttf]
+\newfontfamily\cvlight{Jost-300-Light}[Path=../../content/cv/fuentes/, Extension=.ttf]
+\newfontfamily\cvbook{Jost-400-Book}[Path=../../content/cv/fuentes/, Extension=.ttf]
+\newfontfamily\cvmedium{Jost-500-Medium}[Path=../../content/cv/fuentes/, Extension=.ttf]
+\newfontfamily\cvmono{JetBrainsMono-Regular}[Path=../../content/cv/fuentes/, Extension=.ttf]
+% ── Color ────────────────────────────────────────────────────────────────
+% El kit del sitio, sobre papel claro. El aqua no se usa como texto:
+% sobre blanco no se lee; el acento legible es el azul.
+\usepackage{xcolor}
+\definecolor{cvazul}{HTML}{2E7FB8}
+\definecolor{cvtinta}{HTML}{14181A}
+\definecolor{cvgris}{HTML}{5A686B}
+\definecolor{cvfilete}{HTML}{B7CFDF}
+\definecolor{cvtenue}{HTML}{7C9497}
+% El glifo de la marca, vectorial: corchetes y aspa en TikZ. Nunca una
+% imagen de texto: un ATS no vería lo que hay dentro, y aquí no hay nada
+% que ver (es decoración).
+\usepackage{tikz}
+\newcommand{\cvglifo}{%
+  \begin{tikzpicture}[baseline=-0.5ex,line width=0.5pt,line cap=round,color=cvazul]
+    \draw (0,0.35) -- (0,-0.35) -- (0.10,-0.35);
+    \draw (0.62,0.35) -- (0.62,-0.35) -- (0.52,-0.35);
+    \draw (0.14,0.27) -- (0.48,-0.27);
+    \draw (0.48,0.27) -- (0.14,-0.27);
+  \end{tikzpicture}}
+% ── Listas y secciones ───────────────────────────────────────────────────
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{needspace}
+\setlist[itemize]{leftmargin=3.6mm,labelwidth=3.6mm,labelsep=0pt,
+  topsep=0.5pt,itemsep=0.2pt,parsep=0pt,partopsep=0pt,
+  label={\color{cvazul}\rule[0.35ex]{2.2mm}{0.5pt}}}
+\titleformat{\section}
+  {\cvmono\fontsize{8.5pt}{10pt}\selectfont\color{cvazul}}
+  {}{0pt}{\MakeUppercase}
+  [\vspace{-1pt}{\color{cvfilete}\titlerule[0.4pt]}]
+\titlespacing*{\section}{0pt}{7pt plus 2pt minus 1pt}{3pt}
+% ── Página ───────────────────────────────────────────────────────────────
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[C]{\cvmono\fontsize{6.5pt}{8pt}\selectfont\color{cvtenue}\thepage}
+% ── Metadatos ────────────────────────────────────────────────────────────
+\usepackage[hidelinks,unicode,
+  pdftitle={CV · Rene de Jesus Mendoza Saucedo},
+  pdfauthor={Rene de Jesus Mendoza Saucedo},
+  pdfsubject={Full-Stack Software Developer · Backend-focused · Rust},
+  pdflang={en-US},
+  pdfkeywords={resume, software development, Rust, TypeScript, backend}]{hyperref}
+% ── Cuerpo ───────────────────────────────────────────────────────────────
+% Una columna, alineado a la izquierda y SIN partición de palabras: la
+% extracción del ATS no tiene que reconstruir guiones. `\emergencystretch`
+% es la válvula para las palabras largas (URLs), no una licencia para
+% desbordar: los overfull se miden en el gate del PDF.
+\raggedright
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\tolerance=9999
+\emergencystretch=3em
+\widowpenalty=10000
+\clubpenalty=10000
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2.5pt}
+\begin{document}
+% La primera página no lleva número: el CV no es un libro.
+\thispagestyle{empty}
+\setcounter{secnumdepth}{0}
+
+\begin{center}
+{\cvglifo}\par
+\vspace{1pt}
+{\cvmedium\fontsize{20pt}{23pt}\selectfont\color{cvtinta} Rene de Jesus Mendoza Saucedo}\par
+\vspace{1pt}
+{\cvbook\fontsize{10.5pt}{13pt}\selectfont\color{cvgris} Full-Stack Software Developer · Backend-focused · Rust}\par
+\vspace{2pt}
+{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Nuevo Laredo, Tamaulipas, Mexico | hola@enerby.dev | +52 867 272 8017}\par
+{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} github.com/enerBydev | linkedin.com/in/enerbydev | enerby.dev}\par
+\end{center}
+{\color{cvtinta}\hrule height 0.8pt}
+\vspace{2pt}
+
+\needspace{4\baselineskip}
+\section{Professional summary}
+{\fontsize{9.6pt}{12.2pt}\selectfont Backend-leaning software developer who learns by building. I design, develop and deploy real projects with Rust and TypeScript, using AI-assisted workflows (Claude Code, Codex) to move[...]}\par
+
+\needspace{4\baselineskip}
+\section{Featured projects}
+{\cvmono\fontsize{7.8pt}{9.6pt}\selectfont\color{cvgris}\MakeUppercase{Software development}}\par
+\needspace{3\baselineskip}
+{\cvmedium\fontsize{10.2pt}{12.4pt}\selectfont NEXUS AI Gateway}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 2025}\par
+{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} github.com/enerBydev/nexus-ai-gateway}\par
+\begin{itemize}
+\item Rust proxy that intercepts and routes LLM API traffic (Claude, OpenAI) to alternative backends (NVIDIA NIM, Ollama, OpenRouter).
+\item Request transformation, retries, circuit breaker and bounded concurrency with SSE streaming.
+\end{itemize}
+{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Stack: Rust · Tokio · Axum · SSE · Docker · Linux}\par
+\vspace{2pt}
+\needspace{3\baselineskip}
+{\cvmedium\fontsize{10.2pt}{12.4pt}\selectfont Nexus Beacon Receiver}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 2026}\par
+{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} github.com/enerBydev/nexus-beacon-receiver}\par
+\begin{itemize}
+\item Serverless microservice that receives daily beacons from gateway instances, stores them in Cloudflare D1 and exposes aggregated usage statistics.
+\item Rust Worker compiled to WebAssembly: automatic scaling and zero cost at rest.
+\end{itemize}
+{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Stack: Rust · WebAssembly · Cloudflare Workers · D1}\par
+\vspace{2pt}
+{\cvmono\fontsize{7.8pt}{9.6pt}\selectfont\color{cvgris}\MakeUppercase{Web development}}\par
+\needspace{3\baselineskip}
+{\cvmedium\fontsize{10.2pt}{12.4pt}\selectfont enerby.dev}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 2026}\par
+{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} enerby.dev}\par
+\begin{itemize}
+\item Personal portfolio on Nuxt 4 over Cloudflare Pages: thirteen prerendered routes, custom identity and icon system.
+\item A single reproducible gate that CI runs instead of duplicating, with blocking secret scanning.
+\end{itemize}
+{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Stack: Nuxt 4 · TypeScript · Tailwind 4 · Cloudflare Pages · Nix}\par
+\vspace{2pt}
+
+\needspace{4\baselineskip}
+\section{Work experience}
+\needspace{3\baselineskip}
+{\cvmedium\fontsize{10.2pt}{12.4pt}\selectfont Full-Stack Software Developer · Backend-focused · Rust}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Jan 2025 – Present}\par
+{\cvbook\fontsize{9.2pt}{11.6pt}\selectfont\color{cvgris} enerBydev — Personal projects \& contract work}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Nuevo Laredo, Tamaulipas (Remote / On-site)}\par
+\begin{itemize}
+\item Backend services with Rust (Tokio, Axum), and interfaces with Dioxus and TypeScript (Nuxt, Vue).
+\item NEXUS-AI-Gateway: Rust proxy routing LLM traffic to OpenAI-compatible endpoints, with semaphore-bounded concurrency, SSE streaming and circuit breakers.
+\item Deployment and operation on Cloudflare (Pages, Workers, D1), Railway and Google Cloud, with pipelines that run identically locally and in CI.
+\item UI/UX design, web development, branding and audiovisual production.
+\end{itemize}
+{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Rust · Tokio · Axum · Dioxus · TypeScript · Nuxt · Cloudflare · Google Cloud · Railway · Docker · Git · Linux}\par
+\vspace{2pt}
+\needspace{3\baselineskip}
+{\cvmedium\fontsize{10.2pt}{12.4pt}\selectfont Security \& Multimedia Systems Installation Technician}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Feb 2023 – May 2024}\par
+{\cvbook\fontsize{9.2pt}{11.6pt}\selectfont\color{cvgris} SeCe}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Nuevo Laredo, Tamaulipas}\par
+\begin{itemize}
+\item Installation and configuration of CCTV systems (analog and IP), alarm panels and access control in residential and corporate settings.
+\item On-site fault diagnosis and resolution using a multimeter and network tools.
+\item Electrical blueprint and technical manual reading; direct client service and job documentation.
+\end{itemize}
+\vspace{2pt}
+\needspace{3\baselineskip}
+{\cvmedium\fontsize{10.2pt}{12.4pt}\selectfont Collections Agent / Collections Executive}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Jul 19, 2022 – Dec 16, 2022}\par
+{\cvbook\fontsize{9.2pt}{11.6pt}\selectfont\color{cvgris} Financiera Independencia S.A.B. de C.V.}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Nuevo Laredo, Tamaulipas}\par
+\begin{itemize}
+\item Managed overdue accounts using internal collections platforms and CRM systems.
+\item Phone negotiation and closing of payment agreements under weekly recovery targets.
+\item Recording and follow-up of payment commitments; objection handling and closing techniques.
+\end{itemize}
+\vspace{2pt}
+\needspace{3\baselineskip}
+{\cvmedium\fontsize{10.2pt}{12.4pt}\selectfont Content Creator / Community Manager / Entrepreneur}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Feb 2018 – Dec 2022}\par
+{\cvbook\fontsize{9.2pt}{11.6pt}\selectfont\color{cvgris} XLEAN (Personal venture)}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Nuevo Laredo, Tamaulipas}\par
+\begin{itemize}
+\item Audiovisual content production (photo, video, motion graphics) for social media.
+\item Digital community management and engagement-metrics analysis.
+\item Content strategy, digital marketing campaigns and visual identity for clients.
+\end{itemize}
+\vspace{2pt}
+\needspace{3\baselineskip}
+{\cvmedium\fontsize{10.2pt}{12.4pt}\selectfont Web Designer · Data Entry Clerk · Warehouse Assistant}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Feb 3, 2020 – May 11, 2020}\par
+{\cvbook\fontsize{9.2pt}{11.6pt}\selectfont\color{cvgris} OverseasTrade}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Nuevo Laredo, Tamaulipas}\par
+\begin{itemize}
+\item Design and maintenance of the corporate website for an international-trade company.
+\item Entry, validation and organization of inventory data in digital systems.
+\item Warehouse support: receiving, sorting and dispatching merchandise.
+\end{itemize}
+\vspace{2pt}
+\needspace{3\baselineskip}
+{\cvmedium\fontsize{10.2pt}{12.4pt}\selectfont Earlier experience}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Nov 25, 2019 – Feb 13, 2020}\par
+{\cvbook\fontsize{9.2pt}{11.6pt}\selectfont\color{cvgris} Industrias Tri-Con de México · Prosegur}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Nuevo Laredo, Tamaulipas}\par
+\begin{itemize}
+\item Production materials handler (Tri-Con): materials control, distribution and physical inventory tracking on the plant floor.
+\item Private security guard (Prosegur): custody, access control and incident reporting.
+\end{itemize}
+\vspace{2pt}
+
+\needspace{4\baselineskip}
+\section{Technical skills}
+\needspace{2\baselineskip}
+{\cvmedium\fontsize{9.4pt}{11.6pt}\selectfont Software development}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont Rust · Python · C\# · TypeScript · JavaScript · HTML/CSS · Bash}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont Tokio · Axum · Dioxus (Rust/WASM) · Vue · Nuxt · React · Angular}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont Claude API · OpenAI API · NVIDIA NIM · Ollama}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont Proxy servers · SSE streaming · Circuit breaker · Concurrency · REST APIs}\par
+\needspace{2\baselineskip}
+{\cvmedium\fontsize{9.4pt}{11.6pt}\selectfont Infrastructure \& operations}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont Cloudflare (Workers, Pages, D1, R2) · Google Cloud · Railway · Oracle Cloud}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont Docker · Podman · Nix · GitHub Actions · Git · SSH}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont Linux (Pop!\_OS, Ubuntu) · Relational databases}\par
+\needspace{2\baselineskip}
+{\cvmedium\fontsize{9.4pt}{11.6pt}\selectfont Digital design}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont Adobe Photoshop · Illustrator · Premiere Pro · After Effects · DaVinci Resolve}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont UX/UI · Responsive design · Visual identity and logo design · Motion graphics}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont WordPress · Elementor · E-commerce store design}\par
+\needspace{2\baselineskip}
+{\cvmedium\fontsize{9.4pt}{11.6pt}\selectfont Technical systems}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont Analog \& IP CCTV · Alarm panels · Access control · AV systems}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont Preventive and corrective PC maintenance · Basic networking}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont Fault diagnosis · Multimeter · Electrical blueprint reading}\par
+
+\needspace{4\baselineskip}
+\section{Soft skills}
+\begin{itemize}
+\item Adaptability and fast learning
+\item Self-directed work under pressure
+\item Technical problem-solving
+\item Attention to detail and precision
+\item Effective client communication
+\item Time management and prioritization
+\item Results-oriented
+\item Negotiation skills
+\end{itemize}
+
+\needspace{4\baselineskip}
+\section{Education}
+\needspace{3\baselineskip}
+{\cvmedium\fontsize{10.2pt}{12.4pt}\selectfont B.Eng. in Software Development}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Admission in progress — 2026}\par
+{\cvbook\fontsize{9.2pt}{11.6pt}\selectfont\color{cvgris} Universidad Abierta y a Distancia de México (UnADM) · Online}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont Currently in the admission process (2026 call); awaiting results. Officially accredited programme (SEP).}\par
+\vspace{2pt}
+\needspace{3\baselineskip}
+{\cvmedium\fontsize{10.2pt}{12.4pt}\selectfont Associate Degree in Business Development, Marketing}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 2015 – 2018 (incomplete)}\par
+{\cvbook\fontsize{9.2pt}{11.6pt}\selectfont\color{cvgris} Universidad Tecnológica de Nuevo Laredo (UTNLD)}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont Coursework completed without degree. Relevant subjects: marketing, advertising, business management and entrepreneurship.}\par
+\vspace{2pt}
+\needspace{3\baselineskip}
+{\cvmedium\fontsize{10.2pt}{12.4pt}\selectfont Technical Baccalaureate in Computer Science (PTB)}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 2012 – 2015}\par
+{\cvbook\fontsize{9.2pt}{11.6pt}\selectfont\color{cvgris} CONALEP Nuevo Laredo}\par
+{\fontsize{9.6pt}{12.2pt}\selectfont Completed. Focus on programming, equipment maintenance and basic networking.}\par
+\vspace{2pt}
+
+\needspace{4\baselineskip}
+\section{Languages}
+\begin{itemize}
+\item Spanish — native
+\item English — advanced technical reading, conversational (developing)
+\end{itemize}
+
+\needspace{4\baselineskip}
+\section{Additional information}
+{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Availability}: {\fontsize{9.6pt}{12.2pt}\selectfont Immediate}\par
+{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Work mode}: {\fontsize{9.6pt}{12.2pt}\selectfont Remote or on-site in Nuevo Laredo}\par
+{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Schedule}: {\fontsize{9.6pt}{12.2pt}\selectfont Full-time · Project-based}\par
+
+\end{document}

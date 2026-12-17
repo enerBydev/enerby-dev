@@ -11,10 +11,13 @@ name: CI
 # escaneaba secretos, y el doctor le daba CODE-5 en verde igualmente. La accion es el
 # unico sitio donde ese control vive una vez para todos.
 on:
+  # La campana del CV se integra en feature/cv-latex y se libera por develop.
+  # Sin estas tres ramas, un PR contra la rama de integracion se quedaria sin
+  # gate y "sin checks" no es lo mismo que "verde".
   push:
-    branches: [main]
+    branches: [main, develop, feature/cv-latex]
   pull_request:
-    branches: [main]
+    branches: [main, develop, feature/cv-latex]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -95,4 +98,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: DeterminateSystems/nix-installer-action@main
       - uses: DeterminateSystems/magic-nix-cache-action@main
-      - run: nix develop -c just antes-de-subir
+      # SOLO el recorrido contra el build servido. Nada de Tectonic y nada de
+      # `antes-de-subir`: el CV tiene su propio workflow (cv.yml) con el job
+      # `verificar`, y duplicar aquí la compilación LaTeX fue lo que encadenó
+      # cuatro incidentes de caché en el PR #80. Este job levanta navegadores.
+      - run: nix develop -c just recorrido-servido

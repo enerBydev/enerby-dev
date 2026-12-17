@@ -1,18 +1,29 @@
 /**
  * El CV, en dos idiomas.
  *
- * ═══ LOS DATOS VIVEN EN content/cv.json ═══
+ * ═══ LOS DATOS VIVEN EN content/cv/es.json Y content/cv/en.json ═══
  *
- * Aquí solo quedan los TIPOS y lo derivado. El contenido salió a JSON para que el
- * panel interno pueda editarlo sin generar TypeScript.
+ * Un archivo por idioma, para que el panel y el pipeline de traducción puedan
+ * tocar uno sin reescribir el otro. Desde CV-04 el panel carga esos dos archivos
+ * (crudos, sin reconstruir) y al publicar escribe los dos MÁS el agregado.
+ *
+ * `content/cv.json` sigue existiendo durante la ventana de compatibilidad como
+ * agregado EXACTO `{ es, en }`, generado desde los dos y comprobado por prueba.
+ * Ya no lo lee el panel: quedan `recorrido.mjs` (que lo usa para saber si hay
+ * cursos) y la prueba de contrato. Se retira cuando esos consumidores migren.
+ *
+ * Aquí solo quedan los TIPOS (reexportados desde `cv-esquema.ts`), la carga y lo
+ * derivado. El contrato de verdad —el que mira el VALOR y no solo el tipo— vive
+ * en `cv-esquema.ts`, para que app, panel, pruebas, generador y traductor usen el
+ * mismo.
  *
  * El tipo sigue mandando: un JSON que se salga del contrato lo rompe `just
- * typecheck`, no un visitante. Verificado midiendo, porque una versión anterior de
- * este comentario afirmó lo contrario con una tabla inventada:
+ * typecheck` o la carga, no un visitante. Verificado midiendo, porque una versión
+ * anterior de este comentario afirmó lo contrario con una tabla inventada:
  *
- *   cv.json intacto                    tsc exit 0
- *   sin la clave `es.idiomas`          tsc exit 2   TS2352
- *   `es.idiomas` con el tipo cambiado  tsc exit 2   TS2352
+ *   es.json intacto                   tsc exit 0
+ *   sin la clave `es.idiomas`         tsc exit 2   TS2352
+ *   `es.idiomas` con el tipo cambiado tsc exit 2   TS2352
  *
  * Una aserción `as` falla cuando ninguno de los dos tipos es comparable con el
  * otro, y a un objeto al que le falta una propiedad requerida le pasa exactamente
@@ -26,7 +37,7 @@
  * idiomas se hayan quedado desparejados —un destacado que existe en español y no
  * en inglés cumple el tipo perfectamente— ni que la plantilla pida una etiqueta que
  * el JSON no tiene. Y este archivo lo edita un panel, así que esas dos cosas son el
- * fallo probable. De ahí `pruebas/cv.test.ts`.
+ * fallo probable. De ahí `pruebas/cv.test.ts` y `pruebas/cv-contrato.test.ts`.
  *
  * ═══ QUÉ SE REUTILIZA Y QUÉ NO ═══
  *
@@ -46,152 +57,62 @@
  * fondo oscuro arruina la impresión. La identidad de enerby entra por la
  * tipografía, el filete y un único acento; no por invertir el papel.
  */
+
+import type { CodigoIdioma, CV } from './cv-esquema'
+import { cargarCV } from './cv-esquema'
 import { perfil } from './perfil'
-import type { CategoriaProyecto } from './proyectos'
 
-export interface Puesto {
-  rol: string
-  org: string
-  periodo: string
-  lugar: string
-  puntos: string[]
-  /** Línea de tecnologías al pie del puesto. Solo donde aporta. */
-  tecnologias?: string
+export type {
+  CodigoIdioma,
+  Curso,
+  CV,
+  DestacadoCV,
+  Estudio,
+  Etiquetas,
+  GrupoHabilidad,
+  Puesto,
+} from './cv-esquema'
+
+import datosEn from '../../content/cv/en.json'
+import datosEs from '../../content/cv/es.json'
+
+const cargado = cargarCV({ es: datosEs, en: datosEn })
+
+if (!cargado.ok) {
+  const detalle = cargado.errores.map((e) => `${e.codigo} en ${e.ruta}: ${e.mensaje}`).join('\n  ')
+  throw new Error(`El CV no cumple el contrato:\n  ${detalle}`)
 }
 
-export interface Estudio {
-  titulo: string
-  centro: string
-  periodo: string
-  nota: string
-}
-
-export interface GrupoHabilidad {
-  titulo: string
-  lineas: string[]
-}
+export const cvEs: CV = cargado.es
+export const cvEn: CV = cargado.en
 
 /**
- * Un curso o una certificación.
- *
- * `credencial` es opcional a propósito: un curso sin folio verificable sigue
- * valiendo la pena contarlo, y obligar a inventarse uno es peor que no tenerlo.
- */
-export interface Curso {
-  titulo: string
-  emisor: string
-  periodo: string
-  /** URL o folio de verificación, si lo hay. */
-  credencial?: string
-}
-
-export interface DestacadoCV {
-  /** Slug en proyectos.ts — de ahí salen nombre, repo, año y stack. */
-  slug: string
-  /** La prosa del CV, más apretada que la de la web. */
-  lineas: string[]
-}
-
-export interface Etiquetas {
-  perfil: string
-  destacados: string
-  experiencia: string
-  habilidades: string
-  blandas: string
-  formacion: string
-  cursos: string
-  idiomas: string
-  adicional: string
-  stack: string
-  descargar: string
-  /** El texto del botón cuando NO hay historial: llegada directa. */
-  volver: string
-  /**
-   * El verbo, para cuando SÍ hay historial y el texto se compone.
-   *
-   * Sin esto, el CV en inglés enseñaba «volver al portafolio» a un lector inglés:
-   * `volver` estaba traducido pero solo cubría el camino sin historial, que es el
-   * menos frecuente. Una traducción a medias es una traducción rota.
-   */
-  verboVolver: string
-  /**
-   * Cómo se llama cada mitad del oficio en este idioma.
-   *
-   * Los mismos grupos que `/portafolio`, y por la misma razón: dos documentos del
-   * mismo trabajo contando la misma historia de dos formas distintas se lee como
-   * descuido. Van aquí y no compartidos con el portafolio porque el CV se traduce
-   * y el portafolio, hoy, no.
-   *
-   * `Record<CategoriaProyecto, …>` y no un objeto escrito a mano, por lo mismo que
-   * en `portafolio.vue`: un literal no está atado al tipo. La primera versión de
-   * este campo SÍ era un literal, y una revisión midió la consecuencia — añadir una
-   * categoría ponía rojo el portafolio (que sí usa `Record`) y NO el CV, así que
-   * quien arreglara el rojo del portafolio dejaría el CV silenciosamente incompleto,
-   * y el PDF que se manda a una candidatura con él.
-   */
-  categorias: Record<CategoriaProyecto, string>
-  /**
-   * Cada destino, con su preposición ya contraída.
-   *
-   * Las claves `proyecto` y `cv` son las rutas dinámicas; las que empiezan por `/`
-   * son rutas literales y ganan sobre el texto del menú, que está en español. Sin
-   * ellas, el CV en inglés decía «back a Portafolio» — y ése era justo el camino
-   * por el que llega un visitante de verdad.
-   */
-  nombresVolver: Record<string, string>
-  otroIdioma: string
-  otroIdiomaRuta: string
-}
-
-export interface CV {
-  codigo: 'es' | 'en'
-  titular: string
-  resumen: string
-  destacados: DestacadoCV[]
-  experiencia: Puesto[]
-  habilidades: GrupoHabilidad[]
-  blandas: string[]
-  formacion: Estudio[]
-  /**
-   * OPCIONAL, y la razón correcta no es la que decía la versión anterior.
-   *
-   * No es que el compilador no lo mire —sí lo mira, ver la tabla de arriba—. Es que
-   * **un CV sin cursos es un estado legítimo**, y declararlo requerido obligaría a
-   * llevar un `cursos: []` que no significa nada, solo para satisfacer al tipo. Con
-   * `?` más el `v-if` de la hoja, un CV sin cursos simplemente no enseña la
-   * sección: una sección vacía dice más de ti que no tenerla, y lo que dice no es
-   * bueno. Es la misma doctrina del interruptor de Recursos en `sitio.ts`.
-   */
-  cursos?: Curso[]
-  idiomas: string[]
-  adicional: { k: string; v: string }[]
-  etiquetas: Etiquetas
-}
-
-import datosCV from '../../content/cv.json'
-
-const datos = datosCV as { es: CV; en: CV }
-
-export const cvEs: CV = datos.es
-export const cvEn: CV = datos.en
-
-/**
- * El archivo del CV TAL CUAL, para que el panel lo edite sin recortarlo.
+ * Los dos documentos TAL CUAL, para que el panel los edite sin recortarlos.
  *
  * Es la misma razón que `proyectosCrudos`: el panel republica lo que carga, así
- * que servirle un objeto RECONSTRUIDO —`{ es, en }`— borra cualquier clave de
- * primer nivel que no esté en esa lista. Hoy el archivo solo tiene `es` y `en`,
- * así que no se pierde nada; el día que alguien añada un tercer idioma, un
- * `$schema` o metadatos, el siguiente «Publicar» los borraría en silencio.
+ * que servirle un objeto RECONSTRUIDO campo a campo borraría cualquier clave que
+ * el formulario no conozca. Se sirven los archivos por idioma, crudos, y no el
+ * agregado: el agregado es un artefacto derivado (`{ es, en }`, exacto por
+ * contrato) y editar sobre él devolvería al panel a la fuente equivocada.
  *
- * Se arregla antes de que ocurra porque el defecto gemelo ya ocurrió una vez.
+ * El tipo es `unknown` a propósito: el panel decide qué forma tiene lo que edita
+ * y el servidor lo valida antes de escribir. Afirmar aquí que es `CV` sería una
+ * aserción, no una comprobación.
  */
-export const cvCrudo: unknown = datosCV
+export const cvCrudo: { es: unknown; en: unknown } = { es: datosEs, en: datosEn }
 
 /** Datos de contacto de la cabecera del CV. Salen de `perfil`, no se repiten. */
 export const contactoCV = {
   nombre: perfil.nombreCompleto,
-  ubicacion: 'Nuevo Laredo, Tamaulipas, México',
+  /**
+   * POR IDIOMA, y no es cosmético: la cabecera del CV inglés enseñaba la
+   * dirección en español. Es un dato de contacto del documento, así que se
+   * traduce como el resto de la hoja; lo que no se traduce es el nombre.
+   */
+  ubicacion: {
+    es: 'Nuevo Laredo, Tamaulipas, México',
+    en: 'Nuevo Laredo, Tamaulipas, Mexico',
+  } satisfies Record<CodigoIdioma, string>,
   email: perfil.email,
   telefono: perfil.telefono,
   /**

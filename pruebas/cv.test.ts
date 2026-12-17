@@ -3,7 +3,7 @@
  *
  * ═══ QUÉ VE EL COMPILADOR Y QUÉ NO ═══
  *
- * Sí ve el contrato de un idioma: quitarle una clave requerida a `cv.json` pone
+ * Sí ve el contrato de un idioma: quitarle una clave requerida a `es.json` pone
  * `tsc` en exit 2 (TS2352). Una versión anterior de este comentario afirmaba lo
  * contrario con una tabla que nadie había ejecutado, y sobre esa falsedad se
  * apoyaban tres decisiones. Está medido y corregido en `app/data/cv.ts`.
@@ -26,7 +26,12 @@ import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
 const raiz = new URL('../', import.meta.url)
-const cv = JSON.parse(readFileSync(new URL('content/cv.json', raiz), 'utf8'))
+// Un idioma, un archivo. El agregado de compatibilidad lo vigila
+// `cv-contrato.test.ts`; aquí se prueba el documento que de verdad se edita.
+const cv = {
+  es: JSON.parse(readFileSync(new URL('content/cv/es.json', raiz), 'utf8')),
+  en: JSON.parse(readFileSync(new URL('content/cv/en.json', raiz), 'utf8')),
+}
 const proyectos = JSON.parse(readFileSync(new URL('content/proyectos.json', raiz), 'utf8'))
 const hoja = readFileSync(new URL('app/components/HojaCV.vue', raiz), 'utf8')
 
@@ -81,6 +86,24 @@ describe('el CV en dos idiomas', () => {
         assert.ok(clave in cv[i].etiquetas, `HojaCV pide «${clave}» y falta en cv.${i}`)
       }
     }
+  })
+
+  it('la cabecera localiza la ubicación, también en inglés', () => {
+    // El CV EN enseñaba «Nuevo Laredo, Tamaulipas, México» en español: la
+    // ubicación era una cadena fija. Ahora es un registro por idioma y la hoja
+    // elige con el código del documento, que el contrato ya obliga a que
+    // coincida con el archivo.
+    assert.match(
+      hoja,
+      /contactoCV\.ubicacion\[cv\.codigo\]/,
+      'la hoja volvió a pintar una ubicación única para los dos idiomas',
+    )
+    const datos = readFileSync(new URL('app/data/cv.ts', raiz), 'utf8')
+    assert.match(
+      datos,
+      /satisfies Record<CodigoIdioma, string>/,
+      'la ubicación dejó de estar atada a los dos idiomas por tipo',
+    )
   })
 })
 
@@ -157,7 +180,7 @@ describe('el panel puede cuadrar el CV con los proyectos', () => {
   const panel = readFileSync(new URL('app/pages/panel.vue', raiz), 'utf8')
 
   it('el panel edita los destacados del CV', () => {
-    assert.match(panel, /cvActual\.destacados/, 'el panel no toca los destacados del CV')
+    assert.match(panel, /cvEs\.destacados/, 'el panel no toca los destacados del CV')
     for (const fn of ['anadirDestacado', 'quitarDestacado', 'moverDestacado']) {
       assert.match(panel, new RegExp(`function ${fn}\\b`), `falta ${fn}`)
     }
@@ -185,11 +208,13 @@ describe('el panel puede cuadrar el CV con los proyectos', () => {
     assert.match(panel, /elegiblesPara\(/, 'las opciones no se derivan de los proyectos')
   })
 
-  it('y elegir un proyecto cambia LOS DOS idiomas', () => {
-    // El editor cuelga de `cv[idioma]`: sin esto, cambiar el slug en español dejaba
-    // el CV inglés apuntando a otro proyecto. Es el defecto reportado movido de
-    // sitio — la discordancia pasa a ser entre idiomas.
-    assert.match(panel, /function enAmbosIdiomas\b/, 'las operaciones no tocan los dos idiomas')
+  it('y la estructura se edita SOLO en el ES: el EN es generado', () => {
+    // El EN lo escribe el pipeline de traducción, no este formulario. Antes cada
+    // operación estructural se espejaba a los dos idiomas; ahora espejarla sería
+    // inútil (publicar rechaza el EN cambiado) y peligroso (dos escritores).
+    assert.match(panel, /function enEs\b/, 'las operaciones no están declaradas sobre el ES')
+    assert.doesNotMatch(panel, /enAmbosIdiomas/, 'el panel volvió a tocar los dos idiomas')
+    assert.doesNotMatch(panel, /cv\.value\.en/, 'el panel vuelve a escribir el EN')
     for (const fn of [
       'anadirDestacado',
       'quitarDestacado',
@@ -199,7 +224,7 @@ describe('el panel puede cuadrar el CV con los proyectos', () => {
       'quitarCurso',
     ]) {
       const cuerpo = panel.slice(panel.indexOf(`function ${fn}(`))
-      assert.match(cuerpo.slice(0, 420), /enAmbosIdiomas\(/, `${fn} opera sobre un solo idioma`)
+      assert.match(cuerpo.slice(0, 420), /enEs\(/, `${fn} no opera sobre el ES`)
     }
   })
 
@@ -211,6 +236,6 @@ describe('el panel puede cuadrar el CV con los proyectos', () => {
 
   it('y edita los cursos, que si no la sección nunca aparecería', () => {
     assert.match(panel, /anadirCurso/)
-    assert.match(panel, /cvActual\.cursos/)
+    assert.match(panel, /cvEs\.cursos/)
   })
 })
