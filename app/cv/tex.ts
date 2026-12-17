@@ -222,9 +222,13 @@ export function metadatosPDF(modelo: ModeloCV): MetadatosCV {
  * función no lee nada, no mira el reloj y no conoce el entorno.
  */
 export function generarTeX(modelo: ModeloCV): string {
+  const receta =
+    modelo.idioma === 'es'
+      ? tex`% Regenerar: nix develop -c just cv-tex`
+      : tex`% Regenerar: nix develop -c just cv-tex-en`
   const lineas: MarcadoTeX[] = [
     tex`% Generado por app/cv/tex.ts desde content/cv/${modelo.idioma}.json. NO EDITAR A MANO.`,
-    tex`% Regenerar: nix develop -c just cv-tex`,
+    receta,
     ...preambulo(metadatosPDF(modelo)),
     tex.vacio(),
     ...cabecera(modelo),

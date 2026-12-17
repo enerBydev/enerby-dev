@@ -276,6 +276,13 @@ cv-hola *ARGS:
 cv-tex:
     node --experimental-strip-types verificacion/cv-tex.mjs --idioma es --salida build/cv/es.tex --check
 
+# Genera el .tex del CV en inglés y comprueba la cobertura y el golden (CV-09).
+#
+# Es la misma receta que `cv-tex` con --idioma en: el generador es uno solo, y
+# la paridad ES/EN se comprueba al generar cualquiera de los dos idiomas.
+cv-tex-en:
+    node --experimental-strip-types verificacion/cv-tex.mjs --idioma en --salida build/cv/en.tex --check
+
 # Compila el PDF del CV (ES y fixture EN) y mide lo que un .tex no puede
 # prometer: A4, 2–3 páginas, fuentes embebidas, qpdf, orden de secciones, spans
 # blancos y las mutaciones de la plantilla. NO es la verificación ATS (CV-11).

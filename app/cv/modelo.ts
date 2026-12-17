@@ -46,7 +46,6 @@ import type { CategoriaProyecto, Proyecto } from '../data/proyectos.ts'
 
 export type CodigoErrorCVTex =
   | 'CV_TEX_IDIOMA_INVALIDO'
-  | 'CV_TEX_IDIOMA_NO_SOPORTADO'
   | 'CV_TEX_PROYECTO_AUSENTE'
   | 'CV_TEX_CATEGORIA_SIN_ROTULO'
   | 'CV_TEX_SIN_CLASIFICAR'
@@ -127,12 +126,27 @@ export interface ModeloCV {
   secciones: SeccionCV[]
 }
 
+/**
+ * La ubicación de la cabecera, por idioma.
+ *
+ * Es la MISMA cadena que `contactoCV.ubicacion` de `app/data/cv.ts`: ese
+ * archivo es la fuente para la hoja web, pero no se puede cargar desde Node
+ * (importa los JSON del CV sin atributo de importación) y el generador corre en
+ * Node. Se copia aquí y `pruebas/cv-tex.test.ts` lee el fuente de `cv.ts` para
+ * exigir que las dos copias no diverjan: una ubicación en español en el CV
+ * inglés es exactamente el defecto que CV-04 corrigió en la web.
+ */
+export const UBICACION_CV: Record<CodigoIdioma, string> = {
+  es: 'Nuevo Laredo, Tamaulipas, México',
+  en: 'Nuevo Laredo, Tamaulipas, Mexico',
+}
+
 /** La cabecera de contacto a partir de `perfil`, sin repetir ni un dato. */
-export function contactoDesdePerfil(): ContactoCV {
+export function contactoDesdePerfil(idioma: CodigoIdioma): ContactoCV {
   const sinEsquema = (url: string): string => url.replace(/^https?:\/\//, '')
   return {
     nombre: perfil.nombreCompleto,
-    ubicacion: perfil.ubicacion,
+    ubicacion: UBICACION_CV[idioma],
     email: perfil.email,
     telefono: perfil.telefono,
     enlaces: [
@@ -234,7 +248,7 @@ export function construirModelo(cv: CV, catalogo: readonly Proyecto[]): ModeloCV
   return {
     idioma: cv.codigo,
     titular: cv.titular,
-    contacto: contactoDesdePerfil(),
+    contacto: contactoDesdePerfil(cv.codigo),
     rotulos: { stack: e.stack },
     secciones,
   }
@@ -467,4 +481,243 @@ export function revisarCobertura(cv: unknown): ResultadoCobertura {
   }
 
   return { errores, resumen }
+}
+
+// ── Paridad ES/EN ───────────────────────────────────────────────────────────
+//
+// Dos CV que se llaman «el mismo documento en dos idiomas» y no cuentan lo
+// mismo son dos documentos, y uno de los dos está viejo. La prueba del
+// contrato ya compara claves y slugs del JSON; aquí se compara lo que de verdad
+// llega al papel: las secciones, sus longitudes y que ningún texto inglés sea
+// el español copiado.
+
+export interface ProblemaParidad {
+  codigo: 'CV_TEX_PARIDAD'
+  aspecto: string
+  mensaje: string
+}
+
+/**
+ * Rótulos que pueden coincidir en los dos idiomas.
+ *
+ * «Stack» es un término técnico que se escribe igual en los dos documentos, y
+ * «Español» es el nombre propio del idioma tal como se ofrece en el EN (el
+ * enlace al otro idioma se rotula en su propio idioma). Cualquier otra
+ * coincidencia es un rótulo que no se tradujo.
+ */
+const ROTULOS_PERMITIDOS = new Set(['Stack', 'Español'])
+
+/** Todas las cadenas de un valor anidado, para comparar rótulos sin conocer la forma. */
+const cadenas = (valor: unknown): string[] => {
+  if (typeof valor === 'string') return [valor]
+  if (valor !== null && typeof valor === 'object') return Object.values(valor).flatMap(cadenas)
+  return []
+}
+
+/** Las rutas de todas las claves de un objeto anidado: `a.b.c`. */
+const rutasDeClaves = (valor: unknown, prefijo = ''): string[] => {
+  if (valor === null || typeof valor !== 'object' || Array.isArray(valor)) return [prefijo]
+  return Object.entries(valor).flatMap(([clave, hijo]) =>
+    rutasDeClaves(hijo, prefijo ? `${prefijo}.${clave}` : clave),
+  )
+}
+
+/**
+ * La prosa que un idioma no puede dejar igual al otro.
+ *
+ * Quedan fuera los nombres propios, las fechas, los lugares y las listas de
+ * tecnologías: «SeCe», «Nuevo Laredo, Tamaulipas» o «Rust · Tokio · Axum» se
+ * escriben igual en los dos idiomas y no son traducción pendiente. Lo que entra
+ * es texto que alguien tuvo que escribir dos veces.
+ */
+function prosaDeCV(cv: CV): Map<string, string> {
+  const prosa = new Map<string, string>()
+  const poner = (ruta: string, texto: string): void => {
+    prosa.set(ruta, texto)
+  }
+  poner('titular', cv.titular)
+  poner('resumen', cv.resumen)
+  cv.destacados.forEach((d, i) => {
+    d.lineas.forEach((linea, j) => {
+      poner(`destacados[${i}].lineas[${j}]`, linea)
+    })
+  })
+  cv.experiencia.forEach((puesto, i) => {
+    poner(`experiencia[${i}].rol`, puesto.rol)
+    puesto.puntos.forEach((punto, j) => {
+      poner(`experiencia[${i}].puntos[${j}]`, punto)
+    })
+  })
+  cv.habilidades.forEach((grupo, i) => {
+    poner(`habilidades[${i}].titulo`, grupo.titulo)
+  })
+  cv.blandas.forEach((item, i) => {
+    poner(`blandas[${i}]`, item)
+  })
+  cv.formacion.forEach((estudio, i) => {
+    poner(`formacion[${i}].titulo`, estudio.titulo)
+    poner(`formacion[${i}].nota`, estudio.nota)
+  })
+  ;(cv.cursos ?? []).forEach((curso, i) => {
+    poner(`cursos[${i}].titulo`, curso.titulo)
+  })
+  cv.idiomas.forEach((item, i) => {
+    poner(`idiomas[${i}]`, item)
+  })
+  cv.adicional.forEach((fila, i) => {
+    poner(`adicional[${i}].k`, fila.k)
+    poner(`adicional[${i}].v`, fila.v)
+  })
+  return prosa
+}
+
+/**
+ * Compara los dos documentos ya resueltos. Devuelve TODOS los problemas, no el
+ * primero: quien corrige quiere la lista entera de una vez.
+ *
+ * Comprueba:
+ *   1. las mismas secciones en el mismo orden;
+ *   2. los mismos destacados, por slug y en el mismo orden, en las mismas
+ *      categorías y con el mismo número de viñetas;
+ *   3. las mismas longitudes de lista (experiencia y sus puntos, habilidades y
+ *      sus líneas, blandas, formación, cursos, idiomas, adicional);
+ *   4. las mismas claves de etiquetas;
+ *   5. que ningún rótulo EN sea el texto de uno de ES (salvo la lista blanca);
+ *   6. que ninguna prosa EN sea idéntica a la ES.
+ */
+export function revisarParidad(es: CV, en: CV, catalogo: readonly Proyecto[]): ProblemaParidad[] {
+  const problemas: ProblemaParidad[] = []
+  const anotar = (aspecto: string, mensaje: string): void => {
+    problemas.push({ codigo: 'CV_TEX_PARIDAD', aspecto, mensaje })
+  }
+  const modeloEs = construirModelo(es, catalogo)
+  const modeloEn = construirModelo(en, catalogo)
+
+  const seccion = <T extends SeccionCV['tipo']>(
+    modelo: ModeloCV,
+    tipo: T,
+  ): Extract<SeccionCV, { tipo: T }> | undefined =>
+    modelo.secciones.find((s): s is Extract<SeccionCV, { tipo: T }> => s.tipo === tipo)
+
+  // 1 · Las mismas secciones, en el mismo orden.
+  const tiposEs = modeloEs.secciones.map((s) => s.tipo)
+  const tiposEn = modeloEn.secciones.map((s) => s.tipo)
+  if (tiposEs.join('|') !== tiposEn.join('|')) {
+    anotar('secciones', `ES: ${tiposEs.join(', ')} · EN: ${tiposEn.join(', ')}`)
+  }
+
+  // 2 · Destacados: mismos slugs, mismo orden, mismas categorías, mismas viñetas.
+  const destacadosDe = (modelo: ModeloCV): DestacadoCV[] =>
+    seccion(modelo, 'destacados')?.grupos.flatMap((g) => g.destacados) ?? []
+  const slugsEs = destacadosDe(modeloEs).map((d) => d.slug)
+  const slugsEn = destacadosDe(modeloEn).map((d) => d.slug)
+  if (slugsEs.join('|') !== slugsEn.join('|')) {
+    anotar('destacados', `ES: [${slugsEs.join(', ')}] · EN: [${slugsEn.join(', ')}]`)
+  }
+  const categoriasEs = (seccion(modeloEs, 'destacados')?.grupos ?? []).map((g) => g.categoria)
+  const categoriasEn = (seccion(modeloEn, 'destacados')?.grupos ?? []).map((g) => g.categoria)
+  if (categoriasEs.join('|') !== categoriasEn.join('|')) {
+    anotar('categorias', `ES: ${categoriasEs.join(', ')} · EN: ${categoriasEn.join(', ')}`)
+  }
+  const lineasPorSlug = new Map(destacadosDe(modeloEs).map((d) => [d.slug, d.lineas.length]))
+  for (const destacado of destacadosDe(modeloEn)) {
+    const esperadas = lineasPorSlug.get(destacado.slug)
+    if (esperadas !== undefined && esperadas !== destacado.lineas.length) {
+      anotar(
+        'destacados.lineas',
+        `${destacado.slug}: ES ${esperadas} · EN ${destacado.lineas.length}`,
+      )
+    }
+  }
+
+  // 3 · Longitudes de lista, sección por sección.
+  const experienciaEs = seccion(modeloEs, 'experiencia')?.puestos ?? []
+  const experienciaEn = seccion(modeloEn, 'experiencia')?.puestos ?? []
+  if (experienciaEs.length !== experienciaEn.length) {
+    anotar('experiencia', `ES ${experienciaEs.length} · EN ${experienciaEn.length}`)
+  }
+  experienciaEs.forEach((puesto, i) => {
+    const otro = experienciaEn[i]
+    if (!otro) return
+    if (puesto.puntos.length !== otro.puntos.length) {
+      anotar(`experiencia[${i}].puntos`, `ES ${puesto.puntos.length} · EN ${otro.puntos.length}`)
+    }
+    if (Boolean(puesto.tecnologias) !== Boolean(otro.tecnologias)) {
+      anotar(`experiencia[${i}].tecnologias`, 'solo uno de los idiomas la trae')
+    }
+  })
+
+  const habilidadesEs = seccion(modeloEs, 'habilidades')?.grupos ?? []
+  const habilidadesEn = seccion(modeloEn, 'habilidades')?.grupos ?? []
+  if (habilidadesEs.length !== habilidadesEn.length) {
+    anotar('habilidades', `ES ${habilidadesEs.length} · EN ${habilidadesEn.length}`)
+  }
+  habilidadesEs.forEach((grupo, i) => {
+    const otro = habilidadesEn[i]
+    if (!otro) return
+    if (grupo.lineas.length !== otro.lineas.length) {
+      anotar(`habilidades[${i}].lineas`, `ES ${grupo.lineas.length} · EN ${otro.lineas.length}`)
+    }
+  })
+
+  const listas: Array<[string, readonly unknown[], readonly unknown[]]> = [
+    [
+      'blandas',
+      seccion(modeloEs, 'blandas')?.items ?? [],
+      seccion(modeloEn, 'blandas')?.items ?? [],
+    ],
+    [
+      'formacion',
+      seccion(modeloEs, 'formacion')?.estudios ?? [],
+      seccion(modeloEn, 'formacion')?.estudios ?? [],
+    ],
+    [
+      'cursos',
+      seccion(modeloEs, 'cursos')?.cursos ?? [],
+      seccion(modeloEn, 'cursos')?.cursos ?? [],
+    ],
+    [
+      'idiomas',
+      seccion(modeloEs, 'idiomas')?.items ?? [],
+      seccion(modeloEn, 'idiomas')?.items ?? [],
+    ],
+    [
+      'adicional',
+      seccion(modeloEs, 'adicional')?.filas ?? [],
+      seccion(modeloEn, 'adicional')?.filas ?? [],
+    ],
+  ]
+  for (const [nombre, listaEs, listaEn] of listas) {
+    if (listaEs.length !== listaEn.length) {
+      anotar(nombre, `ES ${listaEs.length} · EN ${listaEn.length}`)
+    }
+  }
+
+  // 4 · Las mismas claves de etiquetas.
+  const clavesEs = new Set(rutasDeClaves(es.etiquetas))
+  const clavesEn = new Set(rutasDeClaves(en.etiquetas))
+  for (const clave of clavesEs) {
+    if (!clavesEn.has(clave)) anotar('etiquetas.claves', `falta en EN: etiquetas.${clave}`)
+  }
+  for (const clave of clavesEn) {
+    if (!clavesEs.has(clave)) anotar('etiquetas.claves', `sobra en EN: etiquetas.${clave}`)
+  }
+
+  // 5 · Ningún rótulo EN es el texto de uno de ES.
+  const rotulosEs = new Set(cadenas(es.etiquetas))
+  for (const valor of new Set(cadenas(en.etiquetas))) {
+    if (valor.length > 0 && rotulosEs.has(valor) && !ROTULOS_PERMITIDOS.has(valor)) {
+      anotar('etiquetas.idioma', `el rótulo EN «${valor}» es el mismo texto que uno de ES`)
+    }
+  }
+
+  // 6 · La prosa EN no puede ser la ES copiada.
+  const prosaEs = prosaDeCV(es)
+  for (const [ruta, texto] of prosaDeCV(en)) {
+    if (texto.trim().length > 0 && prosaEs.get(ruta) === texto) {
+      anotar('prosa', `${ruta} es idéntico en ES y EN: «${texto.slice(0, 60)}»`)
+    }
+  }
+
+  return problemas
 }
