@@ -1,34 +1,31 @@
 #!/usr/bin/env node
 /**
- * Traduce el CV ES al borrador EN y comprueba el resultado.
+ * Traduce el CV ES al EN y mantiene su lock, o genera un borrador completo.
  *
- *   node --experimental-strip-types verificacion/cv-traducir.mjs \
- *     --proveedor mock --salida build/cv/en.mock.json [--check] [--publicar]
+ * ═══ DOS MODOS, CON CONTRATOS DISTINTOS ═══
  *
- * ═══ NUNCA ESCRIBE EL EN REAL (POR SU RUTA REAL) ═══
+ *   --salida <ruta>   BORRADOR (CV-13): traduce todo el CV con el mock y escribe
+ *                     el documento en <ruta>. Nunca bajo content/cv/.
+ *   sin --salida      PIPELINE (CV-15): incremental sobre content/cv/en.json y
+ *                     su lock. --dry-run, --check, --presupuesto y --revisar.
  *
- * La salida vive dentro del repositorio, jamás bajo content/cv/. El guard no es
- * cosmético: content/cv/en.json es la traducción HUMANA que se publica, y un mock
- * que la pisara cambiaría el CV del sitio por texto de juguete.
+ * ═══ EL FLUJO AUTORIZADO DE EN.JSON ═══
  *
- * La comprobación es sobre la ruta REAL, no sobre el texto tecleado: con
- * `ln -s content/cv build`, `--salida build/en.json` es léxicamente build/ pero
- * escribe en content/cv/en.json. Por eso se resuelve el ancestro existente más
- * profundo con realpath y solo entonces se compara. Queda el TOCTOU entre la
- * comprobación y la escritura (ver el documento de CV-13).
+ * En modo pipeline, el CLI sí escribe content/cv/en.json: es el flujo que valida
+ * cada unidad, conserva lo humano y escribe en atómico. es.json NO se escribe
+ * nunca, y el modo borrador sigue sin poder tocar content/cv/.
  *
  * ═══ MOCK PROHIBIDO DONDE ENGAÑA ═══
  *
- * Con NODE_ENV=production (o su alias defensivo prod) o con --publicar, el mock
- * no se construye (lo decide app/cv/traduccion/mock.ts). NODE_ENV lo controla
- * quien lanza el proceso, así que es un aviso, no una frontera de seguridad:
- * --publicar es la segunda barrera. El proveedor real es CV-14.
+ * Con NODE_ENV=production (o su alias defensivo prod) el mock no se construye
+ * (lo decide app/cv/traduccion/mock.ts). NODE_ENV lo controla quien lanza el
+ * proceso, así que es un aviso, no una frontera de seguridad.
  *
- * ═══ --CHECK ═══
+ * ═══ --CHECK DEL BORRADOR ═══
  *
  * No escribe: regenera en memoria y compara byte a byte con la salida que ya
- * existe. Es el modo del gate: demuestra que el archivo versionado/construido es
- * el que produce el código de hoy, no el de ayer.
+ * existe. Es el modo del gate: demuestra que el archivo es el que produce el
+ * código de hoy, no el de ayer.
  */
 import {
   existsSync,
@@ -36,26 +33,59 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path'
+import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { leerGlosario } from '../app/cv/traduccion/glosario.ts'
 import { crearTraductorMock, PROVEEDOR_MOCK } from '../app/cv/traduccion/mock.ts'
+import {
+  crearTraductorOpenAICompatible,
+  PROVEEDOR_OPENAI_COMPATIBLE,
+} from '../app/cv/traduccion/openai-compatible.ts'
+import {
+  avisosDeValorHumano,
+  conGlosario,
+  diffUnidad,
+  ejecutarPlan,
+  escribirArchivosAtomicos,
+  PRESUPUESTO_POR_DEFECTO,
+  planificar,
+  revisarPlan,
+  sembrarLock,
+  unidadesRevisables,
+  validarLockPipeline,
+} from '../app/cv/traduccion/pipeline.ts'
 import { ErrorTraduccion } from '../app/cv/traduccion/tipos.ts'
 import { traducirCV } from '../app/cv/traduccion/unidades.ts'
-import { validarIdiomaCV } from '../app/data/cv-esquema.ts'
+import { hashUnidad, unidadesDeIdioma, validarIdiomaCV } from '../app/data/cv-esquema.ts'
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const REL = (ruta) => relative(RAIZ, ruta) || '.'
 
-const USO = `uso: cv-traducir.mjs --proveedor <mock> --salida <ruta.json> [opciones]
+const USO = `uso: cv-traducir.mjs --proveedor <mock|openai-compatible> [opciones]
 
-  --proveedor  traductor a usar. Hoy solo «mock» (el real es CV-14)
-  --entrada    CV de origen (por defecto: content/cv/es.json)
-  --salida     archivo de destino DENTRO del repositorio; nunca bajo content/cv/
-  --check      no escribe: compara con --salida y falla si difiere
-  --publicar   pide publicar; el mock se niega
+Pipeline incremental (sin --salida; opera sobre content/cv/):
+
+  --proveedor    mock | openai-compatible (el real lee su configuración del entorno)
+  --dry-run      decide y cuenta, pero no llama al proveedor ni escribe
+  --check        no escribe: falla si el lock o el EN no están vigentes y revisados
+  --presupuesto  llamadas máximas (por defecto ${PRESUPUESTO_POR_DEFECTO}); si el plan
+                 necesita más, aborta sin traducir ni escribir
+  --revisar      marca como «revisado» lo pendiente, con el diff de cada unidad
+  --si           con --revisar: acepta todo sin preguntar
+  --raiz <dir>   opera sobre otra copia del CV (pruebas, staging); por defecto, este repo
+
+Borrador (con --salida):
+
+  --salida       archivo de destino DENTRO del repositorio; nunca bajo content/cv/
+  --entrada      CV de origen (por defecto: content/cv/es.json)
+  --check        no escribe: compara con --salida y falla si difiere
+  --publicar     pide publicar; el mock se niega
 
 Entorno: NODE_ENV=production (o prod) prohíbe el mock; --publicar también.
 `
@@ -64,6 +94,10 @@ function salirConUso(mensaje) {
   console.error(`cv-traducir: ${mensaje}\n\n${USO}`)
   process.exit(2)
 }
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Modo borrador (CV-13): traduce el CV entero con el mock a un destino seguro.
+// ══════════════════════════════════════════════════════════════════════════════
 
 /**
  * Rechaza un enlace ROTO en la parte del camino que todavía no existe.
@@ -111,16 +145,16 @@ function rutaReal(ruta) {
   return resolve(realpathSync(actual), ...resto)
 }
 
-/** ¿`ruta` está DENTRO de `baseReal`? (La igualdad no cuenta: base es un directorio.) */
+/** ¿\`ruta\` está DENTRO de \`baseReal\`? (La igualdad no cuenta: base es un directorio.) */
 function dentroDe(baseReal, ruta) {
   const rel = relative(baseReal, ruta)
   return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
 }
 
 /**
- * La ruta de salida, comprobada por su camino REAL contra las que no se pueden
- * pisar. El texto tecleado no decide nada: `build/en.json` con `build` apuntando
- * a content/cv es el EN real con otro nombre.
+ * La ruta de salida del borrador, comprobada por su camino REAL contra las que
+ * no se pueden pisar. El texto tecleado no decide nada: \`build/en.json\` con
+ * \`build\` apuntando a content/cv es el EN real con otro nombre.
  */
 function destinoSeguro(rutaEntrada, rutaSalida) {
   const raizReal = realpathSync(RAIZ)
@@ -196,19 +230,18 @@ function resumen(unidades, traducciones) {
   )
 }
 
-async function ejecutar(valores) {
+async function ejecutarBorrador(valores) {
   if (!valores.proveedor) salirConUso('falta --proveedor')
-  if (!valores.salida) salirConUso('falta --salida')
   if (valores.proveedor !== PROVEEDOR_MOCK) {
     throw new ErrorTraduccion(
       'CV_TRAD_PROVEEDOR_DESCONOCIDO',
-      `«${valores.proveedor}» no existe. Hoy solo «mock»; el proveedor ` +
-        'OpenAI-compatible real es CV-14',
+      `«${valores.proveedor}» no existe en el modo borrador. Usa «mock»; el proveedor ` +
+        'OpenAI-compatible real se usa en el pipeline (sin --salida), ver CV-14',
     )
   }
 
-  const entrada = resolve(RAIZ, valores.entrada)
-  const salida = destinoSeguro(valores.entrada, valores.salida)
+  const entrada = resolve(RAIZ, valores.entrada ?? 'content/cv/es.json')
+  const salida = destinoSeguro(valores.entrada ?? 'content/cv/es.json', valores.salida)
   const cv = leerCV(entrada)
 
   const traductor = crearTraductorMock({ publicar: valores.publicar })
@@ -249,15 +282,346 @@ async function ejecutar(valores) {
   )
 }
 
+// ══════════════════════════════════════════════════════════════════════════════
+// Modo pipeline (CV-15): incremental sobre content/cv/en.json y su lock.
+// ══════════════════════════════════════════════════════════════════════════════
+
+const RUTAS_CV = {
+  es: 'content/cv/es.json',
+  en: 'content/cv/en.json',
+  lock: 'content/cv/traduccion.lock.json',
+  glosario: 'content/cv/glosario.json',
+}
+
+const fsAtomico = { writeFileSync, renameSync, rmSync }
+
+function leerJson(ruta) {
+  try {
+    return JSON.parse(readFileSync(ruta, 'utf8'))
+  } catch (error) {
+    throw new ErrorTraduccion(
+      'CV_TRAD_ENTRADA_INVALIDA',
+      `no se pudo leer «${ruta}»: ${error.message}`,
+    )
+  }
+}
+
+function leerIdioma(ruta, idioma) {
+  const datos = leerJson(ruta)
+  const resultado = validarIdiomaCV(datos, idioma, idioma)
+  for (const aviso of resultado.avisos) {
+    console.warn(`cv-traducir: aviso ${aviso.codigo} en ${aviso.ruta}: ${aviso.mensaje}`)
+  }
+  if (resultado.errores.length > 0) {
+    throw new ErrorTraduccion(
+      'CV_TRAD_ENTRADA_INVALIDA',
+      `«${ruta}» no cumple el contrato:\n` +
+        resultado.errores.map((e) => `  ${e.codigo} en ${e.ruta}: ${e.mensaje}`).join('\n'),
+    )
+  }
+  return datos
+}
+
+/**
+ * La sección \`pipeline\` del lock, si existe. El resto del documento (la vista
+ * heredada por secciones de CV-03) se conserva y se recalcula al escribir para
+ * que el archivo no mienta sobre los hashes observados.
+ */
+function leerLock(ruta) {
+  if (!existsSync(ruta)) return null
+  const documento = leerJson(ruta)
+  if (documento === null || typeof documento !== 'object' || Array.isArray(documento)) {
+    throw new ErrorTraduccion('CV_TRAD_LOCK_INVALIDO', `«${ruta}» no es un objeto`)
+  }
+  if (documento.pipeline === undefined) return null
+  return validarLockPipeline(documento.pipeline)
+}
+
+/**
+ * La vista heredada del lock, por SECCIONES de primer nivel, igual que la genera
+ * verificacion/cv-datos.ts. No es la que usa el pipeline: se mantiene viva para
+ * que el contrato de CV-03 (y sus consumidores) sigan leyendo el mismo archivo.
+ */
+async function vistaCompat(es, en) {
+  const entradas = {}
+  const unidadesEn = new Map(unidadesDeIdioma(en, 'en').map((u) => [u.ruta.slice(3), u]))
+  for (const unidad of unidadesDeIdioma(es, 'es')) {
+    const clave = unidad.ruta.slice(3)
+    const par = unidadesEn.get(clave)
+    const hashEs = await hashUnidad(unidad.valor)
+    const hashEn = await hashUnidad(par ? par.valor : null)
+    if (entradas[hashEs]) {
+      throw new ErrorTraduccion(
+        'CV_TRAD_CONFLICTO',
+        `colisión de hash en «${unidad.ruta}» con «${entradas[hashEs].unidad}»`,
+      )
+    }
+    entradas[hashEs] = {
+      unidad: unidad.ruta,
+      hashEs,
+      hashEn,
+      proveedor: null,
+      modelo: null,
+      prompt: null,
+    }
+    unidadesEn.delete(clave)
+  }
+  if (unidadesEn.size > 0) {
+    throw new ErrorTraduccion(
+      'CV_TRAD_ESTRUCTURA',
+      `hay secciones en EN que no existen en ES: ${[...unidadesEn.keys()].join(', ')}`,
+    )
+  }
+  return entradas
+}
+
+/** El lock serializado: vista heredada + sección del pipeline con claves ordenadas. */
+function serializarLock(entradas, pipeline) {
+  const unidades = {}
+  for (const clave of Object.keys(pipeline.unidades).sort()) {
+    unidades[clave] = pipeline.unidades[clave]
+  }
+  return `${JSON.stringify({ version: 1, entradas, pipeline: { version: pipeline.version, unidades } }, null, 2)}\n`
+}
+
+function leerPresupuesto(valor) {
+  if (valor === undefined) return PRESUPUESTO_POR_DEFECTO
+  const numero = Number(valor)
+  if (!Number.isInteger(numero) || numero < 0) {
+    throw new ErrorTraduccion(
+      'CV_TRAD_PRESUPUESTO',
+      `--presupuesto debe ser un entero ≥ 0; llegó «${valor}»`,
+    )
+  }
+  return numero
+}
+
+function crearTraductor(proveedor, glosario) {
+  if (proveedor === PROVEEDOR_MOCK) return crearTraductorMock({})
+  if (proveedor === PROVEEDOR_OPENAI_COMPATIBLE) {
+    // El glosario viaja como contexto: el adaptador no cambia y el hash de la
+    // unidad no lo incluye (lo calcula el pipeline con el contexto base).
+    return conGlosario(crearTraductorOpenAICompatible(), glosario)
+  }
+  throw new ErrorTraduccion(
+    'CV_TRAD_PROVEEDOR_DESCONOCIDO',
+    `«${proveedor}» no existe; usa «${PROVEEDOR_MOCK}» o «${PROVEEDOR_OPENAI_COMPATIBLE}»`,
+  )
+}
+
+function imprimirPlan(plan, presupuesto) {
+  const r = plan.resumen
+  console.log(
+    `cv-traducir: ${plan.decisiones.length} unidades · reutiliza ${r.reutiliza} · ` +
+      `intacta ${r.intacta} · humano ${r.humano} · pendiente ${r.pendiente} · ` +
+      `traducir ${r.traducir} · estructura ${r.estructura}`,
+  )
+  if (plan.llamadas > 0) {
+    console.log(`  llamadas al proveedor: ${plan.llamadas} (presupuesto ${presupuesto})`)
+    for (const decision of plan.decisiones) {
+      if (decision.accion === 'traducir')
+        console.log(`    · ${decision.rutaIndice}: ${decision.motivo}`)
+    }
+  }
+  for (const bloqueo of plan.bloqueos) console.log(`  bloqueo: ${bloqueo}`)
+}
+
+function imprimirAvisos(decisiones, glosario) {
+  for (const decision of decisiones) {
+    if (decision.textoEn === undefined) continue
+    if (decision.accion === 'intacta' || decision.accion === 'estructura') continue
+    if (decision.estado !== 'pendiente' && decision.accion === 'reutiliza') continue
+    for (const aviso of avisosDeValorHumano(
+      decision.rutaIndice,
+      decision.textoEs,
+      decision.textoEn,
+      glosario,
+    )) {
+      console.warn(`cv-traducir: aviso ${aviso}`)
+    }
+  }
+}
+
+function escribirSiCambia(archivos) {
+  escribirArchivosAtomicos(
+    archivos.filter((archivo) => archivo !== null),
+    fsAtomico,
+  )
+}
+
+async function ejecutarPipeline(valores) {
+  if (valores.check && valores.revisar) {
+    salirConUso('--check y --revisar son dos flujos distintos: elige uno')
+  }
+  if (valores.publicar) {
+    salirConUso('--publicar solo aplica al modo borrador (--salida)')
+  }
+  if (valores.entrada !== undefined) {
+    salirConUso('--entrada solo aplica al modo borrador (--salida)')
+  }
+  if (valores.si && !valores.revisar) {
+    salirConUso('--si solo aplica con --revisar')
+  }
+
+  const raiz = valores.raiz === undefined ? RAIZ : resolve(valores.raiz)
+  if (!existsSync(raiz)) {
+    throw new ErrorTraduccion('CV_TRAD_ENTRADA_INVALIDA', `no existe «${raiz}»`)
+  }
+  const raizReal = realpathSync(raiz)
+  const rutas = {}
+  for (const [clave, rel] of Object.entries(RUTAS_CV)) rutas[clave] = resolve(raizReal, rel)
+  if (rutas.es === rutas.en) {
+    throw new ErrorTraduccion('CV_TRAD_RUTA_PROHIBIDA', 'ES y EN no pueden ser el mismo archivo')
+  }
+
+  const es = leerIdioma(rutas.es, 'es')
+  const en = leerIdioma(rutas.en, 'en')
+  const glosario = leerGlosario(leerJson(rutas.glosario))
+  const lockGuardado = leerLock(rutas.lock)
+  const presupuesto = leerPresupuesto(valores.presupuesto)
+
+  let traductor = null
+  if (valores.proveedor !== undefined) {
+    traductor = crearTraductor(valores.proveedor, glosario)
+  }
+  const identidad =
+    traductor === null ? null : { proveedor: traductor.proveedor, modelo: traductor.modelo }
+
+  if (valores.revisar) {
+    await ejecutarRevision({ es, en, glosario, lockGuardado, rutas, valores, identidad })
+    return
+  }
+
+  if (!traductor) salirConUso('falta --proveedor (mock | openai-compatible)')
+
+  let lock = lockGuardado
+  let sembrado = false
+  if (lock === null) {
+    if (valores.check) {
+      throw new ErrorTraduccion(
+        'CV_TRAD_LOCK_INVALIDO',
+        `«${REL(rutas.lock)}» no tiene sección «pipeline»: corre el pipeline (o --revisar) para sembrarla desde el EN actual`,
+      )
+    }
+    lock = await sembrarLock(es, en, glosario)
+    sembrado = true
+  }
+
+  const plan = await planificar({ es, en, lock, glosario, identidad })
+  imprimirPlan(plan, presupuesto)
+  imprimirAvisos(plan.decisiones, glosario)
+
+  if (valores.check) {
+    if (plan.bloqueos.length > 0) {
+      throw new ErrorTraduccion(
+        'CV_TRAD_LOCK_INVALIDO',
+        `el lock o el EN no están vigentes y revisados:\n` +
+          plan.bloqueos.map((b) => `  - ${b}`).join('\n') +
+          '\nCorre el pipeline para actualizar y --revisar para aprobar.',
+      )
+    }
+    console.log(
+      'cv-traducir: check OK (lock y EN vigentes, sin traducciones de máquina pendientes)',
+    )
+    return
+  }
+  if (valores['dry-run']) {
+    console.log('cv-traducir: dry-run, no se llamó al proveedor ni se escribió nada')
+    return
+  }
+
+  const resultado = await ejecutarPlan({ plan, es, traductor, presupuesto, glosario, lock })
+  for (const cambio of resultado.cambios) {
+    console.log(`  ${cambio.accion} «${cambio.ruta}» → ${cambio.estado ?? '(estructura)'}`)
+  }
+
+  const textoEn = `${JSON.stringify(resultado.en, null, 2)}\n`
+  const textoLock = serializarLock(await vistaCompat(es, resultado.en), resultado.lock)
+  const archivos = []
+  if (readFileSync(rutas.en, 'utf8') !== textoEn) archivos.push({ ruta: rutas.en, texto: textoEn })
+  if (!existsSync(rutas.lock) || readFileSync(rutas.lock, 'utf8') !== textoLock) {
+    archivos.push({ ruta: rutas.lock, texto: textoLock })
+  }
+  escribirSiCambia(archivos)
+  console.log(
+    `cv-traducir: ${resultado.llamadas} llamadas · ${resultado.cambios.length} cambios · ` +
+      `${archivos.map((a) => REL(a.ruta)).join(', ') || 'sin escrituras'}` +
+      (sembrado ? ' · lock sembrado desde el EN actual' : ''),
+  )
+}
+
+async function ejecutarRevision({ es, en, glosario, lockGuardado, rutas, valores, identidad }) {
+  const lock = lockGuardado ?? (await sembrarLock(es, en, glosario))
+  const plan = await planificar({ es, en, lock, glosario, identidad })
+  const revisables = unidadesRevisables(plan)
+  for (const decision of revisables) console.log(diffUnidad(decision))
+  if (revisables.length === 0) {
+    console.log('cv-traducir: nada pendiente de revisión')
+    return
+  }
+
+  let terminal = null
+  let preguntar
+  if (!valores.si && process.stdin.isTTY) {
+    terminal = createInterface({ input: process.stdin, output: process.stdout })
+    preguntar = async (decision) => {
+      const respuesta = (
+        await terminal.question(`  ¿marcar «${decision.rutaIndice}» como revisado? [s/N] `)
+      )
+        .trim()
+        .toLowerCase()
+      return respuesta === 's' || respuesta === 'sí' || respuesta === 'si'
+    }
+  }
+  try {
+    const resultado = await revisarPlan({
+      plan,
+      lock,
+      glosario,
+      aceptarTodo: valores.si === true,
+      preguntar,
+    })
+    if (resultado.rechazadas.length > 0) {
+      console.log(`  ${resultado.rechazadas.length} sin aceptar (siguen pendientes)`)
+    }
+    if (resultado.sinEn.length > 0) {
+      console.log(`  ${resultado.sinEn.length} sin EN: no hay nada que revisar todavía`)
+    }
+    if (valores['dry-run']) {
+      console.log('cv-traducir: dry-run, el lock no se escribió')
+      return
+    }
+    const textoLock = serializarLock(await vistaCompat(es, en), resultado.lock)
+    const archivos = []
+    if (!existsSync(rutas.lock) || readFileSync(rutas.lock, 'utf8') !== textoLock) {
+      archivos.push({ ruta: rutas.lock, texto: textoLock })
+    }
+    escribirSiCambia(archivos)
+    console.log(
+      `cv-traducir: ${resultado.revisadas.length} unidades marcadas como revisado` +
+        (archivos.length > 0 ? ` · ${REL(rutas.lock)} actualizado` : ' · sin cambios'),
+    )
+  } finally {
+    terminal?.close()
+  }
+}
+
+// ── Entrada ────────────────────────────────────────────────────────────────
+
 let valores
 try {
   ;({ values: valores } = parseArgs({
     options: {
       proveedor: { type: 'string' },
-      entrada: { type: 'string', default: 'content/cv/es.json' },
+      entrada: { type: 'string' },
       salida: { type: 'string' },
       check: { type: 'boolean', default: false },
       publicar: { type: 'boolean', default: false },
+      'dry-run': { type: 'boolean', default: false },
+      presupuesto: { type: 'string' },
+      revisar: { type: 'boolean', default: false },
+      si: { type: 'boolean', default: false },
+      raiz: { type: 'string' },
     },
   }))
 } catch (error) {
@@ -265,7 +629,8 @@ try {
 }
 
 try {
-  await ejecutar(valores)
+  if (valores.salida !== undefined) await ejecutarBorrador(valores)
+  else await ejecutarPipeline(valores)
 } catch (error) {
   if (error instanceof ErrorTraduccion) {
     console.error(`cv-traducir: ${error.message}`)
