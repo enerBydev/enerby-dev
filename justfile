@@ -168,13 +168,6 @@ recorrido *ARGS:
     export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1
     node verificacion/recorrido.mjs {{ARGS}}
 
-# Regenera los dos PDF del CV a partir de las páginas /cv y /cv/en.
-#
-# El PDF no se maqueta aparte: es lo que un navegador imprime de la propia página.
-# Por eso no puede divergir de lo que se ve en /cv — es la misma cosa. Se ejecuta
-# cuando cambian los datos del CV, y los archivos resultantes SÍ se versionan:
-# son un artefacto reproducible, y tenerlos en git evita que una URL que alguien
-# puso en una candidatura deje de existir.
 # Recaptura el home de cada proyecto que tiene demo.
 #
 # NO está en `just ci` ni en el build de Pages, y las dos ausencias son a
@@ -196,20 +189,30 @@ miniaturas:
     node verificacion/miniaturas.mjs
     ls -la public/miniaturas/ 2>/dev/null || true
 
+# Genera el CV en LaTeX (ES y EN), lo compila, verifica el lock y promueve el
+# PDF a public/cv.
+#
+# Sustituye al viejo `just cv` de Playwright: el PDF ya no es lo que un navegador
+# imprime de /cv, sino el documento LaTeX que sale de content/cv/{es,en}.json. La
+# web sigue siendo la vista navegable, pero ya no es la fuente del PDF.
+#
+# Compone las recetas existentes en vez de repetir su lógica:
+#   cv-tex / cv-tex-en  generan ES/EN y comprueban cobertura y golden
+#   cv-pdf             compila dos veces, verifica y promueve a public/cv
+#   cv-lock-verificar  comprueba lock, PDF servidos y entorno
+#
+# Exige la caché del bundle (--only-cached): una vez con red, `just cv-pdf
+# --prefetch` la llena. Ver docs/trabajo/cv-latex/CV-02-TOOLCHAIN.md.
+#
+# Los PDF de public/cv SÍ se versionan: son un artefacto reproducible, y tenerlos
+# en git evita que una URL que alguien puso en una candidatura deje de existir.
 cv:
     #!/usr/bin/env bash
     set -euo pipefail
-    just build
-    mkdir -p public/cv
-    fuser -k 8099/tcp 2>/dev/null || true
-    (cd dist && python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1) &
-    trap 'fuser -k 8099/tcp 2>/dev/null || true' EXIT
-    sleep 1
-    # --inputs-from .: el navegador sale del flake.lock, no del canal global.
-    export PLAYWRIGHT_BROWSERS_PATH="$(nix build --inputs-from . --no-link --print-out-paths nixpkgs#playwright-driver.browsers)"
-    export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1
-    node verificacion/cv.mjs
-    ls -la public/cv/
+    just cv-tex
+    just cv-tex-en
+    just cv-pdf
+    just cv-lock-verificar
 
 # ── CV LaTeX (CV-02) ─────────────────────────────────────────────────────────────
 

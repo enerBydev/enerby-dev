@@ -40,22 +40,47 @@ describe('CI del gobierno', () => {
 })
 
 describe('navegadores de Playwright', () => {
+  /** Cuerpo de una receta: sus líneas indentadas, hasta la siguiente receta. */
+  const bloqueDeReceta = (justfile: string, receta: string): string => {
+    const lineas = justfile.split('\n')
+    const inicio = lineas.findIndex((linea) => new RegExp(`^${receta}(?:\\s|:)`).test(linea))
+    assert.ok(inicio >= 0, `no hay receta ${receta} en el justfile`)
+    const bloque: string[] = []
+    for (const linea of lineas.slice(inicio + 1)) {
+      if (linea.trim() && !/^\s/.test(linea)) break
+      bloque.push(linea)
+    }
+    return bloque.join('\n')
+  }
+
   it('se obtienen del flake.lock, no del canal global', () => {
     // El paquete npm fija la revisión exacta (firefox-1532 con playwright
     // 1.61.1). Sin --inputs-from ., nix resuelve el nixpkgs global y entrega
     // otra revisión (firefox-1555): el navegador no existe y el recorrido
     // muere en browserType.launch.
-    const obtenciones = leer('justfile')
-      .split('\n')
-      .filter((linea) => linea.includes('playwright-driver.browsers'))
-    assert.ok(obtenciones.length >= 3, `solo ${obtenciones.length} obtenciones de navegadores`)
-    for (const linea of obtenciones) {
-      assert.match(
-        linea,
-        /nix build --inputs-from \. --no-link --print-out-paths nixpkgs#playwright-driver\.browsers/,
-        `navegador sin --inputs-from .: ${linea.trim()}`,
-      )
+    //
+    // CV-17 retiró el pipeline Playwright del CV, así que ya no hay una tercera
+    // obtención. Se exige por RECETA que abre navegador y no un número suelto:
+    // un `>= 2` también pasaría con una receta borrada y otra duplicada.
+    const justfile = leer('justfile')
+    for (const receta of ['recorrido', 'miniaturas']) {
+      const obtenciones = bloqueDeReceta(justfile, receta)
+        .split('\n')
+        .filter((linea) => linea.includes('playwright-driver.browsers'))
+      assert.ok(obtenciones.length >= 1, `la receta ${receta} no obtiene navegadores`)
+      for (const linea of obtenciones) {
+        assert.match(
+          linea,
+          /nix build --inputs-from \. --no-link --print-out-paths nixpkgs#playwright-driver\.browsers/,
+          `navegador sin --inputs-from .: ${linea.trim()}`,
+        )
+      }
     }
+    // Y el CV ya no obtiene navegador: su PDF lo compila LaTeX.
+    assert.ok(
+      !bloqueDeReceta(justfile, 'cv').includes('playwright'),
+      'la receta cv volvió a depender de un navegador',
+    )
   })
 })
 
