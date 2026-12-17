@@ -28,6 +28,16 @@ describe('la matriz de mutaciones del CV', () => {
     for (const id of OBLIGATORIAS) assert.ok(ids.has(id), `falta la mutación obligatoria «${id}»`)
   })
 
+  it('cada mutación declarada es obligatoria: ninguna se puede borrar sin rojo', () => {
+    const obligatorias = new Set(OBLIGATORIAS)
+    for (const mutacion of MUTACIONES) {
+      assert.ok(
+        obligatorias.has(mutacion.id),
+        `«${mutacion.id}» no está en OBLIGATORIAS: borrarla no pondría roja la matriz`,
+      )
+    }
+  })
+
   it('sin ids repetidos y con gate y expectativa en todas', () => {
     const vistos = new Set()
     for (const mutacion of MUTACIONES) {

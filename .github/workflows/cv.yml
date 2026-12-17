@@ -112,7 +112,7 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .cache/tectonic
-          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-b1 # b1: generación del bundle
           restore-keys: tectonic-${{ runner.os }}-
       - name: Toolchain del flake
         run: nix develop -c just cv-toolchain
@@ -120,9 +120,19 @@ jobs:
         run: |
           nix develop -c just cv-tex
           nix develop -c just cv-tex-en
+      # El prefetch SOLO llena la caché del bundle: la compilación verificada de
+      # abajo corre sin él (--only-cached) y sigue siendo la que decide. Si el
+      # prefetch se comiera el fallo del PDF, este job sería un verde falso.
+      - name: Preparar el bundle de Tectonic (solo si la caché no lo tiene)
+        run: |
+          if [[ -d .cache/tectonic/bundles/hashes ]]; then
+            echo "bundle en caché: no se descarga"
+          else
+            nix develop -c just cv-hola --prefetch
+          fi
       - name: Compilar el PDF (--untrusted, compilación doble)
         timeout-minutes: 25
-        run: nix develop -c just cv-tex-pdf --prefetch
+        run: nix develop -c just cv-tex-pdf
       - name: Compilar el corpus adversarial (CV-08)
         timeout-minutes: 15
         run: nix develop -c just cv-tex-seguridad
@@ -153,7 +163,12 @@ jobs:
   verificar:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # El paso que corre cv-verificar declara 40: el job TIENE que poder
+    # alcanzarlo (antes decía 20 y el límite del paso era inalcanzable).
+    # Presupuesto del primer run en frío: instalar dependencias ~2 min,
+    # prefetch del bundle (red) ~2–5, y dentro del paso TeX + doble compilación
+    # + ATS + 332 pruebas ~15. 45 sobre 40 deja margen; 20 no.
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -164,15 +179,20 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .cache/tectonic
-          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-b1 # b1: generación del bundle
           restore-keys: tectonic-${{ runner.os }}-
       # Las pruebas del CV importan modules/cv-lock.ts, que importa nuxt/kit:
       # sin node_modules esa prueba no puede ni cargar. El gate de «ci» ya
       # instala antes de probar; este job también.
       - name: Instalar dependencias
         run: nix develop -c pnpm install --frozen-lockfile
-      - name: Preparar el bundle de Tectonic (si la caché está fría)
-        run: nix develop -c just cv-hola --prefetch
+      - name: Preparar el bundle de Tectonic (solo si la caché no lo tiene)
+        run: |
+          if [[ -d .cache/tectonic/bundles/hashes ]]; then
+            echo "bundle en caché: no se descarga"
+          else
+            nix develop -c just cv-hola --prefetch
+          fi
       # El gate completo en UN verbo, el mismo que se corre antes de subir:
       # tex ES/EN, compilación doble, ATS, lock y pruebas. Si el YAML repitiera
       # la lista de comandos, el local y el CI podrían medir cosas distintas.
@@ -293,7 +313,7 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .cache/tectonic
-          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-b1 # b1: generación del bundle
           restore-keys: tectonic-${{ runner.os }}-
       - name: Descargar el borrador EN
         if: inputs.traducir
@@ -308,12 +328,19 @@ jobs:
         run: |
           nix develop -c just cv-tex
           nix develop -c just cv-tex-en
+      - name: Preparar el bundle de Tectonic (solo si la caché no lo tiene)
+        run: |
+          if [[ -d .cache/tectonic/bundles/hashes ]]; then
+            echo "bundle en caché: no se descarga"
+          else
+            nix develop -c just cv-hola --prefetch
+          fi
       - name: Compilar, verificar el lock y promover los PDF
         timeout-minutes: 40
         run: |
           set -o pipefail
           mkdir -p informes
-          nix develop -c just cv-pdf --prefetch 2>&1 | tee informes/cv-pdf.txt
+          nix develop -c just cv-pdf 2>&1 | tee informes/cv-pdf.txt
       - name: Verificación ATS
         run: |
           set -o pipefail

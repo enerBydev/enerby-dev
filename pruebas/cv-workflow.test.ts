@@ -346,6 +346,63 @@ function guionesDelJob(job: Mapa): string[] {
 const lineasDeGuiones = (job: Mapa): string[] => guionesDelJob(job).join('\n').split('\n')
 
 /**
+ * Un timeout ausente es null: un paso sin timeout propio queda acotado por el
+ * del job, así que no puede «superarlo». Solo se compara lo declarado.
+ */
+const minutos = (valor: Yaml | undefined): number | null =>
+  typeof valor === 'number' ? valor : null
+
+/**
+ * ¿El job invoca el gate del CV que compila con Tectonic?
+ *
+ * `cv-verificar` y `antes-de-subir` lo llaman por dentro; `cv-pdf` y
+ * `cv-tex-pdf` compilan directo. Si llevan `--prefetch` en la MISMA línea, ya
+ * preparan la caché y no se exige el paso aparte.
+ */
+function invocaCompilacionCv(job: Mapa): boolean {
+  for (const linea of lineasDeGuiones(job)) {
+    if (/just\s+(?:cv-verificar|antes-de-subir)\b/.test(linea)) return true
+    const pdf = /just\s+(?:cv-pdf|cv-tex-pdf)\b(.*)$/.exec(linea)
+    if (pdf && !/--prefetch/.test(pdf[1] ?? '')) return true
+  }
+  return false
+}
+
+/**
+ * Todo job que compile el CV tiene que preparar la caché del bundle de Tectonic:
+ * `actions/cache` sobre `.cache/tectonic` y un prefetch CONDICIONAL (solo si la
+ * caché no tiene `bundles/hashes`). El prefetch no puede sustituir a la
+ * compilación verificada: solo llena la caché.
+ *
+ * Se aplica al workflow del CV y al job `recorrido` de `ci.yml`, que corre
+ * `antes-de-subir`: el PR #80 falló justo ahí porque no había caché.
+ */
+function problemasDeCache(documento: Mapa): Problema[] {
+  const problemas: Problema[] = []
+  const anotar = (regla: string, detalle: string) => problemas.push({ regla, detalle })
+  const jobs = (documento.jobs ?? {}) as Record<string, Mapa>
+  for (const [nombre, job] of Object.entries(jobs)) {
+    if (!invocaCompilacionCv(job)) continue
+    const pasos = (job.steps ?? []) as Mapa[]
+    const cache = pasos.some(
+      (paso) =>
+        String(paso.uses ?? '').startsWith('actions/cache') &&
+        JSON.stringify(paso.with ?? {}).includes('.cache/tectonic'),
+    )
+    if (!cache) anotar('cache', `«${nombre}» compila el CV sin actions/cache sobre .cache/tectonic`)
+    const prefetch = pasos
+      .map((paso) => String(paso.run ?? ''))
+      .find((run) => /just\s+(?:cv-hola|cv-pdf|cv-tex-pdf)\s+--prefetch/.test(run))
+    if (!prefetch) {
+      anotar('cache', `«${nombre}» compila el CV sin prefetch del bundle`)
+    } else if (!/bundles\/hashes/.test(prefetch)) {
+      anotar('cache', `«${nombre}» prefetcha sin comprobar si la caché ya tiene el bundle`)
+    }
+  }
+  return problemas
+}
+
+/**
  * Lo que este workflow no puede hacer.
  *
  * Devuelve TODOS los problemas, no el primero: arreglar una regla y descubrir
@@ -555,6 +612,22 @@ function problemasDeWorkflow(fuente: string): Problema[] {
   if (!regenerar.includes('--base develop'))
     anotar('dispatch-pr', 'la PR de regeneración no apunta a develop')
 
+  // 11 · La caché del bundle y la coherencia de los timeouts
+  for (const problema of problemasDeCache(documento)) anotar(problema.regla, problema.detalle)
+  for (const [nombre, job] of Object.entries(jobs)) {
+    const limiteJob = minutos(job['timeout-minutes'])
+    if (limiteJob === null) continue
+    for (const paso of (job.steps ?? []) as Mapa[]) {
+      const limitePaso = minutos(paso['timeout-minutes'])
+      if (limitePaso !== null && limitePaso > limiteJob) {
+        anotar(
+          'limites',
+          `«${nombre}»: el paso «${String(paso.name ?? paso.run ?? '?').slice(0, 40)}» declara ${limitePaso} min y el job ${limiteJob}: es inalcanzable`,
+        )
+      }
+    }
+  }
+
   return problemas
 }
 
@@ -645,6 +718,27 @@ describe('el workflow del CV verifica en PR y regenera a mano sin escribir main'
   it('el job de PR ejecuta el gate completo por la receta, no una lista repetida', () => {
     const guiones = guionesDelJob(jobs.verificar ?? {}).join('\n')
     assert.match(guiones, /just cv-verificar/, 'el PR no corre just cv-verificar')
+  })
+
+  it('todo job que compila el CV prepara Tectonic (caché y prefetch condicional)', () => {
+    // También el job `recorrido` de ci.yml, que corre antes-de-subir: el PR #80
+    // falló ahí por no tener caché del bundle.
+    assert.deepEqual(problemasDeCache(documento), [])
+    assert.deepEqual(problemasDeCache(analizarYaml(leer('.github/workflows/ci.yml'))), [])
+  })
+
+  it('el timeout de un paso nunca supera el del job que lo contiene', () => {
+    for (const [nombre, job] of Object.entries(jobs)) {
+      const limiteJob = minutos(job['timeout-minutes'])
+      if (limiteJob === null) continue
+      for (const paso of (job.steps ?? []) as Mapa[]) {
+        const limitePaso = minutos(paso['timeout-minutes'])
+        assert.ok(
+          limitePaso === null || limitePaso <= limiteJob,
+          `«${nombre}»: paso con más timeout que el job`,
+        )
+      }
+    }
   })
 
   it('la compilación TeX pasa por el gate que compila con --untrusted', () => {
@@ -862,6 +956,32 @@ describe('las guardas se ponen rojas con las mutaciones que vigilan', () => {
         ),
       'secretos',
     )
+  })
+
+  it('detecta quitar la caché de Tectonic', () => {
+    mutar((texto) => texto.replaceAll('          path: .cache/tectonic\n', ''), 'cache')
+  })
+
+  it('detecta quitar el prefetch del bundle', () => {
+    mutar(
+      (texto) => texto.replaceAll('nix develop -c just cv-hola --prefetch', 'echo sin-prefetch'),
+      'cache',
+    )
+  })
+
+  it('detecta compilar el CV en un job sin caché', () => {
+    mutar(
+      (texto) =>
+        texto.replace(
+          '      - name: Paridad web/PDF',
+          '      - run: nix develop -c just cv-pdf\n      - name: Paridad web/PDF',
+        ),
+      'cache',
+    )
+  })
+
+  it('detecta un timeout de paso inalcanzable por el del job', () => {
+    mutar((texto) => texto.replace('    timeout-minutes: 45', '    timeout-minutes: 20'), 'limites')
   })
 
   it('detecta un job que delega en un workflow reutilizable', () => {

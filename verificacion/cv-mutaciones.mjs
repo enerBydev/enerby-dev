@@ -151,7 +151,7 @@ export const MUTACIONES = [
     buscar: String.raw`"hashEn": "9565d4e750312cee35066312b1303423a563147a0007a3d7b484a6c00d0fb874"`,
     reemplazar: String.raw`"hashEn": "0000d4e750312cee35066312b1303423a563147a0007a3d7b484a6c00d0fb874"`,
     gate: ['--experimental-strip-types', 'verificacion/cv-datos.ts', 'verificar'],
-    espera: 'lock',
+    espera: 'lock obsoleto',
   },
 
   // ── Traducción ────────────────────────────────────────────────────────
@@ -261,9 +261,11 @@ export const MUTACIONES = [
 ]
 
 /**
- * La lista mínima del alcance de CV-18: si una desaparece de la matriz, la
- * prueba estructural (pruebas/cv-mutaciones.test.ts) se pone roja en vez de
- * dejar la cobertura encogerse en silencio.
+ * TODAS las mutaciones declaradas son obligatorias: si una desaparece de la
+ * matriz, la prueba estructural (pruebas/cv-mutaciones.test.ts) se pone roja en
+ * vez de dejar la cobertura encogerse en silencio. Se listan por id (y no se
+ * deriva de MUTACIONES) justamente para que borrar una entrada obligue a tocar
+ * dos sitios y no pase inadvertido.
  */
 export const OBLIGATORIAS = [
   'tex-escape',
@@ -280,6 +282,8 @@ export const OBLIGATORIAS = [
   'workflow-push-main',
   'workflow-contents-write-pr',
   'workflow-path-generado',
+  'workflow-gh-pr-edit-main',
+  'workflow-reusable',
   'panel-acepta-en',
 ]
 
