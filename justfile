@@ -376,6 +376,44 @@ cv-pruebas:
 # (está en «antes-de-subir») y en el workflow del CV.
 cv-verificar: cv-tex cv-tex-en cv-pdf cv-ats cv-lock-verificar cv-pruebas
 
+# Prepara la caché del bundle de Tectonic compilando CON RED cada documento
+# real que un gate compila, y después exige que TODOS compilen SIN RED.
+#
+# No basta `cv-hola`: usa article 11pt, mientras el CV usa 10pt/a4paper
+# (size10.clo) y el corpus carga más paquetes. Una caché «con índice pero
+# incompleta» hacía que `probar` ejecutara el corpus y fallara con un LaTeX
+# Error críptico (PR #80). Esto es también el comando de reparación.
+cv-prefetch:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # 1 · Con red: cada documento que un gate compila.
+    just cv-pdf --prefetch
+    just cv-tex-pdf --prefetch
+    CV_TEX_SEGURIDAD=1 CV_TEX_SEGURIDAD_PREFETCH=1 \
+      node --experimental-strip-types --test pruebas/cv-tex-seguridad.test.ts
+    # 2 · Sin red: los mismos documentos con --only-cached. Un fallo nombra el
+    #     documento y el archivo que falta, en vez de dejarlo a `probar`.
+    verificar() {
+      local documento="$1"
+      shift
+      if "$@"; then
+        return 0
+      fi
+      local faltan=""
+      local encontrado
+      while IFS= read -r encontrado; do
+        # LaTeX también nombra «#1.#2» desde macros internas: no es un archivo.
+        [[ "$encontrado" =~ ^[[:alnum:]._-]+$ ]] || continue
+        faltan+="$encontrado "
+      done < <(grep -rhoE "File \`[^']+' not found" build 2>/dev/null |
+        sed -E "s/^File \`([^']+)' not found$/\1/" | sort -u)
+      echo "cv-prefetch: $documento no compila con --only-cached. Falta: ${faltan:-ver el log de la compilación}" >&2
+      exit 1
+    }
+    verificar "CV ES/EN (cv-pdf)" just cv-pdf
+    verificar "plantilla TeX (cv-tex-pdf)" just cv-tex-pdf
+    verificar "corpus adversarial (CV-08)" env CV_TEX_SEGURIDAD=1 node --experimental-strip-types --test pruebas/cv-tex-seguridad.test.ts
+
 # Traduce ES→EN con el pipeline incremental (CV-15) o genera un borrador.
 #
 # Es el CLI tal cual, sin valores escondidos: un verbo que adivina proveedor y

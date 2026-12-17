@@ -112,6 +112,6 @@ jobs:
           if [[ -d .cache/tectonic/bundles/hashes ]]; then
             echo "bundle en caché: no se descarga"
           else
-            nix develop -c just cv-hola --prefetch
+            nix develop -c just cv-prefetch
           fi
       - run: nix develop -c just antes-de-subir

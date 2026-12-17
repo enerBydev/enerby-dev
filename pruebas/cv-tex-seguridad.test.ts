@@ -67,7 +67,14 @@ const hayTectonic = (() => {
   }
 })()
 const forzar = process.env.CV_TEX_SEGURIDAD === '1'
-const hayCache = existsSync(join(CACHE, 'tectonic'))
+/**
+ * ¿Hay caché del bundle? El índice `bundles/hashes` es la señal: mirar solo
+ * el directorio `tectonic` daba por completa una caché parcial (el incidente
+ * del PR #80: `cv-hola` creó el índice, pero faltaba `size10.clo`).
+ */
+const hayCache = existsSync(join(CACHE, 'tectonic', 'bundles', 'hashes'))
+/** Modo prefetch: compila CON red para llenar la caché (lo lanza just cv-prefetch). */
+const prefetch = process.env.CV_TEX_SEGURIDAD_PREFETCH === '1'
 
 // Forzado NO se salta: si falta algo, la prueba falla dentro (assert), no pasa
 // en verde por omisión. Sin forzar, el salto es explícito y con motivo.
@@ -76,12 +83,12 @@ const motivoSalto = forzar
   : !hayTectonic
     ? 'tectonic no está en PATH (nix develop)'
     : !hayCache
-      ? 'sin .cache/tectonic: ejecuta «just cv-tex-seguridad» (prefetch una vez)'
+      ? 'sin .cache/tectonic/bundles/hashes: ejecuta «just cv-prefetch» (una vez con red)'
       : false
 
 const entorno = { ...process.env, XDG_CACHE_HOME: CACHE }
 const argumentos = (modo: 'normal' | 'untrusted', principal: string): string[] => [
-  ...(hayCache ? ['--only-cached'] : []),
+  ...(hayCache && !prefetch ? ['--only-cached'] : []),
   ...(modo === 'untrusted' ? ['--untrusted'] : []),
   '--keep-logs',
   principal,
@@ -265,17 +272,51 @@ function compilar(dir: string, modo: 'normal' | 'untrusted'): Compilado {
   rmSync(join(dir, 'corpus.log'), { force: true })
   rmSync(join(dir, 'corpus.pdf'), { force: true })
 
-  execFileSync('tectonic', argumentos(modo, 'corpus.tex'), {
-    cwd: dir,
-    env: entorno,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  try {
+    execFileSync('tectonic', argumentos(modo, 'corpus.tex'), {
+      cwd: dir,
+      env: entorno,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+  } catch (error) {
+    throw new Error(explicarFallo(dir, 'corpus.tex', error))
+  }
 
   const log = readFileSync(join(dir, 'corpus.log'), 'utf8')
   const pdf = join(dir, 'corpus.pdf')
   assert.ok(existsSync(pdf), `tectonic (${modo}) no produjo el PDF`)
   const texto = execFileSync('pdftotext', [pdf, '-'], { encoding: 'utf8' })
   return { log, texto }
+}
+
+/**
+ * Un fallo de compilación, explicado. Si el log nombra archivos que faltan es
+ * una caché PARCIAL: se dice cuáles son y cómo repararla, en vez de dejar el
+ * «LaTeX Error» críptico. En modo prefetch el fallo es real: había red.
+ */
+function explicarFallo(dir: string, principal: string, error: unknown): string {
+  const rutaLog = join(dir, principal.replace(/\.tex$/, '.log'))
+  const log = existsSync(rutaLog) ? readFileSync(rutaLog, 'utf8') : ''
+  // Solo nombres de archivo reales: LaTeX también escribe «File `#1.#2' not
+  // found» desde macros internas, y eso no es un archivo que falte en el bundle.
+  const faltan = [
+    ...new Set(
+      [...log.matchAll(/File `([^']+)' not found/g)]
+        .map((m) => m[1] ?? '')
+        .filter((nombre) => /^[\w.-]+$/.test(nombre)),
+    ),
+  ]
+  const stderr = String((error as { stderr?: Buffer | string }).stderr ?? '').trim()
+  if (prefetch) {
+    return `prefetch: ${principal} no compiló ni CON red${stderr ? `: ${stderr.split('\n').slice(-3).join(' ')}` : ''}`
+  }
+  if (faltan.length > 0) {
+    return (
+      `prefetch incompleto: ${principal} no compila con --only-cached. ` +
+      `Faltan: ${faltan.join(', ')}. Ejecuta «just cv-prefetch» (compila una vez con red).`
+    )
+  }
+  return `${principal} no compiló${stderr ? `: ${stderr.split('\n').slice(-3).join(' ')}` : ''}`
 }
 
 /** Las comprobaciones que valen en los dos modos. */

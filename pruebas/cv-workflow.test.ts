@@ -392,9 +392,14 @@ function problemasDeCache(documento: Mapa): Problema[] {
     if (!cache) anotar('cache', `«${nombre}» compila el CV sin actions/cache sobre .cache/tectonic`)
     const prefetch = pasos
       .map((paso) => String(paso.run ?? ''))
-      .find((run) => /just\s+(?:cv-hola|cv-pdf|cv-tex-pdf)\s+--prefetch/.test(run))
+      .find((run) => /just\s+cv-prefetch\b/.test(run))
     if (!prefetch) {
-      anotar('cache', `«${nombre}» compila el CV sin prefetch del bundle`)
+      const viejo = pasos.some((paso) => /just\s+cv-hola\s+--prefetch/.test(String(paso.run ?? '')))
+      anotar(
+        'cache',
+        `«${nombre}» compila el CV sin «just cv-prefetch»` +
+          (viejo ? ': cv-hola no cubre todos los documentos reales' : ''),
+      )
     } else if (!/bundles\/hashes/.test(prefetch)) {
       anotar('cache', `«${nombre}» prefetcha sin comprobar si la caché ya tiene el bundle`)
     }
@@ -964,9 +969,13 @@ describe('las guardas se ponen rojas con las mutaciones que vigilan', () => {
 
   it('detecta quitar el prefetch del bundle', () => {
     mutar(
-      (texto) => texto.replaceAll('nix develop -c just cv-hola --prefetch', 'echo sin-prefetch'),
+      (texto) => texto.replaceAll('nix develop -c just cv-prefetch', 'echo sin-prefetch'),
       'cache',
     )
+  })
+
+  it('detecta volver al prefetch mínimo de cv-hola', () => {
+    mutar((texto) => texto.replaceAll('just cv-prefetch', 'just cv-hola --prefetch'), 'cache')
   })
 
   it('detecta compilar el CV en un job sin caché', () => {
