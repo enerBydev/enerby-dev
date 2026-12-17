@@ -263,7 +263,8 @@ export const POLITICA_UNIDADES: readonly EntradaPolitica[] = [
   },
 ]
 
-function coincide(patron: string, ruta: string): boolean {
+/** ¿El patrón (con `[]` ya colapsado en la ruta y `*` comodín) casa con la ruta? */
+export function coincide(patron: string, ruta: string): boolean {
   const p = patron.split('.')
   const r = ruta.split('.')
   return p.length === r.length && p.every((segmento, i) => segmento === '*' || segmento === r[i])

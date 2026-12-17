@@ -248,7 +248,15 @@ describe('política de URL', () => {
       'https://[fe80::1]',
       'https://[::ffff:127.0.0.1]',
       // Rangos reservados que no son RFC 1918 pero tampoco son globales:
-      // documentación, benchmark y protocolo.
+      // «esta red», CGNAT, protocolo, documentación, benchmark y multicast.
+      // Cada bloque de ipv4NoGlobal tiene al menos un caso (CV-15 añadió los
+      // tres que faltaban: 0/8, 100.64/10 y 192.0.0/24).
+      'https://0.0.0.1',
+      'https://0.0.0.0',
+      'https://100.64.0.1',
+      'https://100.127.255.254',
+      'https://192.0.0.1',
+      'https://192.0.0.254',
       'https://192.0.2.10',
       'https://198.18.0.1',
       'https://198.51.100.7',

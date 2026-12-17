@@ -92,6 +92,14 @@ export type CodigoErrorTraduccion =
   | 'CV_TRAD_PROVEEDOR_RESPUESTA'
   | 'CV_TRAD_PROVEEDOR_ESQUEMA'
   | 'CV_TRAD_PROVEEDOR_TEXTO'
+  // Pipeline incremental (CV-15): estructura, lock, presupuesto y validación.
+  | 'CV_TRAD_ESTRUCTURA'
+  | 'CV_TRAD_CONFLICTO'
+  | 'CV_TRAD_LOCK_INVALIDO'
+  | 'CV_TRAD_PRESUPUESTO'
+  | 'CV_TRAD_SALIDA_CARACTERES'
+  | 'CV_TRAD_SALIDA_LARGA'
+  | 'CV_TRAD_GLOSARIO_PERDIDO'
 
 /** El error de la capa de traducción. Lleva código porque el mensaje puede cambiar. */
 export class ErrorTraduccion extends Error {
