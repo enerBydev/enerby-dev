@@ -206,6 +206,22 @@ function problemasDeReparacion(justfile: string): string[] {
   const texto = lineas.join('\n')
   const purga = lineas.findIndex((linea) => linea.includes('rm -rf .cache/tectonic'))
   const prefetch = lineas.findIndex((linea) => /just\s+cv-prefetch\b/.test(linea))
+  // La CONDICIÓN es lo que evita purgar una caché buena: sin ella cada job
+  // borraría la caché restaurada y la volvería a descargar (minutos y red)
+  // aunque estuviera completa. Se exige ANTES de la purga.
+  const condicion = lineas.findIndex((linea) => /if\s+just\s+cv-cache\b/.test(linea))
+  if (condicion < 0) {
+    problemas.push('no consulta cv-cache antes de reparar')
+  } else {
+    if (purga >= 0 && condicion > purga) problemas.push('purga sin consultar cv-cache antes')
+    // Consultar NO basta: sin el `exit 0` de dentro del `if`, la receta imprime
+    // «no se toca» y sigue hasta purgar. Se exige el cortocircuito ANTES de la purga.
+    const corta = lineas.findIndex(
+      (linea, i) => i > condicion && (purga < 0 || i < purga) && /^\s*exit\s+0\b/.test(linea),
+    )
+    if (corta < 0)
+      problemas.push('consulta cv-cache pero no cortocircuita (falta exit 0 antes de purgar)')
+  }
   if (purga < 0) problemas.push('no purga la caché (.cache/tectonic)')
   if (prefetch < 0) problemas.push('no ejecuta cv-prefetch')
   if (purga >= 0 && prefetch >= 0 && purga > prefetch) problemas.push('purga DESPUÉS del prefetch')
@@ -237,6 +253,27 @@ describe('cv-cache-reparar: purga antes de prefetch y marca al final', () => {
     )
     assert.notEqual(mutado, justfile)
     assert.ok(problemasDeSonda(mutado).length > 0)
+  })
+
+  it('quitar la condición (purgar siempre) se pone rojo', () => {
+    const mutado = justfile.replace('if just cv-cache; then', 'if false; then')
+    assert.notEqual(mutado, justfile)
+    assert.ok(
+      problemasDeReparacion(mutado).some((p) => p.includes('cv-cache')),
+      problemasDeReparacion(mutado).join('; '),
+    )
+  })
+
+  it('quitar el exit 0 del cortocircuito se pone rojo', () => {
+    const mutado = justfile.replace(
+      'if just cv-cache; then\n      echo "cv-cache-reparar: caché completa, no se toca"\n      exit 0\n',
+      'if just cv-cache; then\n      echo "cv-cache-reparar: caché completa, no se toca"\n',
+    )
+    assert.notEqual(mutado, justfile)
+    assert.ok(
+      problemasDeReparacion(mutado).some((p) => p.includes('cortocircuita')),
+      problemasDeReparacion(mutado).join('; '),
+    )
   })
 
   it('quitar la purga se pone rojo', () => {
