@@ -195,6 +195,57 @@ describe('publicación concurrente del panel', () => {
     await assert.rejects(pedido(repo.llamar, { lectura }), esError(409))
   })
 
+  it('si el EN cambió en la rama, publicar el ES se rechaza: el agregado saldría viejo', async () => {
+    // El agregado se genera con el EN vigente aunque el EN no se escriba: si la
+    // rama tiene otro EN, el agregado del panel pisaría el suyo. Es un 409, no
+    // un commit con las tres piezas incoherentes.
+    const repo = githubFalso({
+      archivos: {
+        'content/cv/es.json': texto(ES),
+        'content/cv/en.json': texto({ ...EN, titular: 'otra cosa' }),
+      },
+    })
+    const lectura = {
+      baseSha: SHA(1),
+      huellas: await huellasDe({ 'content/cv/es.json': ES, 'content/cv/en.json': EN }),
+    }
+
+    await assert.rejects(
+      pedido(repo.llamar, {
+        lectura,
+        archivos: [
+          { ruta: 'content/cv/es.json', texto: texto(ES) },
+          { ruta: 'content/cv.json', texto: texto({ es: ES, en: EN }) },
+        ],
+      }),
+      esError(409, [/content\/cv\/en\.json/, /recarga/i]),
+    )
+    assert.equal(repo.estado.commits.length, 0)
+  })
+
+  it('con el EN vigente, publica el ES y el agregado sin tocar el EN', async () => {
+    const repo = githubFalso()
+    const lectura = {
+      baseSha: SHA(1),
+      huellas: await huellasDe({ 'content/cv/es.json': ES, 'content/cv/en.json': EN }),
+    }
+
+    const resultado = await pedido(repo.llamar, {
+      lectura,
+      archivos: [
+        { ruta: 'content/cv/es.json', texto: texto(ES) },
+        { ruta: 'content/cv.json', texto: texto({ es: ES, en: EN }) },
+      ],
+    })
+
+    assert.deepEqual(
+      repo.estado.arboles[0]?.tree?.map((a) => a.path),
+      ['content/cv/es.json', 'content/cv.json'],
+    )
+    assert.equal(repo.estado.archivos.get('content/cv/en.json'), texto(EN), 'el EN se tocó')
+    assert.deepEqual(Object.keys(resultado.huellas), ['content/cv/es.json'])
+  })
+
   it('mueve la rama SIN force y conserva el resto con base_tree', async () => {
     const repo = githubFalso()
     const lectura = { baseSha: SHA(1), huellas: await huellasDe({ 'content/cv/es.json': ES }) }

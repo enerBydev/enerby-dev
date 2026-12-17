@@ -26,9 +26,10 @@
   ═══ LA REGLA QUE LO SEPARA DE UN WIDGET DE TRADUCCIÓN CUALQUIERA ═══
 
   Si la página ya está ESCRITA en el idioma pedido, se navega a ella en vez de
-  traducirla. Pedir «English» en `/cv/` lleva a `/cv/en/`, que Rene escribió a
-  mano. Sustituir un texto humano por uno automático teniendo el humano a un
-  enlace sería empeorar el producto por consistencia mal entendida.
+  traducirla. Pedir «English» en `/cv/` lleva a `/cv/en/`, que ya existe:
+  base escrita a mano y borradores de máquina revisados. Sustituir un texto
+  revisado por uno automático teniendo el bueno a un enlace sería empeorar el
+  producto por consistencia mal entendida.
 -->
 <script setup lang="ts">
 import { IDIOMA_BASE, IDIOMAS, NO_TRADUCIR, queOfrecer, vaTraducido } from '~/utils/traducir'
@@ -256,7 +257,7 @@ const nombreActual = computed(
     <div v-if="abierto" class="mb-2 max-h-[60vh] w-52 overflow-y-auto border border-filete bg-negro/95 backdrop-blur">
       <p class="border-b border-filete-suave px-3 py-2 text-[0.62rem] leading-relaxed text-muted">
         Traducción automática de tu navegador, en tu equipo. El original está en
-        español; el CV también está escrito en inglés.
+        español; el CV también existe en inglés.
       </p>
       <button
         v-for="i in IDIOMAS"
