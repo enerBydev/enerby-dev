@@ -87,18 +87,30 @@ function ipv4Mapeada(host: string): number[] | null {
   return [alto >> 8, alto & 0xff, bajo >> 8, bajo & 0xff]
 }
 
-/** ¿La IPv4 es privada, local o reservada? (rangos no globales) */
+/**
+ * ¿La IPv4 cae en un rango NO global (privado, local o reservado)?
+ *
+ * La lista es explícita a propósito: un rango que falte se trata como público,
+ * así que no se promete «todos los no globales» en un comentario mientras el
+ * código cubre cuatro. Cubre RFC 1918, loopback, link-local, CGNAT, los rangos
+ * reservados de documentación/benchmark/protocolo y multicast/reservado.
+ */
 function ipv4NoGlobal(partes: number[]): boolean {
-  const [a, b] = partes as [number, number, number, number]
+  const [a, b, c] = partes as [number, number, number, number]
   return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    a >= 224
+    a === 0 || // 0.0.0.0/8 «esta red»
+    a === 10 || // 10/8 privada
+    (a === 100 && b >= 64 && b <= 127) || // 100.64/10 CGNAT
+    a === 127 || // 127/8 loopback
+    (a === 169 && b === 254) || // 169.254/16 link-local
+    (a === 172 && b >= 16 && b <= 31) || // 172.16/12 privada
+    (a === 192 && b === 0 && c === 0) || // 192.0.0/24 protocolo IETF
+    (a === 192 && b === 0 && c === 2) || // 192.0.2/24 TEST-NET-1
+    (a === 192 && b === 168) || // 192.168/16 privada
+    (a === 198 && (b === 18 || b === 19)) || // 198.18/15 benchmark
+    (a === 198 && b === 51 && c === 100) || // 198.51.100/24 TEST-NET-2
+    (a === 203 && b === 0 && c === 113) || // 203.0.113/24 TEST-NET-3
+    a >= 224 // multicast (224/4) y reservado (240/4)
   )
 }
 

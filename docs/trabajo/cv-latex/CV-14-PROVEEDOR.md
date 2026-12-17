@@ -73,7 +73,8 @@ Todo sale del entorno. **No hay ninguna clave en el repositorio, ni un
 | Variable | Obligatoria | Qué es |
 |---|---|---|
 | `CV_TRADUCCION_BASE_URL` | sí | Base del proveedor; el adaptador añade `/chat/completions` |
-| `CV_TRADUCCION_MODELO` | sí | Modelo fijado en cada petición |
+| `CV_TRADUCCION_MODELO` | sí (canónico) | Modelo fijado en cada petición |
+| `CV_TRADUCCION_MODEL` | alias | Nombre antiguo de `BACKLOG.md`; ver precedencia |
 | `CV_TRADUCCION_API_KEY` | sí | Clave; viaja solo en `Authorization: Bearer …` |
 | `NODE_ENV` | no | Normalizado; `production`/`prod` activa el bloqueo de localhost e IP privadas |
 
@@ -87,9 +88,13 @@ Sin las tres obligatorias, el traductor **no se construye**
 (`CV_TRAD_PROVEEDOR_CONFIG`); no hay valores por defecto que puedan apuntar a un
 host inesperado.
 
-`BACKLOG.md` escribe `CV_TRADUCCION_MODEL`; la implementación usa
-`CV_TRADUCCION_MODELO`, que es el nombre del encargo de este issue. Es un nombre
-solo: si el entorno trae el otro, el error lo dice con el que falta.
+**Precedencia del modelo:** `CV_TRADUCCION_MODELO` es el canónico y
+`CV_TRADUCCION_MODEL` el alias que escribió `BACKLOG.md`. Si solo está el alias,
+se usa. Si están los dos con el mismo valor, se usa el canónico. Si están los dos
+con valores distintos, el traductor **no se construye**
+(`CV_TRAD_PROVEEDOR_CONFIG`): elegir uno en silencio sería una configuración
+ambigua. `BACKLOG.md` no se tocó: es un archivo compartido y la reconciliación
+vive en el código y en este documento.
 
 ### Límites por defecto
 
@@ -115,8 +120,11 @@ Antes de cualquier petición, `validarBaseUrl` exige:
   fragmento: es una base, no un endpoint.
 - **En producción** (`NODE_ENV` normalizado, con `prod` como alias defensivo):
   nada de `localhost`, loopback (`127.0.0.0/8`, `::1`) ni IP privadas o
-  reservadas **literales** (RFC 1918, link-local, CGNAT, multicast…), aunque
-  sean https.
+  reservadas **literales** (RFC 1918, loopback, link-local, CGNAT,
+  documentación/benchmark/protocolo, multicast y reservado), aunque sean https.
+  La lista es explícita en `ipv4NoGlobal` y una prueba recorre cada bloque; un
+  rango que falte se trata como público, así que la cabecera no promete más de
+  lo que el código hace.
 - La URL se parsea con el `URL` de WHATWG, que **normaliza** las formas
   disfrazadas: `http://2130706433` es `127.0.0.1`, y `http://0177.0.0.1`
   también. Comparar el texto crudo no habría bastado.
@@ -159,6 +167,10 @@ Capas, en orden:
    `%s`, `%d`), código entre comillas invertidas e identificadores (slugs,
    kebab-case, versiones, `Node.js`…). Un modelo que obedezca al texto y devuelva
    «HACKED» pierde los números y no pasa.
+5. **El ES disfrazado también es el ES.** La comparación no es de igualdad exacta:
+   se colapsan espacios (NBSP incluido), se quitan comillas exteriores, se pasa a
+   minúsculas y se quita la puntuación final. Un «ES» con un espacio de más, un
+   punto añadido, la inicial en mayúscula o un NBSP se rechaza igual.
 
 Lo que **no** hace: entender el significado. Una traducción fluida, con todos
 los tokens intactos y el sentido invertido pasa este filtro; la revisión humana
@@ -193,25 +205,25 @@ y exige cero salida, además de que la clave no esté en ningún mensaje.
 
 ## 8 · Pruebas (`pruebas/cv-traduccion-proveedor.test.ts`)
 
-26 pruebas en 7 suites, contra un `node:http` real en `127.0.0.1` (puerto 0). Sin
+30 pruebas en 7 suites, contra un `node:http` real en `127.0.0.1` (puerto 0). Sin
 red externa.
 
 | Suite | Qué exige |
 |---|---|
-| configuración | Las tres variables obligatorias; blancos como ausentes; sin valores por defecto |
-| política de URL | http solo localhost/127.0.0.1; producción prohíbe local/privadas literales; credenciales, query, fragmento y protocolos ajenos fuera |
+| configuración | Las tres variables obligatorias; blancos como ausentes; sin valores por defecto; alias del modelo aceptado; conflicto canónico/alias ruidoso |
+| política de URL | http solo localhost/127.0.0.1; producción prohíbe local/privadas literales y los rangos reservados; una IP pública pasa; credenciales, query, fragmento y protocolos ajenos fuera |
 | la petición | 200 válido → `ResultadoTraduccion` con hash; modelo fijo, temperatura 0, clave solo en la cabecera; prefijo de la base; texto delimitado; inyección que no cierra el bloque; si el modelo obedece, la validación lo rechaza |
 | reintentos | 429→200; 500 agotado; espera exponencial topada; 400 sin reintento; error de red sin reintento ni URL en el mensaje |
 | límites y respuesta | timeout real; cuerpo enorme cortado sin volcarlo; JSON inválido; Content-Type no JSON; redirección a otro host local no seguida; sobre de chat inválido; claves extra; objeto del modelo exacto |
-| el texto traducido | número, URL, identificador o marcador cambiados; vacía; el ES; salto de línea añadido |
+| el texto traducido | número, URL, identificador o marcador cambiados; vacía; el ES; ES disfrazado (espacio, punto, mayúscula, NBSP); una traducción que sí difiere pasa; salto de línea añadido |
 | el secreto | `redactar`; en 500, JSON inválido, esquema, redirección, timeout y eco de la clave: la clave no está en el error ni en la consola, y no hay consola |
 
 ## 9 · Comandos y códigos de salida
 
 | Comando | Resultado | Exit |
 |---|---|---|
-| `node --test --experimental-strip-types pruebas/cv-traduccion-proveedor.test.ts` | 26 pruebas, 26 pasan | 0 |
-| `nix develop -c just probar` | 382 pruebas, 382 pasan (83 suites) | 0 |
+| `node --test --experimental-strip-types pruebas/cv-traduccion-proveedor.test.ts` | 30 pruebas, 30 pasan | 0 |
+| `nix develop -c just probar` | 386 pruebas, 386 pasan (83 suites) | 0 |
 | `nix develop -c just typecheck` | `vue-tsc --build --force` sin errores | 0 |
 | `nix develop -c just ci` | gate completo (lint, estilos, typecheck, probar, secretos, build, teléfono, metadatos, audit) | 0 |
 | `nix develop -c biome check .` | 123 archivos, 0 errores (2 avisos, 7 infos ajenos) | 0 |
@@ -220,7 +232,7 @@ red externa.
 ## 10 · Mutaciones
 
 Cada mutación se aplica a una copia desechable del árbol, nunca al entregado, y
-se corre el archivo de pruebas del proveedor completo (26 pruebas).
+se corre el archivo de pruebas del proveedor completo (30 pruebas).
 
 | Mutación | Resultado | Pruebas rojas | Exit |
 |---|---|---|---|
@@ -229,10 +241,14 @@ se corre el archivo de pruebas del proveedor completo (26 pruebas).
 | C · `redirect: 'follow'` | rojo | 2: redirección y secreto | 1 |
 | D · aceptar claves extra (`claves.includes('texto')`) | rojo | 2: claves extra y secreto | 1 |
 | E · desactivar la validación de esquema | rojo | 3: claves extra, objeto exacto y secreto | 1 |
+| F · desactivar la normalización del ES | rojo | 1: ES disfrazado | 1 |
+| G · quitar el alias del modelo (`canonico` solo) | rojo | 1: alias | 1 |
+| H · ignorar el conflicto canónico/alias | rojo | 1: precedencia y conflicto | 1 |
 
-La copia desechable fue `/tmp/opencode/cv14-mut`, extraída con `git archive`; el
-árbol entregado no se mutó. Las corridas usan `--test-force-exit` para que una
-mutación que cuelga (A) falle en vez de dejar el proceso vivo.
+Las copias desechables fueron `/tmp/opencode/cv14-mut` (A–E, extraída con
+`git archive`) y `/tmp/opencode/cv14-mut2` (F–H, copia del árbol de trabajo con
+`tar`); el árbol entregado no se mutó. Las corridas usan `--test-force-exit`
+para que una mutación que cuelga (A) falle en vez de dejar el proceso vivo.
 
 ## 11 · Límites
 

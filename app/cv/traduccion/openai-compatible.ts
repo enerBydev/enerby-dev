@@ -39,6 +39,16 @@ export const VARIABLES_PROVEEDOR = {
   clave: 'CV_TRADUCCION_API_KEY',
 } as const
 
+/**
+ * Alias del modelo, por compatibilidad con el nombre que escribió BACKLOG.md.
+ *
+ * No entra en VARIABLES_PROVEEDOR porque no es obligatorio: el canónico manda.
+ * La reconciliación se hace en `leerModelo`, no dejando dos fuentes silenciosas.
+ */
+export const ALIAS_PROVEEDOR = {
+  modelo: 'CV_TRADUCCION_MODEL',
+} as const
+
 export interface OpcionesProveedor extends OpcionesRed {
   /**
    * Entorno a leer. Por defecto, el del proceso. Las pruebas lo inyectan para
@@ -65,6 +75,35 @@ function exigir(entorno: Record<string, string | undefined>, nombre: string): st
 }
 
 /**
+ * El modelo, con dos nombres y una precedencia explícita.
+ *
+ * `CV_TRADUCCION_MODELO` es el canónico. `CV_TRADUCCION_MODEL` queda como alias
+ * porque BACKLOG.md lo escribió antes de que existiera el adaptador. Si los dos
+ * están definidos TIENEN que coincidir: dos valores distintos son una
+ * configuración ambigua, y elegir uno en silencio sería peor que fallar.
+ */
+export function leerModelo(entorno: Record<string, string | undefined>): string {
+  const canonico = entorno[VARIABLES_PROVEEDOR.modelo]?.trim()
+  const alias = entorno[ALIAS_PROVEEDOR.modelo]?.trim()
+  if (canonico && alias && canonico !== alias) {
+    throw new ErrorTraduccion(
+      'CV_TRAD_PROVEEDOR_CONFIG',
+      `${VARIABLES_PROVEEDOR.modelo} y ${ALIAS_PROVEEDOR.modelo} están definidos con valores ` +
+        `distintos; deja solo ${VARIABLES_PROVEEDOR.modelo} (el canónico)`,
+    )
+  }
+  const modelo = canonico || alias
+  if (!modelo) {
+    throw new ErrorTraduccion(
+      'CV_TRAD_PROVEEDOR_CONFIG',
+      `falta ${VARIABLES_PROVEEDOR.modelo} (o su alias ${ALIAS_PROVEEDOR.modelo}): ` +
+        'el proveedor se configura por entorno, nunca con una clave en el código',
+    )
+  }
+  return modelo
+}
+
+/**
  * Lee y valida la configuración del entorno.
  *
  * La URL pasa por la política de `red.ts`: https obligatorio salvo localhost,
@@ -74,7 +113,7 @@ export function leerConfiguracion(
   entorno: Record<string, string | undefined>,
 ): ConfiguracionProveedor {
   const base = exigir(entorno, VARIABLES_PROVEEDOR.baseUrl)
-  const modelo = exigir(entorno, VARIABLES_PROVEEDOR.modelo)
+  const modelo = leerModelo(entorno)
   const clave = exigir(entorno, VARIABLES_PROVEEDOR.clave)
   return {
     baseUrl: validarBaseUrl(base, normalizarEntorno(entorno.NODE_ENV)),
@@ -288,8 +327,27 @@ function tieneControl(texto: string): boolean {
 }
 
 /**
- * Comprueba que la traducción es una traducción: no vacía, no el ES, sin
- * caracteres de control nuevos y con todos los tokens invariantes intactos.
+ * La forma comparable de un texto: espacios colapsados (incluido el NBSP, que
+ * `\s` ya cubre), comillas exteriores fuera, minúsculas y sin puntuación final.
+ *
+ * No es una normalización para publicar: es solo la vara para decidir si dos
+ * textos son «el mismo». Un ES con un espacio de más, un punto añadido, la
+ * inicial en mayúscula o un NBSP en vez de espacio es el ES disfrazado, y la
+ * igualdad exacta no lo veía.
+ */
+export function normalizarParaComparar(texto: string): string {
+  const espacios = texto.replace(/\s+/g, ' ').trim()
+  const sinComillas = espacios.replace(/^["'«»“”]+|["'«»“”]+$/g, '').trim()
+  return sinComillas
+    .toLowerCase()
+    .replace(/[.!?…:;]+$/g, '')
+    .trim()
+}
+
+/**
+ * Comprueba que la traducción es una traducción: no vacía, no el ES (ni
+ * disfrazado de espacio, puntuación o mayúsculas), sin caracteres de control
+ * nuevos y con todos los tokens invariantes intactos.
  */
 export function validarTraduccion(unidad: Unidad, texto: string): void {
   if (texto.trim() === '') {
@@ -298,10 +356,11 @@ export function validarTraduccion(unidad: Unidad, texto: string): void {
       `el proveedor no devolvió traducción para «${unidad.ruta}»`,
     )
   }
-  if (texto === unidad.texto) {
+  if (normalizarParaComparar(texto) === normalizarParaComparar(unidad.texto)) {
     throw new ErrorTraduccion(
       'CV_TRAD_TRADUCCION_ES',
-      `el proveedor devolvió el ES de «${unidad.ruta}» como traducción`,
+      `el proveedor devolvió el ES de «${unidad.ruta}» como traducción ` +
+        '(idéntico tras normalizar espacios, mayúsculas y puntuación final)',
     )
   }
   if (tieneControl(texto)) {

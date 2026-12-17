@@ -26,6 +26,7 @@ import type { AddressInfo } from 'node:net'
 import { describe, it } from 'node:test'
 import { hashUnidad } from '../app/cv/traduccion/hash.ts'
 import {
+  ALIAS_PROVEEDOR,
   crearTraductorOpenAICompatible,
   leerConfiguracion,
   marcadoresDe,
@@ -188,6 +189,33 @@ describe('configuración', () => {
     assert.equal(config.modelo, MODELO)
     assert.equal(config.clave, CLAVE)
   })
+
+  it('el alias CV_TRADUCCION_MODEL se acepta cuando falta el canónico', () => {
+    const soloAlias = entorno('http://127.0.0.1:1', {
+      [VARIABLES_PROVEEDOR.modelo]: undefined,
+      [ALIAS_PROVEEDOR.modelo]: MODELO,
+    })
+    assert.equal(leerConfiguracion(soloAlias).modelo, MODELO)
+  })
+
+  it('canónico y alias: precedencia explícita y conflicto ruidoso', () => {
+    // Los dos con el mismo valor no son un conflicto.
+    const iguales = entorno('http://127.0.0.1:1', { [ALIAS_PROVEEDOR.modelo]: MODELO })
+    assert.equal(leerConfiguracion(iguales).modelo, MODELO)
+    // Distintos: no se elige uno en silencio.
+    const distintos = entorno('http://127.0.0.1:1', {
+      [VARIABLES_PROVEEDOR.modelo]: 'modelo-canonico',
+      [ALIAS_PROVEEDOR.modelo]: 'modelo-alias',
+    })
+    assert.throws(
+      () => leerConfiguracion(distintos),
+      (error: unknown) =>
+        error instanceof ErrorTraduccion &&
+        error.codigo === 'CV_TRAD_PROVEEDOR_CONFIG' &&
+        error.message.includes(VARIABLES_PROVEEDOR.modelo) &&
+        error.message.includes(ALIAS_PROVEEDOR.modelo),
+    )
+  })
 })
 
 describe('política de URL', () => {
@@ -219,10 +247,20 @@ describe('política de URL', () => {
       'https://[fd00::1]',
       'https://[fe80::1]',
       'https://[::ffff:127.0.0.1]',
+      // Rangos reservados que no son RFC 1918 pero tampoco son globales:
+      // documentación, benchmark y protocolo.
+      'https://192.0.2.10',
+      'https://198.18.0.1',
+      'https://198.51.100.7',
+      'https://203.0.113.9',
+      'https://224.0.0.1',
+      'https://240.0.0.1',
     ]) {
       assert.throws(() => validarBaseUrl(url, 'PRODUCTION'), esError('CV_TRAD_PROVEEDOR_URL'), url)
     }
     assert.doesNotThrow(() => validarBaseUrl('https://api.openai.com/v1', 'production'))
+    // Una IP pública de verdad no se bloquea: la lista es de rangos no globales.
+    assert.doesNotThrow(() => validarBaseUrl('https://1.1.1.1', 'production'))
     // Fuera de producción, una IP privada por https se admite: es el caso de
     // un servidor de pruebas en la LAN, no el de un despliegue.
     assert.doesNotThrow(() => validarBaseUrl('https://192.168.1.10', 'test'))
@@ -618,6 +656,51 @@ describe('el texto traducido', () => {
         (_peticion, respuesta) => responderJson(respuesta, 200, respuestaTexto(caso.texto)),
         async (servidor) => {
           await rechaza(traductor(servidor.base).traducir(caso.unidad ?? UNIDAD), caso.codigo)
+        },
+      )
+    }
+  })
+
+  it('un ES disfrazado de espacio, punto, mayúscula o NBSP se rechaza', async () => {
+    const enMinuscula: Unidad = {
+      ...UNIDAD,
+      texto: 'hola 3 mundos con https://ejemplo.dev/x y Node.js',
+    }
+    const disfraces: Array<{ nombre: string; unidad: Unidad; texto: string }> = [
+      { nombre: 'espacio final', unidad: UNIDAD, texto: `${UNIDAD.texto} ` },
+      { nombre: 'punto final', unidad: UNIDAD, texto: `${UNIDAD.texto}.` },
+      {
+        nombre: 'inicial en mayúscula',
+        unidad: enMinuscula,
+        texto: 'Hola 3 mundos con https://ejemplo.dev/x y Node.js',
+      },
+      {
+        nombre: 'NBSP por espacio',
+        unidad: UNIDAD,
+        texto: UNIDAD.texto.replace(/ /g, '\u00a0'),
+      },
+    ]
+    for (const disfraz of disfraces) {
+      await conServidor(
+        (_peticion, respuesta) => responderJson(respuesta, 200, respuestaTexto(disfraz.texto)),
+        async (servidor) => {
+          await rechaza(traductor(servidor.base).traducir(disfraz.unidad), 'CV_TRAD_TRADUCCION_ES')
+        },
+      )
+    }
+  })
+
+  it('una traducción que sí difiere no se confunde con el ES', async () => {
+    for (const texto of [
+      TRADUCCION,
+      'I moved 12 services to Node.js at https://ejemplo.dev/x',
+      'I migrated 12 services to Node.js; see https://ejemplo.dev/x',
+    ]) {
+      await conServidor(
+        (_peticion, respuesta) => responderJson(respuesta, 200, respuestaTexto(texto)),
+        async (servidor) => {
+          const resultado = await traductor(servidor.base).traducir(UNIDAD)
+          assert.equal(resultado.texto, texto)
         },
       )
     }
