@@ -34,7 +34,7 @@ import {
   redactar,
   VARIABLES_PROVEEDOR,
 } from '../app/cv/traduccion/openai-compatible.ts'
-import { esperaDeReintento, validarBaseUrl } from '../app/cv/traduccion/red.ts'
+import { esIpPrivada, esperaDeReintento, validarBaseUrl } from '../app/cv/traduccion/red.ts'
 import { ErrorTraduccion, type Unidad } from '../app/cv/traduccion/tipos.ts'
 
 const CLAVE = 'sk-prueba-NO-ES-REAL-1234567890'
@@ -272,6 +272,63 @@ describe('política de URL', () => {
     // Fuera de producción, una IP privada por https se admite: es el caso de
     // un servidor de pruebas en la LAN, no el de un despliegue.
     assert.doesNotThrow(() => validarBaseUrl('https://192.168.1.10', 'test'))
+  })
+
+  it('cada bloque de ipv4NoGlobal tiene un dentro y un fuera (bordes incluidos)', () => {
+    // Bloque a bloque, no una muestra suelta: un rango que se borre o se
+    // desplace deja de tener su caso y esta tabla se pone roja. El "fuera" es
+    // el borde vecino, para distinguir "cubre el rango" de "cubre de más".
+    const bloques: { rango: string; dentro: string[]; fuera: string[] }[] = [
+      { rango: '0.0.0.0/8', dentro: ['0.0.0.0', '0.255.255.255'], fuera: ['1.0.0.0'] },
+      { rango: '10.0.0.0/8', dentro: ['10.0.0.0', '10.255.255.255'], fuera: ['11.0.0.0'] },
+      {
+        rango: '100.64.0.0/10',
+        dentro: ['100.64.0.0', '100.127.255.255'],
+        fuera: ['100.63.255.255', '100.128.0.0'],
+      },
+      { rango: '127.0.0.0/8', dentro: ['127.0.0.1'], fuera: ['128.0.0.1'] },
+      { rango: '169.254.0.0/16', dentro: ['169.254.0.1'], fuera: ['169.255.0.1'] },
+      {
+        rango: '172.16.0.0/12',
+        dentro: ['172.16.0.1', '172.31.255.255'],
+        fuera: ['172.32.0.1'],
+      },
+      { rango: '192.0.0.0/24', dentro: ['192.0.0.0', '192.0.0.255'], fuera: ['192.0.1.0'] },
+      { rango: '192.0.2.0/24', dentro: ['192.0.2.1'], fuera: ['192.0.3.1'] },
+      { rango: '192.168.0.0/16', dentro: ['192.168.1.1'], fuera: ['192.169.1.1'] },
+      {
+        rango: '198.18.0.0/15',
+        dentro: ['198.18.0.1', '198.19.255.255'],
+        fuera: ['198.20.0.1'],
+      },
+      { rango: '198.51.100.0/24', dentro: ['198.51.100.1'], fuera: ['198.51.101.1'] },
+      { rango: '203.0.113.0/24', dentro: ['203.0.113.1'], fuera: ['203.0.114.1'] },
+      {
+        rango: '224.0.0.0/4 multicast + 240.0.0.0/4 reservado',
+        dentro: ['224.0.0.1', '239.255.255.255', '240.0.0.1', '255.255.255.255'],
+        fuera: ['223.255.255.255'],
+      },
+    ]
+    for (const bloque of bloques) {
+      assert.ok(bloque.dentro.length > 0, `${bloque.rango}: sin caso dentro`)
+      assert.ok(bloque.fuera.length > 0, `${bloque.rango}: sin caso fuera`)
+      for (const ip of bloque.dentro) {
+        assert.equal(esIpPrivada(ip), true, `${ip} debería estar dentro de ${bloque.rango}`)
+      }
+      for (const ip of bloque.fuera) {
+        assert.equal(esIpPrivada(ip), false, `${ip} debería estar fuera de ${bloque.rango}`)
+      }
+    }
+    // IPv6: loopback, única local, enlace local y la IPv4 mapeada EN FORMA
+    // HEXADECIMAL, que es la que produce el parser de URL ([::ffff:127.0.0.1]
+    // llega como ::ffff:7f00:1). La forma con puntos no la reconoce ipv4Mapeada:
+    // es un límite declarado, no un caso que se afirme resuelto.
+    for (const ip of ['::1', 'fc00::1', 'fdff::1', 'fe80::1', 'febf::1', '::ffff:7f00:1']) {
+      assert.equal(esIpPrivada(ip), true, ip)
+    }
+    for (const ip of ['2001:4860:4860::8888', '::ffff:808:808']) {
+      assert.equal(esIpPrivada(ip), false, ip)
+    }
   })
 
   it('rechaza credenciales embebidas, query, fragmento y otros protocolos', () => {

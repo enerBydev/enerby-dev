@@ -115,8 +115,11 @@ ni runner con el que compila y escribe.
 configurarla (o verificarla) en GitHub:
 
 - `Settings → Environments → cv-traduccion` y `cv-regeneracion` con
-  **Required reviewers** (y, si se quiere, `deployment branches` limitado a
-  `develop` y `feature/cv-latex`).
+  **Required reviewers** y `deployment branches` limitado a `develop` (y
+  `feature/cv-latex` mientras dure la campaña). La restricción de ramas no es
+  opcional: sin ella, un `workflow_dispatch` desde cualquier rama puede pedir el
+  Environment y, si un revisor aprueba, escribir desde una rama que no es la de
+  integración.
 - Con `gh`: `gh api repos/enerBydev/enerby-dev/environments` debe listar los dos,
   y `gh api repos/enerBydev/enerby-dev/environments/cv-traduccion` debe declarar
   los revisores. **Sin esa protección, el YAML sigue funcionando pero pierde la
@@ -220,13 +223,16 @@ Toolchain del flake: node 22, actionlint, biome, Tectonic 0.17, poppler, mupdf, 
 - **La traducción real no existe todavía.** `traducir: true` corre el job con la
   clave, pero el único proveedor de HEAD es el mock, que con `--publicar` se
   niega por diseño. El cableado queda listo para CV-15; no se finge que traduce.
-- **`justfile` no tiene `cv-verificar`** (ni `cv-traducir` ni `cv-revisar`): eso
-  es CV-18. Aquí solo se usan recetas existentes en HEAD: `cv-toolchain`,
-  `cv-tex`, `cv-tex-en`, `cv-tex-pdf`, `cv-tex-seguridad`, `cv-hola`, `cv-pdf`,
-  `cv-lock-verificar` y `cv-ats`.
+- **`justfile` no tenía `cv-verificar`** (ni `cv-traducir`, `cv-revisar` ni
+  `cv-mutaciones`) cuando se hizo CV-12: eso llegó con CV-18. Aquí solo se usan
+  recetas existentes en HEAD: `cv-toolchain`, `cv-tex`, `cv-tex-en`,
+  `cv-tex-pdf`, `cv-tex-seguridad`, `cv-hola`, `cv-pdf`, `cv-lock-verificar` y
+  `cv-ats`.
 - **La protección de los Environments es externa.** El YAML declara los nombres;
-  que tengan revisores requeridos se configura en GitHub y se verifica con la API
-  (§4). Sin eso, la aprobación humana no ocurre.
+  que tengan revisores requeridos y `deployment branches` limitado a `develop`
+  se configura en GitHub y se verifica con la API (§4). Sin eso, la aprobación
+  humana no ocurre y el dispatch puede venir de cualquier rama: es un ajuste del
+  repositorio que este issue no puede demostrar desde el árbol.
 - **La PR abierta con `GITHUB_TOKEN` no dispara otros workflows** (GitHub
   suprime los eventos generados con ese token). La verificación ya corrió dentro
   del propio dispatch; un push humano a la rama sí disparará el pipeline de PR.

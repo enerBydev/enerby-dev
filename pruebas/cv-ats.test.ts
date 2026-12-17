@@ -126,6 +126,18 @@ describe('un caso por comprobación', () => {
     assert.match(detalle(resultado), /casi blancos/)
   })
 
+  it('texto semitransparente: el alfa de stext lo delata', () => {
+    // El fixture escribe un ExtGState real (/ca 0.4), no un color claro: el
+    // texto se ve, pero un ATS puede descartarlo por opacidad.
+    const resultado = verificar(
+      pdfBase({
+        textos: [...LINEAS_BASE, { x: 72, y: 670, texto: 'Texto transparente', alfa: 0.4 }],
+      }),
+    )
+    exigir(resultado, ['texto-invisible'])
+    assert.match(detalle(resultado), /transparentes/)
+  })
+
   it('texto a 4 pt: por debajo del mínimo legible', () => {
     const resultado = verificar(
       pdfBase({ textos: [...LINEAS_BASE, { x: 72, y: 670, texto: 'Texto diminuto', tam: 4 }] }),
@@ -187,6 +199,21 @@ describe('un caso por comprobación', () => {
     )
     exigir(resultado, ['texto-invisible'])
     assert.match(detalle(resultado), /repetidos/)
+  })
+
+  it('límite: dos textos DISTINTOS solapados no se marcan (solo el duplicado exacto)', () => {
+    // La comprobación de solapes compara textos IDÉNTICOS normalizados: dos
+    // líneas distintas encima de la misma caja no se distinguen de dos líneas
+    // legítimas que comparten posición. Es un límite declarado en
+    // CV-11-ATS.md §6, y esta prueba lo fija: si algún día se implementa la
+    // detección amplia, esto se pone rojo y obliga a actualizar el documento.
+    const resultado = verificar(
+      pdfBase({ textos: [...LINEAS_BASE, { x: 72, y: 690, texto: 'Otra viñeta distinta' }] }),
+    )
+    assert.ok(
+      !resultado.fallos.some((fallo: { codigo: string }) => fallo.codigo === 'texto-invisible'),
+      detalle(resultado),
+    )
   })
 
   it('teléfono ausente del PDF', () => {

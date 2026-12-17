@@ -265,6 +265,21 @@ const SALIDAS_GENERADAS = [
   'public/cv/otro.pdf',
 ]
 
+/**
+ * La web que el job de paridad compara contra el PDF. No son entradas del lock,
+ * pero si cambian y el workflow no corre, la paridad deja de medirse justo en el
+ * PR que la rompe.
+ */
+const ENTRADAS_WEB = [
+  'app/pages/cv/index.vue',
+  'app/pages/cv/en.vue',
+  'app/components/HojaCV.vue',
+  'app/data/cv.ts',
+  'app/data/proyectos.ts',
+  'app/data/og.ts',
+  'app/data/rutas.ts',
+]
+
 /** Todo lo que el lock hashea como entrada, derivado de sus fuentes reales. */
 const ENTRADAS_LOCK = [
   ...ENTRADAS_JSON,
@@ -374,6 +389,11 @@ function problemasDeWorkflow(fuente: string): Problema[] {
   for (const salida of SALIDAS_GENERADAS) {
     if (cubierto(paths, salida)) anotar('bucle', `los paths cubren una salida propia: ${salida}`)
   }
+  // La paridad compara la web contra el PDF: sus fuentes también son entradas.
+  for (const entrada of ENTRADAS_WEB) {
+    if (!cubierto(paths, entrada))
+      anotar('paths-web', `ningún path cubre la entrada web ${entrada}`)
+  }
 
   // 3 · Permisos: escribir solo en la regeneración manual que abre la PR
   const permisosGlobal = documento.permissions
@@ -388,6 +408,12 @@ function problemasDeWorkflow(fuente: string): Problema[] {
   }
 
   // 4 · Secretos: solo en el job de traducción y solo en su Environment
+  const envGlobal = (documento.env ?? {}) as Mapa
+  for (const [clave, valor] of Object.entries(envGlobal)) {
+    if (clave === CLAVE_TRADUCTOR || String(valor).includes('secrets.')) {
+      anotar('secretos', `env global lleva ${clave}: el secreto va por paso y en su Environment`)
+    }
+  }
   for (const [nombre, job] of Object.entries(jobs)) {
     const texto = JSON.stringify(job)
     if (!texto.includes('secrets.') && !texto.includes(CLAVE_TRADUCTOR)) continue
@@ -427,8 +453,36 @@ function problemasDeWorkflow(fuente: string): Problema[] {
           anotar('escritura-main', `«${nombre}» abre una PR fuera del dispatch manual`)
         }
       }
+      // `gh pr create --base develop` no basta si después se reapunta la PR:
+      // `gh pr edit --base main` esquiva la guarda del create.
+      const edicion = /\bgh\s+pr\s+edit\b(.*)$/.exec(linea)
+      if (edicion) {
+        const base = /--base\s+["']?([\w./-]+)/.exec(edicion[1] ?? '')?.[1]
+        if (base === 'main') anotar('escritura-main', `«${nombre}» reapunta una PR a main`)
+      }
     }
   }
+  // RAMA es la variable que nombra la rama destino del push: si vale main (o
+  // develop) en cualquier env, el refspec `HEAD:refs/heads/$RAMA` escribe ahí
+  // aunque el texto del push no lo diga.
+  const recorrer = (valor: Yaml): void => {
+    if (Array.isArray(valor)) {
+      for (const hijo of valor) recorrer(hijo)
+      return
+    }
+    if (valor === null || typeof valor !== 'object') return
+    for (const [clave, hijo] of Object.entries(valor)) {
+      if (clave === 'RAMA' && typeof hijo === 'string') {
+        const limpia = hijo.trim().replace(/^refs\/heads\//, '')
+        if (limpia === 'main' || limpia === 'develop') {
+          anotar('escritura-main', `RAMA apunta a ${hijo}`)
+        }
+      } else {
+        recorrer(hijo as Yaml)
+      }
+    }
+  }
+  recorrer(documento)
 
   // 6 · Checkout sin credenciales persistentes y acciones fijadas
   for (const [nombre, job] of Object.entries(jobs)) {
@@ -443,6 +497,15 @@ function problemasDeWorkflow(fuente: string): Problema[] {
           anotar('checkout', `«${nombre}»: checkout sin persist-credentials: false`)
         }
       }
+    }
+  }
+
+  // 6b · Workflows reutilizables: un `uses:` de job delega los pasos en OTRO
+  // archivo. Esta guarda es estática sobre este texto: si delega, deja de ver
+  // lo que se ejecuta (y un reusable podría hacer push a main sin aparecer aquí).
+  for (const [nombre, job] of Object.entries(jobs)) {
+    if (typeof job.uses === 'string') {
+      anotar('reusable', `«${nombre}» delega en ${job.uses}: la guarda no puede seguir lo que hace`)
     }
   }
 
@@ -527,6 +590,13 @@ describe('el workflow del CV verifica en PR y regenera a mano sin escribir main'
         `falta ${entrada}`,
       )
     }
+    // La web que la paridad compara contra el PDF también es una entrada.
+    for (const entrada of ENTRADAS_WEB) {
+      assert.ok(
+        paths.some((patron: string) => globARegExp(patron).test(entrada)),
+        `falta la entrada web ${entrada}`,
+      )
+    }
     for (const salida of [
       'content/cv/en.json',
       'content/cv/lock.json',
@@ -546,6 +616,35 @@ describe('el workflow del CV verifica en PR y regenera a mano sin escribir main'
       assert.equal(job.environment, undefined, `${nombre} no debe tener environment`)
       assert.doesNotMatch(JSON.stringify(job), /secrets\.|CV_TRADUCCION_API_KEY/, nombre)
     }
+  })
+
+  it('el env GLOBAL no lleva secretos: van por paso y en su Environment', () => {
+    assert.doesNotMatch(JSON.stringify(documento.env ?? {}), /secrets\.|CV_TRADUCCION_API_KEY/)
+  })
+
+  it('la variable RAMA no apunta a main ni a develop: el refspec escribe en ella', () => {
+    const ramas: string[] = []
+    const recorrer = (valor: Yaml): void => {
+      if (Array.isArray(valor)) {
+        for (const hijo of valor) recorrer(hijo)
+        return
+      }
+      if (valor === null || typeof valor !== 'object') return
+      for (const [clave, hijo] of Object.entries(valor)) {
+        if (clave === 'RAMA' && typeof hijo === 'string') ramas.push(hijo)
+        else recorrer(hijo as Yaml)
+      }
+    }
+    recorrer(documento)
+    assert.ok(ramas.length > 0, 'no hay ninguna RAMA declarada: la prueba no vigila nada')
+    for (const rama of ramas) {
+      assert.doesNotMatch(rama, /^(?:refs\/heads\/)?(?:main|develop)$/, `RAMA=${rama}`)
+    }
+  })
+
+  it('el job de PR ejecuta el gate completo por la receta, no una lista repetida', () => {
+    const guiones = guionesDelJob(jobs.verificar ?? {}).join('\n')
+    assert.match(guiones, /just cv-verificar/, 'el PR no corre just cv-verificar')
   })
 
   it('la compilación TeX pasa por el gate que compila con --untrusted', () => {
@@ -730,6 +829,50 @@ describe('las guardas se ponen rojas con las mutaciones que vigilan', () => {
 
   it('detecta quitar una entrada del lock de los paths', () => {
     mutar((texto) => texto.replace('      - content/proyectos.json\n', ''), 'paths-lock')
+  })
+
+  it('detecta quitar una entrada web de los paths', () => {
+    mutar((texto) => texto.replace('      - app/pages/cv/**\n', ''), 'paths-web')
+  })
+
+  it('detecta un gh pr edit --base main', () => {
+    mutar(
+      (texto) =>
+        texto.replace(
+          '          gh pr create --base develop',
+          '          gh pr edit 1 --base main\n          gh pr create --base develop',
+        ),
+      'escritura-main',
+    )
+  })
+
+  it('detecta RAMA: main', () => {
+    mutar(
+      (texto) => texto.replace('RAMA: cv/regeneracion-', 'RAMA: main # cv/regeneracion-'),
+      'escritura-main',
+    )
+  })
+
+  it('detecta un secreto en el env global', () => {
+    mutar(
+      (texto) =>
+        texto.replace(
+          'env:\n  # El lock hashea',
+          `env:\n  ${CLAVE_TRADUCTOR}: ${expresionSecreto}\n  # El lock hashea`,
+        ),
+      'secretos',
+    )
+  })
+
+  it('detecta un job que delega en un workflow reutilizable', () => {
+    mutar(
+      (texto) =>
+        texto.replace(
+          '  paridad:\n    if: github.event_name',
+          '  paridad:\n    uses: ./.github/workflows/otro.yml\n    if: github.event_name',
+        ),
+      'reusable',
+    )
   })
 
   it('NO marca un cambio que no toca ninguna regla (control del falso positivo)', () => {

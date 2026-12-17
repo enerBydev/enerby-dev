@@ -339,6 +339,72 @@ cv-lock-verificar:
 cv-ats *ARGS:
     node --experimental-strip-types verificacion/cv-ats.mjs {{ARGS}}
 
+# Las pruebas del CV que no compilan nada: generador, contrato, lock, ATS sobre
+# PDFs sintéticos, traducción, workflow y panel. Node las corre con su runner,
+# sin dependencia nueva.
+#
+# El glob se exige NO VACÍO: con un patrón que no casa nada, node --test sale
+# cero y el gate quedaría verde por ausencia. cv-tex-seguridad entra, pero sin
+# CV_TEX_SEGURIDAD=1 no compila el corpus adversarial: compilarlo es la receta
+# cv-tex-seguridad (Tectonic), que no va en este verbo barato.
+cv-pruebas:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    shopt -s nullglob
+    archivos=(pruebas/cv-*.test.ts)
+    (( ${#archivos[@]} )) || { echo "cv-pruebas: cero archivos; el gate no puede estar verde por vacío" >&2; exit 1; }
+    node --test --experimental-strip-types "${archivos[@]}"
+
+# El gate completo del CV en un solo verbo:
+#
+#   tex ES/EN  → el .tex generado coincide con el golden y la cobertura clasifica
+#                cada hoja (no compila: barato)
+#   pdf        → compila DOS veces en directorios distintos, verifica y promueve
+#                a public/cv solo si la salida semántica cambió
+#   ats        → lee el PDF servido con dos motores y, si hay dist/, lo compara
+#                con la web
+#   lock       → el lock corresponde con el contenido, con los PDF y con el
+#                entorno (Tectonic, bundle, qpdf, mupdf, poppler)
+#   pruebas    → las pruebas puras del CV
+#
+# Exige la caché del bundle de Tectonic (--only-cached): una vez con red,
+# «just cv-pdf --prefetch» o «just cv-hola --prefetch» la llena. Si falta, el
+# verbo FALLA y lo dice: no se declara verde sin haber compilado.
+#
+# NO va dentro de «ci»: compilar y leer PDFs tarda minutos y haría caro el gate
+# de cada commit. «ci» corre las pruebas puras; esto se corre antes de subir
+# (está en «antes-de-subir») y en el workflow del CV.
+cv-verificar: cv-tex cv-tex-en cv-pdf cv-ats cv-lock-verificar cv-pruebas
+
+# Traduce ES→EN con el pipeline incremental (CV-15) o genera un borrador.
+#
+# Es el CLI tal cual, sin valores escondidos: un verbo que adivina proveedor y
+# modo puede escribir content/cv/en.json sin que se lo pidan. Ejemplos:
+#
+#   just cv-traducir --proveedor mock --dry-run   # plan en seco, no escribe
+#   just cv-traducir --proveedor mock --check     # el EN y el lock están vigentes
+#   just cv-traducir --proveedor openai-compatible # traduce de verdad (entorno)
+#   just cv-traducir --proveedor mock --salida build/cv/en.json --check
+cv-traducir *ARGS:
+    node --experimental-strip-types verificacion/cv-traducir.mjs {{ARGS}}
+
+# Revisa lo pendiente del pipeline: marca como «revisado» cada unidad con el
+# diff delante y pide confirmación. Con --si acepta todo sin preguntar.
+#
+#   just cv-revisar           # interactivo
+#   just cv-revisar --si      # acepta todo (para que un humano mire el diff)
+cv-revisar *ARGS:
+    node --experimental-strip-types verificacion/cv-traducir.mjs --proveedor mock --revisar {{ARGS}}
+
+# La matriz de mutaciones: aplica cada mutación en una COPIA temporal y exige
+# que el gate específico se ponga rojo. Una mutación que no se puede aplicar se
+# declara NO EJECUTADA y la matriz no se declara completa.
+#
+#   just cv-mutaciones            # todas
+#   just cv-mutaciones --solo url-javascript   # una, para depurar
+cv-mutaciones *ARGS:
+    node --experimental-strip-types verificacion/cv-mutaciones.mjs {{ARGS}}
+
 # El CABLEADO del endpoint de contacto, en workerd real.
 #
 # Existe porque las pruebas cubren las FUNCIONES y el defecto vive en el CABLE: una
@@ -370,7 +436,12 @@ cableado: build
 # en su primer verbo, así que typecheck, probar, secretos y build no llegaron a
 # correr NUNCA en ellos — y el local había dicho «TODO OK». Un verbo que se llama
 # «antes de subir» y no corre el gate es una promesa falsa.
-antes-de-subir: ci cableado
+#
+# `cv-verificar` va detrás porque compila el CV (LaTeX) y lee los PDFs: es caro
+# para cada commit y obligatorio antes de subir un cambio del CV. Si la caché de
+# Tectonic falta, FALLA nombrando el comando que la llena; no se salta en
+# silencio.
+antes-de-subir: ci cableado cv-verificar
     #!/usr/bin/env bash
     set -euo pipefail
     fuser -k 8099/tcp 2>/dev/null || true
