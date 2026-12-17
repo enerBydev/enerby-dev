@@ -266,8 +266,8 @@ gh run view <run-id> --log
 - Si `regenerar` no encuentra cambios: **no commitea y no abre PR**.
 - Si los encuentra: empuja `cv/regeneracion-<run>-<attempt>` y abre una PR **a develop**.
 - La protección de los Environments `cv-traduccion` y `cv-regeneracion` (revisores,
-  ramas permitidas) es configuración del repositorio, no del YAML. Si falta, el workflow
-  funciona pero pierde la aprobación humana: verifícalo con
+  ramas permitidas) es configuración del repositorio, no del YAML (hoy no existen: ver
+  §10). Si falta, el workflow funciona pero pierde la aprobación humana: verifícalo con
   `gh api repos/enerBydev/enerby-dev/environments`.
 
 **NO hacer:** ejecutarlo desde `main`; darle secretos a los jobs de compilación; esperar un
@@ -298,8 +298,14 @@ Si `just ci` falla antes de llegar al CV, arréglalo primero: `antes-de-subir` c
 
 ## 10 · Rotar la clave del proveedor de traducción
 
-La clave vive **solo** en el GitHub Environment `cv-traduccion` (secret
-`CV_TRADUCCION_API_KEY`) y en el entorno de quien traduce en local. Nunca en el repositorio.
+En CI la clave va en el GitHub Environment `cv-traduccion` (secret
+`CV_TRADUCCION_API_KEY`); en local, en el entorno de quien traduce. Nunca en el repositorio.
+
+**Hoy hay 0 Environments** (`gh api repos/enerBydev/enerby-dev/environments` →
+`total_count: 0`): hay que **crearlo si falta** —Settings → Environments, o
+`gh api --method PUT repos/enerBydev/enerby-dev/environments/cv-traduccion`— y cargarle la
+clave. Su protección (revisores requeridos, ramas permitidas) es **configuración externa**:
+el repositorio no la garantiza.
 
 ```bash
 # 1 · Crear la clave nueva en el proveedor (consola del proveedor).
@@ -451,7 +457,7 @@ contenido publicado (no el viejo), y que el teléfono sigue dentro del PDF y fue
 Se hizo en un worktree temporal desechable (`/tmp/opencode/cv20-rollback`), **nunca en
 `feature/cv-latex`**, simulando el merge futuro a `develop`:
 
-1. Base `main` (`072f844`) + un commit que simulaba una publicación del panel
+1. Base `origin/main` (`072f844`) + un commit que simulaba una publicación del panel
    (`[ENSAYO-PUBLICADO]` en `content/cv.json`).
 2. Merge `--no-ff` de `feature/cv-latex` (igual que el futuro PR de CV-21).
 3. `git revert -m 1 HEAD` — **limpio, sin conflictos**: el árbol revierte al de `main`
@@ -477,13 +483,15 @@ anterior**: los PDF siguen siendo los de LaTeX (`es c733cc74…`, `en 8f7bebeb�
 `public/cv` cambió antes de CV-19. Sirve para deshacer un último merge urgente, no para
 volver a Playwright.
 
-**Lo que NO es viable**: revertir los 22 merges uno a uno en orden inverso. El ensayo se
-detuvo en el revert de CV-01 con conflicto en 5 archivos (`.github/workflows/cv.yml`,
-`justfile`, `pruebas/cv-workflow.test.ts`, `docs/trabajo/cv-latex/SEGUIMIENTO.md`,
-`pruebas/gobierno.test.ts`) porque issues posteriores reescribieron lo mismo. Si se hace,
-la resolución es quedarse con la versión de `main` en esos archivos. Por eso el runbook
-revierte **el merge de la campaña como unidad**, que es la operación real y no tiene esos
-conflictos.
+**Revertir merge a merge**: en orden inverso (del último al primero) **sí es viable**:
+medido el 17/12/2026 en una copia desechable, 22/22 reversiones limpias y el árbol final
+idéntico a `origin/main`. Pero deja **22 estados intermedios que nadie probó**, y cada
+reversión de un merge puede deshacer cambios que ese merge trajo de otros issues (una rama
+que fusionó la integración). En **orden de issue** (CV-01 primero) falla en el revert de
+CV-01 con conflicto en 5 archivos (`.github/workflows/cv.yml`, `justfile`,
+`pruebas/cv-workflow.test.ts`, `docs/trabajo/cv-latex/SEGUIMIENTO.md`,
+`pruebas/gobierno.test.ts`). Por eso el runbook revierte **el merge de la campaña como
+unidad**: es la operación real, tiene un solo estado intermedio y no tiene esos conflictos.
 
 ### 14.5 Qué NO hacer en un rollback
 

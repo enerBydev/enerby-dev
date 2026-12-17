@@ -50,7 +50,7 @@ Tabla forense de los 22 issues. Una fila por issue; no se borran, se actualizan.
 Notas:
 
 - `CV-01`..`CV-19` están **INTEGRADOS** en `feature/cv-latex` (HEAD `fce8e92`). Los SHAs son prefijos de 7 caracteres: el completo se obtiene con `git rev-parse <corto>`.
-- Las ramas de issue y sus worktrees se eliminaron tras integrar; `git branch -r` solo muestra `feature/cv-latex`. La evidencia es el PR, el merge y el HEAD revisado.
+- Las ramas de issue y sus worktrees se eliminaron tras integrar: de la campaña solo queda `origin/feature/cv-latex` (las demás ramas remotas son `main`, `develop` y cuatro líneas de trabajo ajenas a la campaña). La evidencia es el PR, el merge y el HEAD revisado.
 - `Dev HEAD` = `Eval HEAD` = HEAD aprobado por el evaluador (`testedHead == mergeHead`). `CV-01` tuvo dos rondas: #59 (HEAD `98ebc07`) y #61 (HEAD `a124071`).
 - Las filas `PENDIENTE` **no afirman** que la rama o el worktree existan; se rellenan al abrir el issue.
 - `CV-21` no se abre sin G4 aprobado; `CV-22` no se abre sin la aprobación explícita del QA de CV-21.
@@ -87,7 +87,7 @@ Notas:
 
 - Cada issue se integró en `feature/cv-latex` por PR con APPROVE y CI verde sobre el HEAD revisado: CV-02 #63, CV-03 #62, CV-06 #64, CV-07 #67, CV-04 #66, CV-05 #69, CV-08 #70, CV-13 #68, CV-09 #72, CV-14 #74, CV-10 #73, CV-11 #75, CV-12 #76, CV-15 #77, CV-16 #78, CV-17 #79, CV-18 #80, CV-19 #81. CV-01 cerró en #61 y los dos issues de infraestructura entraron en #65 y #71.
 - La tabla conserva base, HEAD revisado, merge y PR de cada uno. El orden de integración no es el numérico: los carriles corrieron en paralelo (ver `BACKLOG.md`).
-- `feature/cv-latex` queda en `fce8e92` (CV-19). `develop` y `main` siguen en `072f844` hasta CV-21/CV-22.
+- `feature/cv-latex` queda en `fce8e92` (CV-19). `origin/develop` y `origin/main` siguen en `072f844` hasta CV-21/CV-22.
 
 ### 2026-12-16 · INFRA-01 · el flake NUXT_E7002 del recorrido (PR #65, merge `ec4893a`)
 
