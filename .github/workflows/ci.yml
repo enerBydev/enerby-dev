@@ -105,12 +105,12 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .cache/tectonic
-          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-b1 # b1: generación del bundle
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-b2 # generación del bundle: b2 invalida la caché parcial de b1
           restore-keys: tectonic-${{ runner.os }}-
       - name: Preparar el bundle de Tectonic (solo si la caché no lo tiene)
         run: |
-          if [[ -d .cache/tectonic/bundles/hashes ]]; then
-            echo "bundle en caché: no se descarga"
+          if nix develop -c just cv-cache; then
+            echo "caché completa: no se prefetcha"
           else
             nix develop -c just cv-prefetch
           fi

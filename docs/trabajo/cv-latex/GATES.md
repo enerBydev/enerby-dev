@@ -17,7 +17,7 @@ su resultado real. El detalle de cada verificador vive en su documento
 | `just ci` | `instalar`, `lint`, `estilos`, `typecheck`, `probar` (TODAS las pruebas puras, CV incluidas), `secretos`, `build`, `telefono`, `metadatos`, `audit` | compilación LaTeX, ATS sobre los PDF, paridad web/PDF, mutaciones | en cada commit y en el CI de cada PR |
 | `just cv-verificar` | `cv-tex`, `cv-tex-en`, `cv-pdf`, `cv-ats`, `cv-lock-verificar`, `cv-pruebas` | lint, tipos y build del sitio, mutaciones, corpus adversarial | antes de subir un cambio del CV y en el job de PR del workflow `cv.yml` |
 | `just cv-mutaciones` | la matriz completa, en copias temporales | nada del producto: mide que cada control pueda ponerse rojo | antes de integrar la campaña, a mano |
-| `just cv-prefetch` | precarga con red los documentos reales (CV, plantilla y corpus) y después los exige con `--only-cached` | no es un gate del producto: prepara/repara la caché | lo llaman los workflows si falta la caché; a mano para repararla |
+| `just cv-prefetch` | bootstrap del índice si está vacío, precarga con red los documentos reales (CV, plantilla y corpus), los exige con `--only-cached` y escribe la marca `COMPLETO` | no es un gate del producto: prepara/repara la caché | lo llaman los workflows si `just cv-cache` dice que la marca falta o no coincide; a mano para repararla |
 
 `antes-de-subir` es `ci cableado cv-verificar`: el gate barato primero y el
 completo después. `cv-verificar` **no** está dentro de `ci` a propósito: compila
@@ -60,20 +60,21 @@ orden de magnitud, no de promesa.
 
 | Comando | Resultado | Duración |
 | --- | --- | --- |
-| `just ci` | exit 0 (audit advisory: CVEs avisan, no tumban) | 3m30s–4m12s (tres corridas) |
-| `just cv-verificar` | exit 0 · 340 pruebas, 0 fallos | 1m05s (caliente) · 2m57s (primer run) |
+| `just ci` | exit 0 (audit advisory: CVEs avisan, no tumban) | 3m29s–4m12s (cuatro corridas) |
+| `just cv-verificar` | exit 0 · 341 pruebas, 0 fallos | 2m00s (caliente) · 2m57s (primer run) |
 | `just cv-tex` | exit 0 · golden OK | 5,1s |
 | `just cv-tex-en` | exit 0 · golden OK | 4,0s |
 | `just cv-pdf` | exit 0 · dos compilaciones idénticas · sin cambios | 44,4s |
 | `just cv-ats --sin-html` | exit 0 · `CV-ATS: todo en orden` | 7,5s |
 | `just cv-lock-verificar` | exit 0 · 17 entradas · bundle `6ffe0558…` | 4,8s |
-| `just cv-mutaciones` | exit 0 · 17/17 DETECTADAS · 0 NO EJECUTADAS | 1m24s |
+| `just cv-mutaciones` | exit 0 · 17/17 DETECTADAS · 0 NO EJECUTADAS | 1m24s–3m24s según carga |
 | `actionlint .github/workflows/cv.yml .github/workflows/ci.yml` | exit 0 | 20,4s |
 | `just cv-prefetch` (caché ya completa, sin red) | exit 0 · los tres documentos compilan con `--only-cached` | 4m04s |
+| `just cv-prefetch` (copia SIN `.cache`, con red) | exit 0 · bootstrap + prefetch + verificación; después `cv-cache` dice completa | 2m52s |
 | `git diff --check` | exit 0 | 0,01s |
 
-El desglose interno de `cv-verificar` (340 pruebas) lo resume el runner:
-30,3 s de pruebas, más la compilación TeX/PDF, ATS y lock.
+El desglose interno de `cv-verificar` (341 pruebas) lo resume el runner:
+62,6 s de pruebas, más la compilación TeX/PDF, ATS y lock.
 
 ## 3 · La matriz de mutaciones
 
@@ -102,23 +103,23 @@ Resultado real del 17/12/2026 (informe completo en
 
 | Mutación | Defecto simulado | Gate | Control | Mutada | Veredicto |
 | --- | --- | --- | --- | --- | --- |
-| `tex-escape` | una llave de dato deja de escaparse | `pruebas/cv-tex.test.ts` | 1.3s | 1.3s | DETECTADA |
-| `url-javascript` | `javascript:` entra en la lista blanca de URI | `pruebas/cv-tex.test.ts` | 1.3s | 1.1s | DETECTADA |
-| `texto-blanco` | el umbral de casi-blanco se desactiva | `pruebas/cv-ats.test.ts` | 4.8s | 5.7s | DETECTADA |
-| `fuente-sin-embeber` | el ATS deja de exigir fuentes embebidas | `pruebas/cv-ats.test.ts` | 4.8s | 6.1s | DETECTADA |
-| `seccion-desordenada` | el ATS deja de mirar el orden de secciones | `pruebas/cv-ats.test.ts` | 4.8s | 6.6s | DETECTADA |
-| `telefono-html` | el teléfono puede colarse en el HTML indexable | `pruebas/cv-ats.test.ts` | 4.8s | 6.5s | DETECTADA |
-| `telefono-ausente-pdf` | el teléfono deja de comprobarse en el PDF | `pruebas/cv-ats.test.ts` | 4.8s | 6.5s | DETECTADA |
-| `lock-manipulado` | un hash del lock no corresponde con el EN | `verificacion/cv-datos.ts verificar` | 0.4s | 0.2s | DETECTADA |
-| `traduccion-devuelve-es` | se desactiva el rechazo del ES como traducción | `pruebas/cv-traduccion-proveedor.test.ts` | 1.2s | 1.2s | DETECTADA |
-| `placeholder-perdido` | los tokens invariantes dejan de compararse | `pruebas/cv-traduccion-pipeline.test.ts` | 14.0s | 12.9s | DETECTADA |
-| `politica-sin-clasificar` | una hoja se queda sin entrada en la política | `pruebas/cv-traduccion-pipeline.test.ts` | 14.0s | 7.0s | DETECTADA |
-| `workflow-push-main` | el push de la regeneración apunta a `main` | `pruebas/cv-workflow.test.ts` | 0.9s | 0.8s | DETECTADA |
-| `workflow-contents-write-pr` | un job de PR pide `contents: write` | `pruebas/cv-workflow.test.ts` | 0.9s | 0.8s | DETECTADA |
-| `workflow-path-generado` | los paths vigilan una salida propia | `pruebas/cv-workflow.test.ts` | 0.9s | 0.8s | DETECTADA |
-| `workflow-gh-pr-edit-main` | la PR se reapunta a `main` tras crearse | `pruebas/cv-workflow.test.ts` | 0.9s | 0.8s | DETECTADA |
-| `workflow-reusable` | un job delega en un workflow reutilizable | `pruebas/cv-workflow.test.ts` | 0.9s | 0.9s | DETECTADA |
-| `panel-acepta-en` | la pestaña EN vuelve a tener un control de escritura | `pruebas/panel-en.test.ts` | 0.8s | 0.7s | DETECTADA |
+| `tex-escape` | una llave de dato deja de escaparse | `pruebas/cv-tex.test.ts` | 6.6s | 6.0s | DETECTADA |
+| `url-javascript` | `javascript:` entra en la lista blanca de URI | `pruebas/cv-tex.test.ts` | 6.6s | 3.4s | DETECTADA |
+| `texto-blanco` | el umbral de casi-blanco se desactiva | `pruebas/cv-ats.test.ts` | 13.6s | 12.7s | DETECTADA |
+| `fuente-sin-embeber` | el ATS deja de exigir fuentes embebidas | `pruebas/cv-ats.test.ts` | 13.6s | 16.9s | DETECTADA |
+| `seccion-desordenada` | el ATS deja de mirar el orden de secciones | `pruebas/cv-ats.test.ts` | 13.6s | 19.7s | DETECTADA |
+| `telefono-html` | el teléfono puede colarse en el HTML indexable | `pruebas/cv-ats.test.ts` | 13.6s | 17.1s | DETECTADA |
+| `telefono-ausente-pdf` | el teléfono deja de comprobarse en el PDF | `pruebas/cv-ats.test.ts` | 13.6s | 12.7s | DETECTADA |
+| `lock-manipulado` | un hash del lock no corresponde con el EN | `verificacion/cv-datos.ts verificar` | 0.5s | 0.5s | DETECTADA |
+| `traduccion-devuelve-es` | se desactiva el rechazo del ES como traducción | `pruebas/cv-traduccion-proveedor.test.ts` | 2.5s | 2.2s | DETECTADA |
+| `placeholder-perdido` | los tokens invariantes dejan de compararse | `pruebas/cv-traduccion-pipeline.test.ts` | 26.2s | 32.8s | DETECTADA |
+| `politica-sin-clasificar` | una hoja se queda sin entrada en la política | `pruebas/cv-traduccion-pipeline.test.ts` | 26.2s | 11.5s | DETECTADA |
+| `workflow-push-main` | el push de la regeneración apunta a `main` | `pruebas/cv-workflow.test.ts` | 1.6s | 2.1s | DETECTADA |
+| `workflow-contents-write-pr` | un job de PR pide `contents: write` | `pruebas/cv-workflow.test.ts` | 1.6s | 2.0s | DETECTADA |
+| `workflow-path-generado` | los paths vigilan una salida propia | `pruebas/cv-workflow.test.ts` | 1.6s | 1.6s | DETECTADA |
+| `workflow-gh-pr-edit-main` | la PR se reapunta a `main` tras crearse | `pruebas/cv-workflow.test.ts` | 1.6s | 2.8s | DETECTADA |
+| `workflow-reusable` | un job delega en un workflow reutilizable | `pruebas/cv-workflow.test.ts` | 1.6s | 1.8s | DETECTADA |
+| `panel-acepta-en` | la pestaña EN vuelve a tener un control de escritura | `pruebas/panel-en.test.ts` | 2.4s | 2.8s | DETECTADA |
 
 **DETECTADAS 17/17 · NO EJECUTADAS 0 · NO DETECTADAS 0.**
 
@@ -152,6 +153,7 @@ comparten el mismo control de `cv-ats.test.ts`.
 | `deployment branches` del Environment sin restringir | No se puede demostrar desde el árbol: se documenta como **requisito** (no opcional) en `CV-12-WORKFLOW.md` §4 y §9, limitado a `develop` (y `feature/cv-latex` durante la campaña). |
 | El runner remoto no tenía la caché de Tectonic y `cv-pdf` falló (PR #80) | `actions/cache` + prefetch condicional en cada job que compila (`cv.yml` y `recorrido` de `ci.yml`); guarda `cache` y mutaciones. Ver §5. |
 | El prefetch de `cv-hola` dejó una caché parcial y el corpus falló con un `LaTeX Error` críptico | `just cv-prefetch` precarga todos los documentos reales y verifica con `--only-cached`; el corpus distingue ausente/parcial/completa. Ver §5. |
+| `cv-prefetch` no arrancaba con la caché vacía (regresión) | Bootstrap con `cv-hola --prefetch` si el índice no tiene `.tar`; marca `COMPLETO` + `cv-cache` para reparar cachés parciales; guarda de dos fases. Ver §5. |
 | El job `verificar` declaraba 20 min con un paso de 40 | Job a 45 min; guarda `limites` (ningún paso puede superar a su job) y mutación. |
 
 ### CV-11 · ATS
@@ -228,6 +230,28 @@ Correcciones:
 - La guarda exige `just cv-prefetch` en todo job con caché de Tectonic; volver
   a `cv-hola --prefetch` la pone roja (mutación incluida).
 
+### Tercer incidente · PR #80, `cv-prefetch` no arrancaba con la caché vacía
+
+La reevaluación de `6597fe1` midió que `just cv-prefetch` fallaba con la caché
+vacía: `cv-pdf --prefetch` calcula `entornoReal()` antes de compilar y exige un
+`.tar` en `bundles/hashes`; los cuatro jobs invocaban `cv-prefetch` justo
+cuando no había caché. Era una regresión frente a `cv-hola --prefetch`.
+
+Correcciones:
+
+- `cv-prefetch` hace BOOTSTRAP: si no hay ningún `.tar` en el índice, primero
+  `cv-hola --prefetch` (el único paso que parte de cero) y después precarga los
+  documentos reales.
+- Al terminar escribe `.cache/tectonic/COMPLETO` con el `bundleDigest` que
+  declara el lock. `just cv-cache` compara la marca con el lock y los workflows
+  deciden con ella (no con `[[ -d bundles/hashes ]]`): una caché parcial se
+  repara sola en vez de tumbar el gate.
+- La clave de caché pasa a `-b2`: la `-b1` quedó parcial y sin marca, y una
+  entrada de caché no se reescribe.
+- `pruebas/gobierno.test.ts` protege la estructura en dos fases: bootstrap,
+  prefetch real, verificación `--only-cached` y marca posterior. Quitar las
+  verificaciones (o hacerlas con red) se pone rojo.
+
 ## 6 · Límites
 
 - **La caché de Tectonic es de la máquina, no del repositorio.** Un clon limpio
@@ -261,6 +285,7 @@ pruebas/cv-workflow.test.ts                guardas: paths web, env global, RAMA,
 pruebas/cv-ats.test.ts                     transparencia (alfa) y límite de solape
 pruebas/cv-traduccion-proveedor.test.ts    los 13 bloques IPv4, IPv6 y mapeada
 pruebas/cv-tex-seguridad.test.ts           caché ausente/parcial/completa y modo prefetch del corpus
+pruebas/gobierno.test.ts                  estructura de cv-prefetch (bootstrap, dos fases, marca)
 pruebas/fixtures/cv-ats/pdf-sintetico.ts   ExtGState para el alfa
 docs/trabajo/cv-latex/GATES.md             este documento
 docs/trabajo/cv-latex/CV-11-ATS.md         límites (solape entre textos distintos)

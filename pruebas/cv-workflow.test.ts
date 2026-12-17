@@ -400,8 +400,11 @@ function problemasDeCache(documento: Mapa): Problema[] {
         `«${nombre}» compila el CV sin «just cv-prefetch»` +
           (viejo ? ': cv-hola no cubre todos los documentos reales' : ''),
       )
-    } else if (!/bundles\/hashes/.test(prefetch)) {
-      anotar('cache', `«${nombre}» prefetcha sin comprobar si la caché ya tiene el bundle`)
+    } else if (!/just\s+cv-cache\b/.test(prefetch)) {
+      anotar(
+        'cache',
+        `«${nombre}» prefetcha sin comprobar la marca de caché completa (cv-cache): una caché parcial no se repara`,
+      )
     }
   }
   return problemas
@@ -970,6 +973,14 @@ describe('las guardas se ponen rojas con las mutaciones que vigilan', () => {
   it('detecta quitar el prefetch del bundle', () => {
     mutar(
       (texto) => texto.replaceAll('nix develop -c just cv-prefetch', 'echo sin-prefetch'),
+      'cache',
+    )
+  })
+
+  it('detecta volver a mirar solo el directorio de caché, sin la marca', () => {
+    mutar(
+      (texto) =>
+        texto.replaceAll('nix develop -c just cv-cache', '[[ -d .cache/tectonic/bundles/hashes ]]'),
       'cache',
     )
   })

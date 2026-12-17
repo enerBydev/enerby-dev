@@ -112,7 +112,7 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .cache/tectonic
-          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-b1 # b1: generación del bundle
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-b2 # generación del bundle: b2 invalida la caché parcial de b1
           restore-keys: tectonic-${{ runner.os }}-
       - name: Toolchain del flake
         run: nix develop -c just cv-toolchain
@@ -125,8 +125,8 @@ jobs:
       # prefetch se comiera el fallo del PDF, este job sería un verde falso.
       - name: Preparar el bundle de Tectonic (solo si la caché no lo tiene)
         run: |
-          if [[ -d .cache/tectonic/bundles/hashes ]]; then
-            echo "bundle en caché: no se descarga"
+          if nix develop -c just cv-cache; then
+            echo "caché completa: no se prefetcha"
           else
             nix develop -c just cv-prefetch
           fi
@@ -179,7 +179,7 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .cache/tectonic
-          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-b1 # b1: generación del bundle
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-b2 # generación del bundle: b2 invalida la caché parcial de b1
           restore-keys: tectonic-${{ runner.os }}-
       # Las pruebas del CV importan modules/cv-lock.ts, que importa nuxt/kit:
       # sin node_modules esa prueba no puede ni cargar. El gate de «ci» ya
@@ -188,8 +188,8 @@ jobs:
         run: nix develop -c pnpm install --frozen-lockfile
       - name: Preparar el bundle de Tectonic (solo si la caché no lo tiene)
         run: |
-          if [[ -d .cache/tectonic/bundles/hashes ]]; then
-            echo "bundle en caché: no se descarga"
+          if nix develop -c just cv-cache; then
+            echo "caché completa: no se prefetcha"
           else
             nix develop -c just cv-prefetch
           fi
@@ -313,7 +313,7 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .cache/tectonic
-          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-b1 # b1: generación del bundle
+          key: tectonic-${{ runner.os }}-${{ hashFiles('flake.lock') }}-b2 # generación del bundle: b2 invalida la caché parcial de b1
           restore-keys: tectonic-${{ runner.os }}-
       - name: Descargar el borrador EN
         if: inputs.traducir
@@ -330,8 +330,8 @@ jobs:
           nix develop -c just cv-tex-en
       - name: Preparar el bundle de Tectonic (solo si la caché no lo tiene)
         run: |
-          if [[ -d .cache/tectonic/bundles/hashes ]]; then
-            echo "bundle en caché: no se descarga"
+          if nix develop -c just cv-cache; then
+            echo "caché completa: no se prefetcha"
           else
             nix develop -c just cv-prefetch
           fi

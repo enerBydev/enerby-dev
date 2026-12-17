@@ -386,6 +386,20 @@ cv-verificar: cv-tex cv-tex-en cv-pdf cv-ats cv-lock-verificar cv-pruebas
 cv-prefetch:
     #!/usr/bin/env bash
     set -euo pipefail
+    # 0 · Índice del bundle. `cv-pdf --prefetch` exige un .tar en
+    #     bundles/hashes ANTES de compilar (entornoReal): con la caché vacía no
+    #     hay ninguno y no puede arrancar. cv-hola --prefetch es el único paso
+    #     que parte de cero y crea el índice.
+    indice=0
+    for archivo in .cache/tectonic/bundles/hashes/*.tar; do
+      if [[ -e "$archivo" ]]; then
+        indice=1
+        break
+      fi
+    done
+    if (( indice == 0 )); then
+      just cv-hola --prefetch
+    fi
     # 1 · Con red: cada documento que un gate compila.
     just cv-pdf --prefetch
     just cv-tex-pdf --prefetch
@@ -413,6 +427,36 @@ cv-prefetch:
     verificar "CV ES/EN (cv-pdf)" just cv-pdf
     verificar "plantilla TeX (cv-tex-pdf)" just cv-tex-pdf
     verificar "corpus adversarial (CV-08)" env CV_TEX_SEGURIDAD=1 node --experimental-strip-types --test pruebas/cv-tex-seguridad.test.ts
+    # 3 · Marca de caché COMPLETA, con el digest que declara el lock. Los
+    #     workflows la comparan (cv-cache) y reparan una caché parcial en vez
+    #     de dejar que el gate falle. Solo se escribe tras verificar todo.
+    node -e 'const l=require("./content/cv/lock.json"); process.stdout.write(l.pdf.entorno.bundleDigest)' \
+      > .cache/tectonic/COMPLETO
+    echo "cv-prefetch: caché completa ($(cat .cache/tectonic/COMPLETO))"
+
+
+# ¿La caché de Tectonic está COMPLETA? Compara la marca que escribe cv-prefetch
+# con el digest del bundle que declara content/cv/lock.json.
+#
+# Es una PREGUNTA, no un gate del producto: exit 1 significa «hay que
+# prefetchear». Los workflows la usan en un `if` y después corren cv-prefetch.
+cv-cache:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    esperado="$(node -e 'const l=require("./content/cv/lock.json"); process.stdout.write(String(l.pdf?.entorno?.bundleDigest ?? ""))')"
+    if [[ -z "$esperado" ]]; then
+      echo "cv-cache: el lock no declara bundleDigest: ejecuta «just cv-lock»" >&2
+      exit 1
+    fi
+    actual=""
+    if [[ -f .cache/tectonic/COMPLETO ]]; then
+      actual="$(tr -d '[:space:]' < .cache/tectonic/COMPLETO)"
+    fi
+    if [[ "$actual" != "$esperado" ]]; then
+      echo "cv-cache: incompleta (marca «${actual:-ninguna}», lock «$esperado»): ejecuta «just cv-prefetch»" >&2
+      exit 1
+    fi
+    echo "cv-cache: completa ($esperado)"
 
 # Traduce ES→EN con el pipeline incremental (CV-15) o genera un borrador.
 #
