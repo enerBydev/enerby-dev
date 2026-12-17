@@ -20,7 +20,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { construirModelo, ErrorCVTex, revisarCobertura } from '../app/cv/modelo.ts'
+import { construirModelo, ErrorCVTex, revisarCobertura, revisarParidad } from '../app/cv/modelo.ts'
 import { generarTeX } from '../app/cv/tex.ts'
 import { esProyecto } from '../app/data/contrato-proyecto.ts'
 import { cargarCV } from '../app/data/cv-esquema.ts'
@@ -30,7 +30,7 @@ const leerJson = (ruta) => JSON.parse(readFileSync(join(RAIZ, ruta), 'utf8'))
 
 const USO = `uso: cv-tex.mjs --idioma <es|en> --salida <ruta.tex> [--check | --actualizar-golden]
 
-  --idioma             idioma del CV a generar (hoy solo «es»; «en» llega en CV-09)
+  --idioma             idioma del CV a generar: «es» o «en»
   --salida             ruta del .tex generado, relativa a la raíz del repo
   --check              compara con pruebas/fixtures/cv/<idioma>.tex
   --actualizar-golden  reescribe el golden con la salida actual
@@ -53,12 +53,6 @@ function ejecutar(valores) {
     throw new ErrorCVTex(
       'CV_TEX_IDIOMA_INVALIDO',
       `«${idioma}» no es un idioma del CV; usa «es» o «en»`,
-    )
-  }
-  if (idioma !== 'es') {
-    throw new ErrorCVTex(
-      'CV_TEX_IDIOMA_NO_SOPORTADO',
-      'el generador TeX de EN llega en CV-09; hoy solo existe la plantilla ES',
     )
   }
 
@@ -95,6 +89,16 @@ function ejecutar(valores) {
     process.exit(1)
   }
 
+  // La paridad también: un documento que no cuenta lo mismo que el otro idioma
+  // no se escribe, aunque el que se haya pedido esté bien formado.
+  const paridad = revisarParidad(carga.es, carga.en, proyectos)
+  if (paridad.length > 0) {
+    for (const problema of paridad) {
+      console.error(`cv-tex: ${problema.codigo} · ${problema.aspecto}: ${problema.mensaje}`)
+    }
+    process.exit(1)
+  }
+
   const modelo = construirModelo(cv, proyectos)
   const tex = generarTeX(modelo)
 
@@ -106,7 +110,7 @@ function ejecutar(valores) {
     .map(([clase, n]) => `${clase}=${n}`)
     .join(' ')
   console.log(
-    `cv-tex: ${valores.salida} · ${tex.split('\n').length - 1} líneas · cobertura ${resumen}`,
+    `cv-tex: ${valores.salida} · ${tex.split('\n').length - 1} líneas · cobertura ${resumen} · paridad ES/EN OK`,
   )
 
   if (!valores.check && !valores['actualizar-golden']) return

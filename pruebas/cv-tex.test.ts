@@ -19,7 +19,14 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { COBERTURA_CV, construirModelo, ErrorCVTex, revisarCobertura } from '../app/cv/modelo.ts'
+import {
+  COBERTURA_CV,
+  construirModelo,
+  ErrorCVTex,
+  revisarCobertura,
+  revisarParidad,
+  UBICACION_CV,
+} from '../app/cv/modelo.ts'
 import { revisarEstructura } from '../app/cv/plantilla.ts'
 import { generarTeX } from '../app/cv/tex.ts'
 import { ErrorTeX, LIMITE_DATO, LIMITE_PALABRA, LIMITE_URI, tex } from '../app/cv/tex-escape.ts'
@@ -35,6 +42,7 @@ const cvEs = leer('content/cv/es.json') as CV
 const cvEn = leer('content/cv/en.json') as CV
 const proyectos = leer('content/proyectos.json') as Proyecto[]
 const golden = readFileSync(new URL('pruebas/fixtures/cv/es.tex', raiz), 'utf8')
+const goldenEn = readFileSync(new URL('pruebas/fixtures/cv/en.tex', raiz), 'utf8')
 
 const texDe = (cv: CV): string => generarTeX(construirModelo(cv, proyectos))
 
@@ -79,6 +87,10 @@ describe('golden', () => {
     const mutado = clonar(cvEs)
     mutado.destacados = [mutado.destacados[1], mutado.destacados[0], ...mutado.destacados.slice(2)]
     assert.notEqual(texDe(mutado), golden)
+  })
+
+  it('el .tex EN generado es EXACTAMENTE pruebas/fixtures/cv/en.tex', () => {
+    assert.equal(texDe(cvEn), goldenEn)
   })
 })
 
@@ -149,10 +161,10 @@ describe('errores nombrados', () => {
     assert.ok(!existsSync(new URL(salida, raiz)), `se escribió ${salida} con un idioma inválido`)
   })
 
-  it('EN todavía no se genera: CV-09', () => {
-    const resultado = cli('--idioma', 'en', '--salida', 'build/cv-test/en.tex')
-    assert.notEqual(resultado.estado, 0)
-    assert.match(resultado.stderr, /CV_TEX_IDIOMA_NO_SOPORTADO/)
+  it('EN se genera con el mismo CLI y coincide con su golden', () => {
+    const resultado = cli('--idioma', 'en', '--salida', 'build/cv-test/en.tex', '--check')
+    assert.equal(resultado.estado, 0, resultado.stderr)
+    assert.equal(readFileSync(new URL('build/cv-test/en.tex', raiz), 'utf8'), goldenEn)
   })
 })
 
@@ -273,7 +285,7 @@ describe('plantilla visual (CV-07)', () => {
   })
 })
 
-describe('fixture EN (la plantilla, no CV-09)', () => {
+describe('documento EN (CV-09)', () => {
   it('usa babel english y pdflang en-US', () => {
     const tex = texDe(cvEn)
     assert.match(tex, /\\usepackage\[english\]\{babel\}/)
@@ -294,6 +306,89 @@ describe('fixture EN (la plantilla, no CV-09)', () => {
     assert.equal(texDe(cvEn), texDe(cvEn))
   })
 })
+
+describe('paridad ES/EN (CV-09)', () => {
+  it('los dos documentos pasan la paridad', () => {
+    assert.deepEqual(revisarParidad(cvEs, cvEn, proyectos), [])
+  })
+
+  it('mutación: quitar un destacado EN la pone roja', () => {
+    const mutado = clonar(cvEn)
+    mutado.destacados.pop()
+    const problemas = revisarParidad(cvEs, mutado, proyectos)
+    assert.ok(
+      problemas.some((p) => p.aspecto === 'destacados'),
+      problemas.map((p) => p.aspecto).join(', '),
+    )
+  })
+
+  it('mutación: quitar una viñeta EN la pone roja', () => {
+    const mutado = clonar(cvEn)
+    mutado.destacados[0].lineas.pop()
+    const problemas = revisarParidad(cvEs, mutado, proyectos)
+    assert.ok(problemas.some((p) => p.aspecto === 'destacados.lineas'))
+  })
+
+  it('mutación: poner un rótulo ES en EN la pone roja', () => {
+    const mutado = clonar(cvEn)
+    mutado.etiquetas.perfil = cvEs.etiquetas.perfil
+    const problemas = revisarParidad(cvEs, mutado, proyectos)
+    assert.ok(problemas.some((p) => p.aspecto === 'etiquetas.idioma'))
+  })
+
+  it('mutación: igualar la prosa EN a la ES la pone roja', () => {
+    const mutado = clonar(cvEn)
+    mutado.resumen = cvEs.resumen
+    const problemas = revisarParidad(cvEs, mutado, proyectos)
+    assert.ok(problemas.some((p) => p.aspecto === 'prosa'))
+  })
+
+  it('mutación: quitar una línea de habilidades EN la pone roja', () => {
+    const mutado = clonar(cvEn)
+    mutado.habilidades[0].lineas.pop()
+    const problemas = revisarParidad(cvEs, mutado, proyectos)
+    assert.ok(problemas.some((p) => p.aspecto === 'habilidades[0].lineas'))
+  })
+
+  it('mutación: una etiqueta menos en EN la pone roja', () => {
+    const mutado = clonar(cvEn) as unknown as { etiquetas: Record<string, unknown> }
+    delete mutado.etiquetas.cursos
+    const problemas = revisarParidad(cvEs, mutado as unknown as CV, proyectos)
+    assert.ok(problemas.some((p) => p.aspecto === 'etiquetas.claves'))
+  })
+})
+
+describe('ubicación y periodos (CV-09)', () => {
+  it('la cabecera usa la ubicación localizada de contacto, no perfil.ubicacion', () => {
+    assert.equal(construirModelo(cvEs, proyectos).contacto.ubicacion, UBICACION_CV.es)
+    assert.equal(construirModelo(cvEn, proyectos).contacto.ubicacion, UBICACION_CV.en)
+    assert.notEqual(UBICACION_CV.es, UBICACION_CV.en)
+    assert.ok(goldenEn.includes('Nuevo Laredo, Tamaulipas, Mexico |'))
+    assert.ok(!goldenEn.includes('Nuevo Laredo, Tamaulipas, México |'))
+  })
+
+  it('UBICACION_CV no diverge de contactoCV.ubicacion en app/data/cv.ts', () => {
+    // cv.ts no se puede importar desde Node (JSON sin atributo de importación),
+    // así que se lee el fuente: es la única forma de que la copia no se pudra.
+    const fuente = readFileSync(new URL('app/data/cv.ts', raiz), 'utf8')
+    const bloque = /ubicacion:\s*\{([\s\S]*?)\}\s*satisfies Record<CodigoIdioma, string>/.exec(
+      fuente,
+    )?.[1]
+    assert.ok(bloque, 'cv.ts no declara la ubicación por idioma')
+    for (const [idioma, valor] of Object.entries(UBICACION_CV)) {
+      assert.ok(
+        bloque.includes(`${idioma}: '${valor}'`),
+        `UBICACION_CV.${idioma} («${valor}») no está en cv.ts`,
+      )
+    }
+  })
+
+  it('los periodos son los del idioma: el EN no copia los del ES', () => {
+    for (const puesto of cvEn.experiencia) assert.ok(goldenEn.includes(puesto.periodo))
+    for (const puesto of cvEs.experiencia) assert.ok(!goldenEn.includes(puesto.periodo))
+  })
+})
+
 describe('marcado seguro (CV-08)', () => {
   it('la etiqueta tex conserva las partes literales crudas (raw, no cooked)', () => {
     // Si la etiqueta usara el valor cocinado, \n sería un salto y \s no existiría.

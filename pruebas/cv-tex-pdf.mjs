@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * El gate del PDF del CV: compila ES y un fixture EN, y mide lo que un .tex no
- * puede prometer por sí solo.
+ * El gate del PDF del CV: compila ES y EN, y mide lo que un .tex no puede
+ * prometer por sí solo.
  *
  *   node --experimental-strip-types pruebas/cv-tex-pdf.mjs             # --only-cached
  *   node --experimental-strip-types pruebas/cv-tex-pdf.mjs --prefetch  # llena la caché
@@ -422,9 +422,9 @@ function main() {
 
   const casos = [
     { nombre: 'ES', idioma: 'es', modelo: construirModelo(carga.es, proyectos) },
-    // El fixture EN compila la MISMA plantilla con babel english. El generador
-    // EN completo (CLI, paridad, golden) es CV-09 y aquí no se implementa.
-    { nombre: 'EN-fixture', idioma: 'en', modelo: construirModelo(carga.en, proyectos) },
+    // El mismo generador y la misma plantilla con babel english: desde CV-09 el
+    // documento EN es un documento completo, no un fixture.
+    { nombre: 'EN', idioma: 'en', modelo: construirModelo(carga.en, proyectos) },
   ]
 
   let texEs = ''
@@ -458,7 +458,7 @@ function main() {
     for (const f of fallos) console.log(`  ✗ ${f.split('\n')[0]}`)
     process.exit(1)
   }
-  console.log('cv-tex-pdf: OK · ES y EN-fixture compilan y pasan las comprobaciones disponibles')
+  console.log('cv-tex-pdf: OK · ES y EN compilan y pasan las comprobaciones disponibles')
   for (const n of notas) console.log(`  · ${n}`)
 }
 
