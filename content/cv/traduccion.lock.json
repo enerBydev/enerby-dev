@@ -1,0 +1,1288 @@
+{
+  "version": 1,
+  "entradas": {
+    "33abf1c7fed0b03c1508aaf6eed216f8046d58b62111a4268c976b3a9efd431b": {
+      "unidad": "es.titular",
+      "hashEs": "33abf1c7fed0b03c1508aaf6eed216f8046d58b62111a4268c976b3a9efd431b",
+      "hashEn": "9565d4e750312cee35066312b1303423a563147a0007a3d7b484a6c00d0fb874",
+      "proveedor": null,
+      "modelo": null,
+      "prompt": null
+    },
+    "5047455f1e312419ebba3e4b85e3d203a9dc674e78136df34cf056561b915ecb": {
+      "unidad": "es.resumen",
+      "hashEs": "5047455f1e312419ebba3e4b85e3d203a9dc674e78136df34cf056561b915ecb",
+      "hashEn": "1a3bf1582a90a3e51ab46c66ba96f1fa17f65565a1e88437c84277043ace2a44",
+      "proveedor": null,
+      "modelo": null,
+      "prompt": null
+    },
+    "e5ed58f49d06dce2eb663d797217325e459e2e903d495e083a8eefce3b7a180b": {
+      "unidad": "es.destacados",
+      "hashEs": "e5ed58f49d06dce2eb663d797217325e459e2e903d495e083a8eefce3b7a180b",
+      "hashEn": "9fa48fa6a21b60ca8dcedccf4a0bf77eb1c78412e7aa77c09fa0b818141053ee",
+      "proveedor": null,
+      "modelo": null,
+      "prompt": null
+    },
+    "d2697bcf0c910df11c2f7baf8ca70d161122cd171d692c9d27d0f1ab7e804397": {
+      "unidad": "es.experiencia",
+      "hashEs": "d2697bcf0c910df11c2f7baf8ca70d161122cd171d692c9d27d0f1ab7e804397",
+      "hashEn": "5efe90d8730da434f53ec852545e7848f39a2df51e3c5c6c35602829ebe6fec0",
+      "proveedor": null,
+      "modelo": null,
+      "prompt": null
+    },
+    "50e25aff34415057234b89258a1802319bd83ad17a1b575f2a532cece36ea502": {
+      "unidad": "es.habilidades",
+      "hashEs": "50e25aff34415057234b89258a1802319bd83ad17a1b575f2a532cece36ea502",
+      "hashEn": "1e084686d5e2f0ab5e85d7208c95d6dd7c1e1507f53a162e88d26d3c19964f89",
+      "proveedor": null,
+      "modelo": null,
+      "prompt": null
+    },
+    "e7ecb4363fc65368c2e30d276944fc1238cb702c3fcdfe66e386175151de7c7c": {
+      "unidad": "es.blandas",
+      "hashEs": "e7ecb4363fc65368c2e30d276944fc1238cb702c3fcdfe66e386175151de7c7c",
+      "hashEn": "25e3c283a9b6fd50dedfd0254bab9ee4c89017d89cc5d4a7015a435cbfb3d017",
+      "proveedor": null,
+      "modelo": null,
+      "prompt": null
+    },
+    "52fd084be95b4edfe49076af9df855417d5f11944791c7394091e7fb91474538": {
+      "unidad": "es.formacion",
+      "hashEs": "52fd084be95b4edfe49076af9df855417d5f11944791c7394091e7fb91474538",
+      "hashEn": "df7bb0c2e5277c024d823304ced38ea51b1b82aaff93293e55d7b88a31099871",
+      "proveedor": null,
+      "modelo": null,
+      "prompt": null
+    },
+    "1b9066227ede299fb2e8b83a33bd4dd867989ca26cac26bedeffc5c66a784627": {
+      "unidad": "es.idiomas",
+      "hashEs": "1b9066227ede299fb2e8b83a33bd4dd867989ca26cac26bedeffc5c66a784627",
+      "hashEn": "d3af2c807aa1848233491b3dd685a856db5fac75594966144b63760c0444462c",
+      "proveedor": null,
+      "modelo": null,
+      "prompt": null
+    },
+    "e85b1b14259a614d0581c6382ce2555775c406bfc6d8f870feab57b27ec0e7bc": {
+      "unidad": "es.adicional",
+      "hashEs": "e85b1b14259a614d0581c6382ce2555775c406bfc6d8f870feab57b27ec0e7bc",
+      "hashEn": "50692d775767232fe52608dbb0d2a743032918667fd031ed3e06769175c406ec",
+      "proveedor": null,
+      "modelo": null,
+      "prompt": null
+    },
+    "76f568ef46c795212816f662b78e78107e9307ffc7f9156598585eb879113783": {
+      "unidad": "es.etiquetas",
+      "hashEs": "76f568ef46c795212816f662b78e78107e9307ffc7f9156598585eb879113783",
+      "hashEn": "9310778f14bb3257d968424af1ce246ba8c2dbd305e591cd2cd5acf66d063374",
+      "proveedor": null,
+      "modelo": null,
+      "prompt": null
+    },
+    "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945": {
+      "unidad": "es.cursos",
+      "hashEs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "hashEn": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "proveedor": null,
+      "modelo": null,
+      "prompt": null
+    }
+  },
+  "pipeline": {
+    "version": 1,
+    "unidades": {
+      "adicional[].k::2279b9d9a00e8f0352536290d29ee5bba715fe74021e86575ba45537348f4cd8": {
+        "ruta": "adicional[].k",
+        "hashEs": "2279b9d9a00e8f0352536290d29ee5bba715fe74021e86575ba45537348f4cd8",
+        "hashEn": "d7fab17f6b9c5abf96ba695f945ad3c75abd5eb3188eca553fcca6c196c0b363",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "adicional[].k::68a1a19e69d61728a42ebe1ae91fdd063a732893ad8b144fdaaf50d446b5ba71": {
+        "ruta": "adicional[].k",
+        "hashEs": "68a1a19e69d61728a42ebe1ae91fdd063a732893ad8b144fdaaf50d446b5ba71",
+        "hashEn": "53e26441b3270efff753eb72c37d9198ce51b48500e570e76910c5d4071412e1",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "adicional[].k::e1e28ace45a5c9df830624c83539e566253b44dd5a647a50d1d2b9090cb51987": {
+        "ruta": "adicional[].k",
+        "hashEs": "e1e28ace45a5c9df830624c83539e566253b44dd5a647a50d1d2b9090cb51987",
+        "hashEn": "aac74b41da4bd819451a2127f71297f1fea1bb742d476bc171c65915e0134b35",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "adicional[].v::435c27c7163906ef9dc9384f60ed6f97449c35f757e9ef281215fa7fdeaa2f72": {
+        "ruta": "adicional[].v",
+        "hashEs": "435c27c7163906ef9dc9384f60ed6f97449c35f757e9ef281215fa7fdeaa2f72",
+        "hashEn": "a292004c6ee28c1c69e5067ecf1e4368b2f46c548e2476ceeaf53e8ca2b10f4c",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "adicional[].v::ed12b8d7116805f9233766fb7cbfe0276e3572454ab9a7d91638095d679a4adb": {
+        "ruta": "adicional[].v",
+        "hashEs": "ed12b8d7116805f9233766fb7cbfe0276e3572454ab9a7d91638095d679a4adb",
+        "hashEn": "d4ce3eee4527bc7f99ca47be95e1ac56ed88a15a12aca9b43286eb81a476a092",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "adicional[].v::f250345010246ca7394e55bce799523e8322bb074aae913a2846ceb690523df0": {
+        "ruta": "adicional[].v",
+        "hashEs": "f250345010246ca7394e55bce799523e8322bb074aae913a2846ceb690523df0",
+        "hashEn": "63be82bb4eedd2f20fcaeef3dafdd94ae5e29c9cd8f303bd7e0ba8074e409f35",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "blandas[]::0d5cb64629a606055383b859e0160cd29e71cde2514acd6224cdd1f884d65a55": {
+        "ruta": "blandas[]",
+        "hashEs": "0d5cb64629a606055383b859e0160cd29e71cde2514acd6224cdd1f884d65a55",
+        "hashEn": "d8349fdce8b17c4e1b792a74c6f59c12dc39454d860d44353ceb5ff3efe2c485",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "blandas[]::2605829ea2c70afd1b717f9e33ba9379c3002a634062f2cae040b96de4f1faa9": {
+        "ruta": "blandas[]",
+        "hashEs": "2605829ea2c70afd1b717f9e33ba9379c3002a634062f2cae040b96de4f1faa9",
+        "hashEn": "3aba63fbc289e7446a37c43c649ade613458e0411752a3f6eb47e1a51550a932",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "blandas[]::2e2f339f01c700ffb4d7fe24317e96718acc9b07314244f3af7eab7e2955edf0": {
+        "ruta": "blandas[]",
+        "hashEs": "2e2f339f01c700ffb4d7fe24317e96718acc9b07314244f3af7eab7e2955edf0",
+        "hashEn": "99b0c3931c03bd3ffc7182d84265b7556e8620fad78568a1600d3744b021d92b",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "blandas[]::44a746642b3a396fd0b8849d81fb0965c6325491c9f41d64a4831b6d5c4a9430": {
+        "ruta": "blandas[]",
+        "hashEs": "44a746642b3a396fd0b8849d81fb0965c6325491c9f41d64a4831b6d5c4a9430",
+        "hashEn": "c07adf90e47e0a0dc08bf0f6992a058a09dae434794a1612484f8a4da516ea28",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "blandas[]::65c30a65dec427579e404ed762b498f533c9a8f74b53d853e83b088b15c5f031": {
+        "ruta": "blandas[]",
+        "hashEs": "65c30a65dec427579e404ed762b498f533c9a8f74b53d853e83b088b15c5f031",
+        "hashEn": "8ea9acc80f66a4ec66f63ab4a90adf60a18165089a023ddc05d8a2053672ae35",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "blandas[]::73608bfea2f02245fe00f18047152410cebc729a60080b39e6ff050be0efe546": {
+        "ruta": "blandas[]",
+        "hashEs": "73608bfea2f02245fe00f18047152410cebc729a60080b39e6ff050be0efe546",
+        "hashEn": "8b8c7adadd94469ee3f53c3300f41bfc0dd2e34afb9fcf2b60195a548609aa28",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "blandas[]::a81347e5b7b3dcbeb2800278284dde1ba2e0ee353faf3426821c24feaa176ef2": {
+        "ruta": "blandas[]",
+        "hashEs": "a81347e5b7b3dcbeb2800278284dde1ba2e0ee353faf3426821c24feaa176ef2",
+        "hashEn": "57b2f64ffa5b7469aef5b64c02590c9ab7f0470777d85587504e27cf1d7bf06f",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "blandas[]::fae15493a264bf26fe08ae9f49f75af45f2b6f84655dfbe6bc9cf3e714ea188d": {
+        "ruta": "blandas[]",
+        "hashEs": "fae15493a264bf26fe08ae9f49f75af45f2b6f84655dfbe6bc9cf3e714ea188d",
+        "hashEn": "4463416e0d076431c3e8f410da8959189c56f64c5eda95052322f8f15338fe3c",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "destacados[].lineas[]::21cfe25bec5286603a8951e86ee2b9a1981e632fd51a84cb3940f365ab79ea3b": {
+        "ruta": "destacados[].lineas[]",
+        "hashEs": "21cfe25bec5286603a8951e86ee2b9a1981e632fd51a84cb3940f365ab79ea3b",
+        "hashEn": "0f4483eafcc0a9ed654f170439583ad50fb6cce2c7e4bd354729b3a472c78b22",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "destacados[].lineas[]::2521af812394230ce33e454552cdc9aa15a5b336fe54d53c73ba3160137b0eac": {
+        "ruta": "destacados[].lineas[]",
+        "hashEs": "2521af812394230ce33e454552cdc9aa15a5b336fe54d53c73ba3160137b0eac",
+        "hashEn": "942ccd0ef1f6e220876016d482daf05d28616b828d068d34b14be33e7e134f91",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "destacados[].lineas[]::4cf6860bc04900666fa83d6332027515c58e4caafacb52f1d540226f165a6003": {
+        "ruta": "destacados[].lineas[]",
+        "hashEs": "4cf6860bc04900666fa83d6332027515c58e4caafacb52f1d540226f165a6003",
+        "hashEn": "93f9e9b4fc7b6e56d82ad23d400da94e10c94a168ff2c7e814f3302f11ee00a8",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "destacados[].lineas[]::69a61c638ed219a74f1d1129c82e8e78fb3aa771ea753ac7dfd288f825f4be6d": {
+        "ruta": "destacados[].lineas[]",
+        "hashEs": "69a61c638ed219a74f1d1129c82e8e78fb3aa771ea753ac7dfd288f825f4be6d",
+        "hashEn": "a5966c3f1d3f953f231f86a2383b9c0afb41116d6437f59027b9426c963e5260",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "destacados[].lineas[]::a929e3c4ce581c7394b327b803f63cde9b9844d6ab422c6a3670cb22259e323f": {
+        "ruta": "destacados[].lineas[]",
+        "hashEs": "a929e3c4ce581c7394b327b803f63cde9b9844d6ab422c6a3670cb22259e323f",
+        "hashEn": "c33d5ac69ac74f2f2e23c9a9a923ba8088cfb6df04b8901d82ca1abf5993017f",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "destacados[].lineas[]::ba2852226d2304692aa7019f7901c5d26e7b98c4440faaf28aead3f7bdf9b688": {
+        "ruta": "destacados[].lineas[]",
+        "hashEs": "ba2852226d2304692aa7019f7901c5d26e7b98c4440faaf28aead3f7bdf9b688",
+        "hashEn": "7d8f67ab63379331b23c8c8a591cc52e6b9567f8433bbff2c3e4ef6045ff8e9f",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "destacados[].slug::9622d2fb69341bf390b3c33be86843579ce9261665b2b63ec448c5cab616e7de": {
+        "ruta": "destacados[].slug",
+        "hashEs": "9622d2fb69341bf390b3c33be86843579ce9261665b2b63ec448c5cab616e7de",
+        "hashEn": "70c5a02411d7d882ff743d8ccb7399b78a5a89d93319077e58aa26c6f638fa56",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "destacados[].slug::a5e45170c189d2c9bc8bdb81f0ce21bedbc5f4e9b789c1f66fa623b065920440": {
+        "ruta": "destacados[].slug",
+        "hashEs": "a5e45170c189d2c9bc8bdb81f0ce21bedbc5f4e9b789c1f66fa623b065920440",
+        "hashEn": "a674fe7882a205c5daa6b67d07b0b7a451736257bb24651203c9f9c9c6ad8edf",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "destacados[].slug::d685edc9ed32e2947e6b546a39fe25b5a3442ff75d5107327fcac8674916e2d9": {
+        "ruta": "destacados[].slug",
+        "hashEs": "d685edc9ed32e2947e6b546a39fe25b5a3442ff75d5107327fcac8674916e2d9",
+        "hashEn": "8955c09047f428b84bde3eee10f93676c563492234fb278d453c7a2a681d02b2",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.adicional::2cea0d03d21e63c4dcb1f86612bc17d3ac414b5b033a28af6dfb0f79b0da882a": {
+        "ruta": "etiquetas.adicional",
+        "hashEs": "2cea0d03d21e63c4dcb1f86612bc17d3ac414b5b033a28af6dfb0f79b0da882a",
+        "hashEn": "509281498140961ae405ce17547705c50d21d4451af1c5bdcb90584baeedac9b",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.blandas::c811042aae63edb2237abe7801188b7abb7ee7b0bac5f9a491b41fe4f7c3f01d": {
+        "ruta": "etiquetas.blandas",
+        "hashEs": "c811042aae63edb2237abe7801188b7abb7ee7b0bac5f9a491b41fe4f7c3f01d",
+        "hashEn": "de5cbf68cb4ce4259557628ad1693e2b7fd265d99477be5ba2cf2e30e707615e",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.categorias.software::9e98b43278127059008a420099e247e16f4fcc0b9a699e62faf07fd75fae7fe1": {
+        "ruta": "etiquetas.categorias.software",
+        "hashEs": "9e98b43278127059008a420099e247e16f4fcc0b9a699e62faf07fd75fae7fe1",
+        "hashEn": "1fda3556ad766725cb072cf3d32112c61491e48b8093d93f8c0fbdaa2bc47197",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.categorias.web::068ef4aa25dd558653f9a6345fd1ddd367e1bd47e57678cd5cd2034ea8a7dcf2": {
+        "ruta": "etiquetas.categorias.web",
+        "hashEs": "068ef4aa25dd558653f9a6345fd1ddd367e1bd47e57678cd5cd2034ea8a7dcf2",
+        "hashEn": "976dce45121ecf11404cb10c663c2ca7b1f3c16c6e3765a5e89e32240e1a9c1f",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.cursos::a773032bc477c25490fd23745b127afa3dc6ddfc313e724623066322213e5496": {
+        "ruta": "etiquetas.cursos",
+        "hashEs": "a773032bc477c25490fd23745b127afa3dc6ddfc313e724623066322213e5496",
+        "hashEn": "4ef348f3d0a165789bcd9cb429d4b4035bfd1f40d9328d53daf1ff61c1c8a8d3",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.descargar::e959d1ac82fbb9d92e0e64256b2928c4f13a3d6913383c8bbfa5bdcc5523a2f9": {
+        "ruta": "etiquetas.descargar",
+        "hashEs": "e959d1ac82fbb9d92e0e64256b2928c4f13a3d6913383c8bbfa5bdcc5523a2f9",
+        "hashEn": "006c6270201bf85a7d0563147146f69d17272838df2ac42451908132c78045e7",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.destacados::dbf9c32811c41f97dc1369dc10b38b7b7b4afcf84c20c28becca5003fa71d869": {
+        "ruta": "etiquetas.destacados",
+        "hashEs": "dbf9c32811c41f97dc1369dc10b38b7b7b4afcf84c20c28becca5003fa71d869",
+        "hashEn": "ca97c250166d1b491bb94411586915776c6afb1adc04d140a3ff0fd4b76b11c4",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.experiencia::bad8ccf2bf8253a68c8a73acaf5ed8e125526f4f9e8519bcb6e2c915e9d32be9": {
+        "ruta": "etiquetas.experiencia",
+        "hashEs": "bad8ccf2bf8253a68c8a73acaf5ed8e125526f4f9e8519bcb6e2c915e9d32be9",
+        "hashEn": "c5fd117e6a77ccd2bd2627f7f0181785e49c4a789c0f67b1778e44a189d683cd",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.formacion::7a3e8abee7623028417858b5f027ff8143cec5ee1ec744cf58fa7c32310499b6": {
+        "ruta": "etiquetas.formacion",
+        "hashEs": "7a3e8abee7623028417858b5f027ff8143cec5ee1ec744cf58fa7c32310499b6",
+        "hashEn": "35fdc089c7276bd83a7475c635324962befd316017dd0c53cc59c2cb6f0da382",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.habilidades::5c0a2c588b8570e9af35bcb5b18b987431491a060e7354d4a5d36e7f5d91ccf2": {
+        "ruta": "etiquetas.habilidades",
+        "hashEs": "5c0a2c588b8570e9af35bcb5b18b987431491a060e7354d4a5d36e7f5d91ccf2",
+        "hashEn": "d4a8576a9d778caa62823a360812cb196ef4c7cf91b348ac45acbe7ca0103bc2",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.idiomas::3e0b044e6758f9a83bc8410db7867fa6cacff6c7063293fb2b609a2136058bb3": {
+        "ruta": "etiquetas.idiomas",
+        "hashEs": "3e0b044e6758f9a83bc8410db7867fa6cacff6c7063293fb2b609a2136058bb3",
+        "hashEn": "04d1cb814ed10d28ca29ce130751356f88642cffef89c4d18fe3fecdb12a28e8",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.nombresVolver./::df49f1c1e054a55b93555e31cf736c2ebf99cdd7446564ea9bcd82f18c32af82": {
+        "ruta": "etiquetas.nombresVolver./",
+        "hashEs": "df49f1c1e054a55b93555e31cf736c2ebf99cdd7446564ea9bcd82f18c32af82",
+        "hashEn": "198d3655766f73d9ac1faabd3f336be8b8382c13d1dddfda3a2cad83c3d52e6c",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.nombresVolver./contratame::43508ab8d89c6f9c935faf9fa7c8379bd6606f0720296e39ccfb980341163fa0": {
+        "ruta": "etiquetas.nombresVolver./contratame",
+        "hashEs": "43508ab8d89c6f9c935faf9fa7c8379bd6606f0720296e39ccfb980341163fa0",
+        "hashEn": "80a3626e264e0ff2e8ba00744575fae450decaab11a8224806a7304a29aed3f4",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.nombresVolver./portafolio::b9a134ad0dbd1e3e890fdca2cbee89981852d114918f12a5fb47449a7ca33ad6": {
+        "ruta": "etiquetas.nombresVolver./portafolio",
+        "hashEs": "b9a134ad0dbd1e3e890fdca2cbee89981852d114918f12a5fb47449a7ca33ad6",
+        "hashEn": "813b4d5510f836eca190500397f735e95f93c526f08123bc1a5bc3b361e83026",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.nombresVolver./recursos::8128ff432e2f40b040bc3e3986efdde11de81029fba84c577b59a67b048bc7ba": {
+        "ruta": "etiquetas.nombresVolver./recursos",
+        "hashEs": "8128ff432e2f40b040bc3e3986efdde11de81029fba84c577b59a67b048bc7ba",
+        "hashEn": "f228daa77b233fb68e5626680f79b17074f28229cd60851ccf9832fc13e4a412",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.nombresVolver./servicios::03fd4f6ae760289a29e4f8e582d92840521981ad1a73af13ece1f7c880728146": {
+        "ruta": "etiquetas.nombresVolver./servicios",
+        "hashEs": "03fd4f6ae760289a29e4f8e582d92840521981ad1a73af13ece1f7c880728146",
+        "hashEn": "b762b288c6b30fa8fa865c4fe5050fc2c4900b9f1407a790c7d3c75e7633ebd0",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.nombresVolver.cv::470c43e23fbf4fd6f3620648d66ee8d42ee5b45318dd6b1c996ca631a25a4dd3": {
+        "ruta": "etiquetas.nombresVolver.cv",
+        "hashEs": "470c43e23fbf4fd6f3620648d66ee8d42ee5b45318dd6b1c996ca631a25a4dd3",
+        "hashEn": "3c079dc21ac9b9147ee64afbe58891ae265ea9dde1c8a5692bf31b9900f80b01",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.nombresVolver.proyecto::1d92c78b91340d128769c29b96a1b46d4925522e354ac4453b74e8ba0654e312": {
+        "ruta": "etiquetas.nombresVolver.proyecto",
+        "hashEs": "1d92c78b91340d128769c29b96a1b46d4925522e354ac4453b74e8ba0654e312",
+        "hashEn": "b400501ebe6b96e7d7e402325980c1b223b2071aaded24e2692344c86de56093",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.otroIdioma::8294838a37f89000c5f6784d2b9b35dea14919b498d87dc092d4a5847d71e43a": {
+        "ruta": "etiquetas.otroIdioma",
+        "hashEs": "8294838a37f89000c5f6784d2b9b35dea14919b498d87dc092d4a5847d71e43a",
+        "hashEn": "9cc57f68fa731739bd108e7aee6d2c615a29fd2a878f56584ffc6603bbade75c",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.otroIdiomaRuta::8d1075157d60c9d92bc27ccf5cf5b7f5022f0102bc21b141feedfb36a1d33c75": {
+        "ruta": "etiquetas.otroIdiomaRuta",
+        "hashEs": "8d1075157d60c9d92bc27ccf5cf5b7f5022f0102bc21b141feedfb36a1d33c75",
+        "hashEn": "7ae8d01501935cb7d2e460e1f91e65656829ed3efd8d3ac21651c6b18d700eeb",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.perfil::cb18dd14a46dca0894bba8482ab3ee1ced705f35835fd22cf993a586e20e78ac": {
+        "ruta": "etiquetas.perfil",
+        "hashEs": "cb18dd14a46dca0894bba8482ab3ee1ced705f35835fd22cf993a586e20e78ac",
+        "hashEn": "8a29b73c7bce42aeb223dd4d40dae6b0f397df0586761167d71e9c5b3845b134",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.stack::4615a32033532a6ef2f361160dade81adc2134620ae9c5542e040c075c4d4e74": {
+        "ruta": "etiquetas.stack",
+        "hashEs": "4615a32033532a6ef2f361160dade81adc2134620ae9c5542e040c075c4d4e74",
+        "hashEn": "6bd14618528e8a168078b56cef283209eb735b7c685cd4a894fa870349507113",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.verboVolver::6acd7849b0e4188a00cd5ea85d02bf981ce84e436032232c1efcd3938c64da96": {
+        "ruta": "etiquetas.verboVolver",
+        "hashEs": "6acd7849b0e4188a00cd5ea85d02bf981ce84e436032232c1efcd3938c64da96",
+        "hashEn": "8cefef8c0af7a727db8a0808371e0d665f8695eda50d3b4ee8cf4f36cd7415da",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "etiquetas.volver::105805715dc375b9b3b793f2b1c8f69013ca18b2a97b085a1f0ae136451eed77": {
+        "ruta": "etiquetas.volver",
+        "hashEs": "105805715dc375b9b3b793f2b1c8f69013ca18b2a97b085a1f0ae136451eed77",
+        "hashEn": "a5037a734247cf77cfc1be384c8979f70f357014d51d8b2a9a6cdcf206da91f5",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].lugar::1155bd16a35429b5739dae73aecbf72e716151c929238c43e348961c58672fd5": {
+        "ruta": "experiencia[].lugar",
+        "hashEs": "1155bd16a35429b5739dae73aecbf72e716151c929238c43e348961c58672fd5",
+        "hashEn": "0ccbe969ab963a679d80209316684488171839ee379a22af7bd471157f06663b",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].lugar::6409bb1fc3877566a5d1d9b2fcf1cd9e59df663620761d572e343ba2eee97322": {
+        "ruta": "experiencia[].lugar",
+        "hashEs": "6409bb1fc3877566a5d1d9b2fcf1cd9e59df663620761d572e343ba2eee97322",
+        "hashEn": "cee162b5500cd23c25e865675748e4e0b66656ac61f67e79d96558a1d2809da0",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].org::5df7b39fe78dc232643738efdcea93281b50ad1b6479b1951c4a61269ba249a5": {
+        "ruta": "experiencia[].org",
+        "hashEs": "5df7b39fe78dc232643738efdcea93281b50ad1b6479b1951c4a61269ba249a5",
+        "hashEn": "ca36f81bc09b0f5a012c92964d00419b7baa6dcaebc173033d0cde19695a1269",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].org::63c8c94d1d125860c95e4d83d6a24b40daf2a304682098ee84e1e034d09843ca": {
+        "ruta": "experiencia[].org",
+        "hashEs": "63c8c94d1d125860c95e4d83d6a24b40daf2a304682098ee84e1e034d09843ca",
+        "hashEn": "c79adac000ae2b30fa496f53dc220280c0e4e6cea96137975e1f4fed24ca4e08",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].org::863a325d4ac513b9f514b4272f88d4a513c3a7b36f12764f12061572f5a50cfd": {
+        "ruta": "experiencia[].org",
+        "hashEs": "863a325d4ac513b9f514b4272f88d4a513c3a7b36f12764f12061572f5a50cfd",
+        "hashEn": "eac5cb3e717a3ba489d59bc3061a23e1dc790f546b2481319c89cc715a53894d",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].org::be5473e147986f2ffc429e10e7921ab55bdff19608e12a38ba0737ea576b19c5": {
+        "ruta": "experiencia[].org",
+        "hashEs": "be5473e147986f2ffc429e10e7921ab55bdff19608e12a38ba0737ea576b19c5",
+        "hashEn": "2599529e408baa04f3b3d2d610fcddb47b3cfba4ffbbc4eef0f94d7107812711",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].org::c0d89efedc7976aea3540a06a1714a83e2a77bd333cad04563f95db0b91cc193": {
+        "ruta": "experiencia[].org",
+        "hashEs": "c0d89efedc7976aea3540a06a1714a83e2a77bd333cad04563f95db0b91cc193",
+        "hashEn": "981d598e5db4e9e464dedede48d489ef36dd3c34e4e77bb234033673d2275dde",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].org::c76b7844ad3b3c7dd75fb838be7987e6d99b1f65c05ec62c78b42d282f3c07bb": {
+        "ruta": "experiencia[].org",
+        "hashEs": "c76b7844ad3b3c7dd75fb838be7987e6d99b1f65c05ec62c78b42d282f3c07bb",
+        "hashEn": "210bf225de54d6d413dc4f50ba3e7f022cf839e65a2a6f0280a3cb01d5f9807a",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].periodo::15d502ee5e81fa10e2c09ad4f3357e49e4ab069425333716fe657e53889fc861": {
+        "ruta": "experiencia[].periodo",
+        "hashEs": "15d502ee5e81fa10e2c09ad4f3357e49e4ab069425333716fe657e53889fc861",
+        "hashEn": "4d06b78b7ea173fd5b2303fe39ae136a944dac72b42230849cc8a4bd36d8629b",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].periodo::27d838ea1f350c07ef1500e8c3b004b81a482d9640c4b1b6e147f8f7ae376cea": {
+        "ruta": "experiencia[].periodo",
+        "hashEs": "27d838ea1f350c07ef1500e8c3b004b81a482d9640c4b1b6e147f8f7ae376cea",
+        "hashEn": "88208ace35bde62858c7abfc4bcd03a2cd8a5d7d06db740e5c0035da61130901",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].periodo::70e104c5fc1d783a968d55f79901bf64b330f40defd6e0fc62f5f80bf73ae49c": {
+        "ruta": "experiencia[].periodo",
+        "hashEs": "70e104c5fc1d783a968d55f79901bf64b330f40defd6e0fc62f5f80bf73ae49c",
+        "hashEn": "25d57e2b2d76b37462a0a13e56f6fbda3ddbf4dafc5adbb38c3397b2ce7dd421",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].periodo::95becc74dc534e7a8ba51e127421fe4345d9dc63fab453d9f2d88a42c2a634ed": {
+        "ruta": "experiencia[].periodo",
+        "hashEs": "95becc74dc534e7a8ba51e127421fe4345d9dc63fab453d9f2d88a42c2a634ed",
+        "hashEn": "a00f56ecb742288cc72496a3ab4154ef8fa7ce6436afd41b4e4da0f6a09e48c7",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].periodo::96733d8b05d424bac0f9b22d8c04bf5256b9bb2498798fcfd77a9fd8b31ed343": {
+        "ruta": "experiencia[].periodo",
+        "hashEs": "96733d8b05d424bac0f9b22d8c04bf5256b9bb2498798fcfd77a9fd8b31ed343",
+        "hashEn": "09fb949dd6110dd5f8a98d2a7c1aea52d03b725601338e6b548597e3b36bf00a",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].periodo::c5462c48daeef2c4dfbbe4b75f7f0a08d33b239368d3b9180787f12047d23bcf": {
+        "ruta": "experiencia[].periodo",
+        "hashEs": "c5462c48daeef2c4dfbbe4b75f7f0a08d33b239368d3b9180787f12047d23bcf",
+        "hashEn": "1c25c90f35690d7fc72257463fcc16c28c33257dcbdb41de15d2da13020dd0c9",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::058739a752bf8ed13c0a2cecbe7f1a49427721372ea15e31317b9fa85e1edbe8": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "058739a752bf8ed13c0a2cecbe7f1a49427721372ea15e31317b9fa85e1edbe8",
+        "hashEn": "5d1015e8674c8e171d42ec95ca9301d556f17924c1d0dbcac711b505872f8a8b",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::0a4c7958faa2a79c2a5ebe9cd813b3f108a53096bd6723367342f8b90aca9261": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "0a4c7958faa2a79c2a5ebe9cd813b3f108a53096bd6723367342f8b90aca9261",
+        "hashEn": "315a7ca06b4b598ad582db1af23af74508382265504f99520271bd4616d5cdc3",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::10dd208e328e30245d7a3dacbe036ce1294feefd9f7f1eee5f8887ac5652b29f": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "10dd208e328e30245d7a3dacbe036ce1294feefd9f7f1eee5f8887ac5652b29f",
+        "hashEn": "42de8ebf67dcb7a9f8e79c06b13d05dfdeed4bcc72d02cedfa584435f57cfeff",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::2384ff713d135b187d550f98c1a488a05fbce443ad97fa64569b66826b150388": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "2384ff713d135b187d550f98c1a488a05fbce443ad97fa64569b66826b150388",
+        "hashEn": "ac78ccec370cf05e3a2d8ee2c6c072116ea655136339b1cbbc5429414625186f",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::2741b8d92ac578b5e6e206fb14e59a0347cd094cc89d835675523305834e8a2a": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "2741b8d92ac578b5e6e206fb14e59a0347cd094cc89d835675523305834e8a2a",
+        "hashEn": "0348552f14aba88a1524c293b9466d62b2058a5c2d092f84adfb60b6d71fd0e5",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::38e61253340f0c422ca9c65820cd51aca9fcf8b366581936f1dde7ae8ed81046": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "38e61253340f0c422ca9c65820cd51aca9fcf8b366581936f1dde7ae8ed81046",
+        "hashEn": "30566c9d557d7d679a0a6f1be9f9d16d1deeefab0350971be5f01ac3124d426e",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::411b0e162aed131fc4dfcefea0e03578acf2e51582a84932ac4dd36c991b4739": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "411b0e162aed131fc4dfcefea0e03578acf2e51582a84932ac4dd36c991b4739",
+        "hashEn": "f2a74fce76fbeab8edf19f8e6bd536455e54ab6eb421c82fd00ca62aafc7d073",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::6961f4890699e16db30c79d03261e854d01d4eae96d0b976d9b42dbb4270e707": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "6961f4890699e16db30c79d03261e854d01d4eae96d0b976d9b42dbb4270e707",
+        "hashEn": "6a0fe028b7f4cbe69955a1e1a6108d39a6a3d574b31cad2bc1e5fae2fc6a14a9",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::6d7fdc77d1b04daea22c9d267ea79d1d5a6829c49969e1e60b12665feab0ba28": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "6d7fdc77d1b04daea22c9d267ea79d1d5a6829c49969e1e60b12665feab0ba28",
+        "hashEn": "eddb34f683a64a997cd8c00aeaaa19a6e3f1409878ec841bff59f4d94759a63b",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::7cb2172206b5572216595a429300e98591c7e11691685d654c00c15d1f3afd54": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "7cb2172206b5572216595a429300e98591c7e11691685d654c00c15d1f3afd54",
+        "hashEn": "b2b8eb8a1e6ff3cdb6fb87513c43b997a5cc5a7de2ec564f8af82995c985343d",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::82526bd6154431d81dfbb8bf45b8f7eca66ff69e3897cc28a417d9400f0a9c57": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "82526bd6154431d81dfbb8bf45b8f7eca66ff69e3897cc28a417d9400f0a9c57",
+        "hashEn": "f41d42d217b8ca3b4d20c3706535b5dfb3ebaa0b793f6c17601ce78317f9d586",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::8386157d8c71742bfcca7a9e287522a1740b5736ec9542ab4b4db11846c4db7d": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "8386157d8c71742bfcca7a9e287522a1740b5736ec9542ab4b4db11846c4db7d",
+        "hashEn": "fd8bcf8b04f8194574d4d5830b6ff465b44b175a20d4da339986ca98893da289",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::8b106c35eecece78a8da3b8935af37c8c71ee6af81087b76e2f13685ecfb9bde": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "8b106c35eecece78a8da3b8935af37c8c71ee6af81087b76e2f13685ecfb9bde",
+        "hashEn": "9c3be817d7aef5d2f28bb2cf1e3524796dafa8e9c6d51bac05c29bb246ea4dba",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::8d0e2477919d610f5fc577367c8c3fe4cf08e2cbee918025b460b36795f22182": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "8d0e2477919d610f5fc577367c8c3fe4cf08e2cbee918025b460b36795f22182",
+        "hashEn": "30aeb45686c6c7bcc1e28fe73a40b81f9f1944d22c1b4ac0147e54e510715c48",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::d06b61bffc20b91ebe06cbc95f25b1eced307354f3565664022a660c6ccb02ce": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "d06b61bffc20b91ebe06cbc95f25b1eced307354f3565664022a660c6ccb02ce",
+        "hashEn": "338055b36e464b57d6bc64996102da67066e8e68a4b88aabd625161001c895c3",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::d9de95533bd602737d125607f59b35578b53120b5a46af4e450b86f406f0055b": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "d9de95533bd602737d125607f59b35578b53120b5a46af4e450b86f406f0055b",
+        "hashEn": "ef205f111dd185bcf91145b33421f9133fa7081236aa0fb9187dbce845426e70",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::e4e7c0f152194e6b74f98dd9f6ac42e0b7438458a2c91ae98e9a2f43985f8d26": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "e4e7c0f152194e6b74f98dd9f6ac42e0b7438458a2c91ae98e9a2f43985f8d26",
+        "hashEn": "f4580ec5ebc65d735ea8f4edf547ea1a0f2401aa410fb0ea435f2fa0c557453c",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].puntos[]::f84ea9b0bfc1a12203b737377bfaeecf81d72b4469384deb751546bfa38e3444": {
+        "ruta": "experiencia[].puntos[]",
+        "hashEs": "f84ea9b0bfc1a12203b737377bfaeecf81d72b4469384deb751546bfa38e3444",
+        "hashEn": "2ac163166b113b28e91f43cbd5d08964644bf07f70a587880048f00bc534fac3",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].rol::3274a959e23621a71b00379a91b485a4571bc7b3c6de9a1ceb92d712558b98c9": {
+        "ruta": "experiencia[].rol",
+        "hashEs": "3274a959e23621a71b00379a91b485a4571bc7b3c6de9a1ceb92d712558b98c9",
+        "hashEn": "9e672c53894d221be164cdd0dbdee2890cbaedd1d5a0e365ce7e394b86be27e6",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].rol::412fea4fed249f984d9bf2bc3b23cb82b71d57c5114662bc17928afd0870662e": {
+        "ruta": "experiencia[].rol",
+        "hashEs": "412fea4fed249f984d9bf2bc3b23cb82b71d57c5114662bc17928afd0870662e",
+        "hashEn": "ca549cc203dbf0e0210dc87146cec8f00850dfb89ff70f8187acab3bcf094d50",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].rol::68afc86fe170b2ba53048f50548dcc94fea03aa6f28459a7940809856e77bcd0": {
+        "ruta": "experiencia[].rol",
+        "hashEs": "68afc86fe170b2ba53048f50548dcc94fea03aa6f28459a7940809856e77bcd0",
+        "hashEn": "eceb27869ce512edf933858b6bf6bbc638ce464cb5e86c5fe298f6efcfd468c8",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].rol::70c904b502de9f8087bf2ddc4c65a684d01670814faeaedba7ba4813ddf6d5d2": {
+        "ruta": "experiencia[].rol",
+        "hashEs": "70c904b502de9f8087bf2ddc4c65a684d01670814faeaedba7ba4813ddf6d5d2",
+        "hashEn": "3c7f3c3c75ba082f512c2c7d37938dc98cfec2d06f134f5677af61b060438e99",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].rol::c8a6b2e8979295ccfcddcc98c994d153eb6de39ada6fabd4f82c5af3f7ecaae9": {
+        "ruta": "experiencia[].rol",
+        "hashEs": "c8a6b2e8979295ccfcddcc98c994d153eb6de39ada6fabd4f82c5af3f7ecaae9",
+        "hashEn": "73677d361cfc469b0003f40255253a59af38afc2dc8eeb99440c0a21c02550bf",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].rol::d42aaf2ccb4d8ff1b8c3b79676c2444594da59c1bbedf4d73f518827130f6b3f": {
+        "ruta": "experiencia[].rol",
+        "hashEs": "d42aaf2ccb4d8ff1b8c3b79676c2444594da59c1bbedf4d73f518827130f6b3f",
+        "hashEn": "3dd982788c15947fcaed535b1f8233f881892befb6d2daa45a4b14f742eef4f2",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "experiencia[].tecnologias::6666eefe6643b62abb61802de81c1aebde668f8a18ef1ac76e605732a07a7330": {
+        "ruta": "experiencia[].tecnologias",
+        "hashEs": "6666eefe6643b62abb61802de81c1aebde668f8a18ef1ac76e605732a07a7330",
+        "hashEn": "fa3f143ed4dc99009549cedd4a37f739c1e88cd44602cb12bb25606001e793d3",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "formacion[].centro::7d0573de62e0e0caa2ffe1c89880177b120ec7961f4f7785957e77a5312751e1": {
+        "ruta": "formacion[].centro",
+        "hashEs": "7d0573de62e0e0caa2ffe1c89880177b120ec7961f4f7785957e77a5312751e1",
+        "hashEn": "1e5ff7f9bec62c2a71d8bbcd818c4db5c34079e2b8563e0ca0b1f41cabc80317",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "formacion[].centro::a49cc83a4eeb520fea9c1f8748b10876eea7934a0c2acbf587dbd22a15f02161": {
+        "ruta": "formacion[].centro",
+        "hashEs": "a49cc83a4eeb520fea9c1f8748b10876eea7934a0c2acbf587dbd22a15f02161",
+        "hashEn": "e78a9f8056aea7911b4a127842443a3e5e88f1920c77bd46534fdea53b513f99",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "formacion[].centro::efe26f4b336f51847070db499c98ca7b9edd7fb493b3c71fb00bd4c34c8a34b1": {
+        "ruta": "formacion[].centro",
+        "hashEs": "efe26f4b336f51847070db499c98ca7b9edd7fb493b3c71fb00bd4c34c8a34b1",
+        "hashEn": "5a4e91dfa8025387b43e859367e536f9c85c49809da724e606c5e39c6ba827fe",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "formacion[].nota::175d3d49e12f0cc51eb568e48f23e5da906fe5621414881947a7de60198f68e7": {
+        "ruta": "formacion[].nota",
+        "hashEs": "175d3d49e12f0cc51eb568e48f23e5da906fe5621414881947a7de60198f68e7",
+        "hashEn": "b152ead9fd714ac9c4ea24fbe289dfcf848242ef5b6d3da7321129dadb04b37c",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "formacion[].nota::77450b06c4f11add866c81a2078fa2a2fbc0987c289896465a12ddf9923396f1": {
+        "ruta": "formacion[].nota",
+        "hashEs": "77450b06c4f11add866c81a2078fa2a2fbc0987c289896465a12ddf9923396f1",
+        "hashEn": "7470a66113ea9f94d3e8214e74830309fea6d867fa5d1cb8ce939c109ff04b5e",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "formacion[].nota::c8fd6d659316d40c73063fae7bf736cb29b5c089f0fd67e8179004749e65d8ea": {
+        "ruta": "formacion[].nota",
+        "hashEs": "c8fd6d659316d40c73063fae7bf736cb29b5c089f0fd67e8179004749e65d8ea",
+        "hashEn": "727dcfb52c7e7b2ee601da1339489e4c7f1f7bb4b581e74446eaa6ea09bf52e8",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "formacion[].periodo::67aadb4cf31dc99b8ee8a4df25d0f96310a8a4391fd863d1f6cbd2ea85877c18": {
+        "ruta": "formacion[].periodo",
+        "hashEs": "67aadb4cf31dc99b8ee8a4df25d0f96310a8a4391fd863d1f6cbd2ea85877c18",
+        "hashEn": "6b70a12e813d9a91cceb14798321fcd7bc3efc0f149535b65500f1c87c75331a",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "formacion[].periodo::94169851e1d16fb2a5fb71104889724be80c307d9d611ea9061bbc27dbdecef3": {
+        "ruta": "formacion[].periodo",
+        "hashEs": "94169851e1d16fb2a5fb71104889724be80c307d9d611ea9061bbc27dbdecef3",
+        "hashEn": "1f6af3e79c11426e91fe4072d27c62558b06484e13ec516b4b428da1ca9a562f",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "formacion[].periodo::da94e6c7f32ab93cc2821f392e35c42166d50d8206558432cf4953c2973af3ab": {
+        "ruta": "formacion[].periodo",
+        "hashEs": "da94e6c7f32ab93cc2821f392e35c42166d50d8206558432cf4953c2973af3ab",
+        "hashEn": "99cc456bb219c8c4ba2ba363ca9cba2f2fb142d57e80d18878b6cee1e62d2638",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "formacion[].titulo::22cbf9525e270871a0339cb0a42e8b6a22381fc9a2b94eeb9c9ffe558aac1ae6": {
+        "ruta": "formacion[].titulo",
+        "hashEs": "22cbf9525e270871a0339cb0a42e8b6a22381fc9a2b94eeb9c9ffe558aac1ae6",
+        "hashEn": "8469adce8ba70c0220f3326eac33769adb5a9b62c87f621eed4a08af76fa9538",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "formacion[].titulo::b6335845d59fcb3acb1f6b38347f82f11d0c0b9d8464022ca307244e4bac53a9": {
+        "ruta": "formacion[].titulo",
+        "hashEs": "b6335845d59fcb3acb1f6b38347f82f11d0c0b9d8464022ca307244e4bac53a9",
+        "hashEn": "87055574c06aa95ea24e56a5e1b83105c1cb8a4ef3aa0e5e3e584697023d873b",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "formacion[].titulo::d4fcf611e6872e6981dcdd9b8311c7a8964485f73e7cfc1ce8af36d537fca3e0": {
+        "ruta": "formacion[].titulo",
+        "hashEs": "d4fcf611e6872e6981dcdd9b8311c7a8964485f73e7cfc1ce8af36d537fca3e0",
+        "hashEn": "31dbe3ffdd16ef08c83fc5b04fed9cc59184505fea00feffd5384a6e1ab0070a",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].lineas[]::1e350d771c5f3d0e7a3ca6c2c5a214e4c1c6df0c963860cbaaba70d3d85fb00f": {
+        "ruta": "habilidades[].lineas[]",
+        "hashEs": "1e350d771c5f3d0e7a3ca6c2c5a214e4c1c6df0c963860cbaaba70d3d85fb00f",
+        "hashEn": "ff7bcfcbcad1abed177fe891eac209b360479d2d2e25d01b91f66fd3717a0f54",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].lineas[]::27be20113805f12d05b0284cafd9715b5176ed22254c11dbc820033111a8a4fd": {
+        "ruta": "habilidades[].lineas[]",
+        "hashEs": "27be20113805f12d05b0284cafd9715b5176ed22254c11dbc820033111a8a4fd",
+        "hashEn": "a69f7e80fa9b5524689cdc3579ed8048dddc080186ef28042de8b9d44157ccef",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].lineas[]::590a8b6fb4366f8f6311ea1b87f34ce834f4f861c8dc476a5f08da750651d2b0": {
+        "ruta": "habilidades[].lineas[]",
+        "hashEs": "590a8b6fb4366f8f6311ea1b87f34ce834f4f861c8dc476a5f08da750651d2b0",
+        "hashEn": "3c81378aa8e6d610160b5985690f2426f64461af36da7780bbb12f674c2b8a00",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].lineas[]::79f0aba2e2907d4975190860d07bac31d65bccb441dd7d7b728561bfa65136c7": {
+        "ruta": "habilidades[].lineas[]",
+        "hashEs": "79f0aba2e2907d4975190860d07bac31d65bccb441dd7d7b728561bfa65136c7",
+        "hashEn": "ebe5a305bde3909080d1fc5174f5b9435430e2123ec8709402ddd49d630f4e73",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].lineas[]::7c55482e1775b4da9888d29ff94facf8dfd628d65d5294716d30bb97db02f731": {
+        "ruta": "habilidades[].lineas[]",
+        "hashEs": "7c55482e1775b4da9888d29ff94facf8dfd628d65d5294716d30bb97db02f731",
+        "hashEn": "e161c51e9f86d67c8da26b4d9138d79ba84087303c9f67c0758c3fcfbe639291",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].lineas[]::84d510eb27cab7e738ac1ee8d46b27e8bd84aa0e0619c75a289bd2799399065d": {
+        "ruta": "habilidades[].lineas[]",
+        "hashEs": "84d510eb27cab7e738ac1ee8d46b27e8bd84aa0e0619c75a289bd2799399065d",
+        "hashEn": "8ef6532bf0052e04cb7ffbf15e75f13453cf3f526181b14b1af904dac3115267",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].lineas[]::87706bad47b660da484536db1f2d5414ec27bbe2f7059a252b6930a633b3a64c": {
+        "ruta": "habilidades[].lineas[]",
+        "hashEs": "87706bad47b660da484536db1f2d5414ec27bbe2f7059a252b6930a633b3a64c",
+        "hashEn": "bf1d3a8fd917ae151d3ca08add297ac4a7fa4b07d144ce957440398c204660b0",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].lineas[]::b3056add5ae4e850bd501ba6258697f12ef23aa7d32f060fe4ac7fcb56b8d41e": {
+        "ruta": "habilidades[].lineas[]",
+        "hashEs": "b3056add5ae4e850bd501ba6258697f12ef23aa7d32f060fe4ac7fcb56b8d41e",
+        "hashEn": "481c395b139120e94ccf6cfaa2c8719ce5bca7d016aa1b5c5230dabd80b11a0c",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].lineas[]::be0a82fdbf1173212bc424c482766fe39fdb89e1632aea2ae99c063ccbef7421": {
+        "ruta": "habilidades[].lineas[]",
+        "hashEs": "be0a82fdbf1173212bc424c482766fe39fdb89e1632aea2ae99c063ccbef7421",
+        "hashEn": "9429fe46379e8eac59c41fcbee873aaa4771ef25fdc942c86a160b7dc2c667c4",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].lineas[]::c5560ab5198d230aeb58f0940a9a6e5d349420c39e2222672093caf5e49b908e": {
+        "ruta": "habilidades[].lineas[]",
+        "hashEs": "c5560ab5198d230aeb58f0940a9a6e5d349420c39e2222672093caf5e49b908e",
+        "hashEn": "37b35e0f979e5240ab6e766e590af25c21c455cd7dad71aef3188a232abdd638",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].lineas[]::e9de8653985fccc0b9b85edd30e661d72f5352a739a5ae7b76877b646c4d6fcd": {
+        "ruta": "habilidades[].lineas[]",
+        "hashEs": "e9de8653985fccc0b9b85edd30e661d72f5352a739a5ae7b76877b646c4d6fcd",
+        "hashEn": "7cf850c496c593a69e842138f01828e23f9775551857619500129ad59ec5514d",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].lineas[]::ea92a5da67cad51645bb04d298611ee364bb859d4a599dc4529d257b9c312cfb": {
+        "ruta": "habilidades[].lineas[]",
+        "hashEs": "ea92a5da67cad51645bb04d298611ee364bb859d4a599dc4529d257b9c312cfb",
+        "hashEn": "34fa5ab30fa1c57cbb0f0c8cd12496079fe290e9e6607b1b4a26e79201bfd2b2",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].lineas[]::f0e565a8cf20f6fe55687580f017c61087e92a1ba1056a7f681ee9b0638c7f0f": {
+        "ruta": "habilidades[].lineas[]",
+        "hashEs": "f0e565a8cf20f6fe55687580f017c61087e92a1ba1056a7f681ee9b0638c7f0f",
+        "hashEn": "378aebb40b32d60f40faa566b85c510c5145d453fef317f1d10181624f9e618d",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].titulo::055b91c0bb781edac167e5f0e9e28c025060f9315904c8e466e3b300ed04f833": {
+        "ruta": "habilidades[].titulo",
+        "hashEs": "055b91c0bb781edac167e5f0e9e28c025060f9315904c8e466e3b300ed04f833",
+        "hashEn": "1fda3556ad766725cb072cf3d32112c61491e48b8093d93f8c0fbdaa2bc47197",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].titulo::53d253e31acb9d9670a2bb40111736b0ac07c1f3f31b44a7c826ce29a0246a45": {
+        "ruta": "habilidades[].titulo",
+        "hashEs": "53d253e31acb9d9670a2bb40111736b0ac07c1f3f31b44a7c826ce29a0246a45",
+        "hashEn": "7a65c75b8956ca6d6650dd832cbf20bd7d98bf238c47f51cb685f713601c58ed",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].titulo::6a7e22b250fad666861f9519314a73607d57b558706511da2f5447be24e48cc2": {
+        "ruta": "habilidades[].titulo",
+        "hashEs": "6a7e22b250fad666861f9519314a73607d57b558706511da2f5447be24e48cc2",
+        "hashEn": "5deead4f32a9276f05d831853f5f66ddb621c2b741fba131ed27bc0e23dc22bf",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "habilidades[].titulo::c6ac7cec26cfdf448026e4b8766802ceb2af3e8eead9ccb05f165e8ded95f92c": {
+        "ruta": "habilidades[].titulo",
+        "hashEs": "c6ac7cec26cfdf448026e4b8766802ceb2af3e8eead9ccb05f165e8ded95f92c",
+        "hashEn": "20f9f276e082155568de4975ad36d41a98f6b9c3056e580c65ba8c9423d62a9a",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "idiomas[]::3a3fc4aeb422284897e3555cc1946ccce2a52b267e739362a66ba1dbaef915f8": {
+        "ruta": "idiomas[]",
+        "hashEs": "3a3fc4aeb422284897e3555cc1946ccce2a52b267e739362a66ba1dbaef915f8",
+        "hashEn": "9e369e8f35f40550afa6a45819dc08e9d33e075f85221dc2627c9b6b581e2e23",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "idiomas[]::69ce2e086e5422efeb036520404dcd116c330c84b6f5515fbe94f3c3ac49621c": {
+        "ruta": "idiomas[]",
+        "hashEs": "69ce2e086e5422efeb036520404dcd116c330c84b6f5515fbe94f3c3ac49621c",
+        "hashEn": "c920d29f2cd97307a0d0a388d4dcd5bcb1dfe662fff76528e61e4840160a86c1",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "resumen::45b5a83c135efe2ed656f24041e514a047b0e5c48bcef12e0e06a2450a22e4d6": {
+        "ruta": "resumen",
+        "hashEs": "45b5a83c135efe2ed656f24041e514a047b0e5c48bcef12e0e06a2450a22e4d6",
+        "hashEn": "96f24e6bc252de704e76a7e4c924e4d2d515938ee53259fd3ef950cbf3bacac4",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      },
+      "titular::191eddc9d529ce937153b9ae69bec7463ed63cdf25790e15eeeefa009e61007e": {
+        "ruta": "titular",
+        "hashEs": "191eddc9d529ce937153b9ae69bec7463ed63cdf25790e15eeeefa009e61007e",
+        "hashEn": "9e672c53894d221be164cdd0dbdee2890cbaedd1d5a0e365ce7e394b86be27e6",
+        "estado": "humano",
+        "proveedor": null,
+        "modelo": null,
+        "versionPrompt": 1,
+        "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
+      }
+    }
+  }
+}

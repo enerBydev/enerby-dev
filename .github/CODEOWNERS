@@ -1,0 +1,36 @@
+# CODEOWNERS · enerby-dev
+#
+# Control compensatorio declarativo durante la campana CV LaTeX.
+#
+# LIMITACION REAL: este repositorio es privado y GitHub rechazo la proteccion de
+# ramas (HTTP 403, "Upgrade to GitHub Pro or make this repository public").
+# CODEOWNERS por si solo no bloquea nada: solo pide revision si una regla de
+# proteccion lo referencia. NO se afirma que GitHub lo aplique en este plan.
+#
+# Propietario: @enerBydev
+
+# Todo el repositorio.
+* @enerBydev
+
+# Gobierno, CI y workflows: aqui se decide quien puede escribir.
+/.github/ @enerBydev
+
+# Documentos de la campana: backlog, seguimiento y evidencia G0.
+/docs/trabajo/cv-latex/ @enerBydev
+
+# Contrato y contenido del CV.
+/content/cv/ @enerBydev
+/content/cv.json @enerBydev
+
+# Generadores, verificadores y sus pruebas.
+/pruebas/ @enerBydev
+/verificacion/ @enerBydev
+/app/components/HojaCV.vue @enerBydev
+/app/data/cv.ts @enerBydev
+
+# Toolchain y build.
+/justfile @enerBydev
+/flake.nix @enerBydev
+/flake.lock @enerBydev
+/package.json @enerBydev
+/pnpm-lock.yaml @enerBydev

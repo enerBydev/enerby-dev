@@ -13,10 +13,11 @@
  *
  * ═══ LA AFIRMACIÓN QUE MÁS IMPORTA ═══
  *
- * Que pedir inglés en `/cv/` NO traduzca a máquina. Rene escribió ese documento a
- * mano en inglés; sustituirlo por una traducción automática teniendo el bueno a
- * un enlace sería empeorar el producto por consistencia mal entendida, y es
- * exactamente el error que comete cualquier widget de traducción genérico.
+ * Que pedir inglés en `/cv/` NO traduzca a máquina. El CV inglés existe y está
+ * revisado (base escrita a mano + borradores de máquina aprobados); sustituirlo
+ * por una traducción automática sin revisar teniendo el bueno a un enlace sería
+ * empeorar el producto por consistencia mal entendida, y es exactamente el error
+ * que comete cualquier widget de traducción genérico.
  */
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -55,7 +56,7 @@ describe('a dónde lleva pedir un idioma', () => {
     assert.deepEqual(queOfrecer('/portafolio', 'ja', 'ja-JP'), { modo: 'ya-esta' })
   })
 
-  it('la tabla de escritas a mano solo conoce lo que existe de verdad', () => {
+  it('la tabla de versiones existentes solo conoce lo que existe de verdad', () => {
     // Si esta tabla nombrara una página inexistente, el control llevaría a un 404.
     assert.equal(versionEscrita('/cv', 'en'), '/cv/en')
     assert.equal(versionEscrita('/portafolio', 'en'), undefined)

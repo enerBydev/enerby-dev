@@ -6,6 +6,11 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
+  // La frescura del CV se comprueba en el PROCESO del build, no en el cliente:
+  // Cloudflare Pages ejecuta `pnpm run build`, no `just`, así que un gate que
+  // solo viva en el justfile no protege el despliegue. Ver modules/cv-lock.ts.
+  modules: ['./modules/cv-lock'],
+
   // Tailwind v4 entra por su plugin de Vite. No hay tailwind.config.js: la v4 es
   // CSS-first y toda la configuración vive en @theme dentro de main.css.
   vite: {
@@ -94,7 +99,11 @@ export default defineNuxtConfig({
     hostsTurnstile: '',
     public: {
       githubRepo: 'enerBydev/enerby-dev',
-      githubRama: 'main',
+      // El panel publica en develop, NO en main. Pages sirve main como
+      // producción: publicar aquí actualiza el despliegue de la rama y no cambia
+      // lo que ve el mundo hasta el release (PR develop → main). Es lo que hace
+      // que un error del panel sea reversible sin tocar producción.
+      githubRama: 'develop',
       // La clave de sitio de Turnstile es PÚBLICA por diseño: va incrustada en la
       // página. La que no puede salir de aquí es el secreto, y ese vive arriba.
       turnstileSiteKey: '0x4AAAAAAEde92sO3uHJDX4Z',

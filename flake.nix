@@ -24,6 +24,15 @@
           # y usalo con 'pnpm exec wrangler'. Se deja aqui solo como respaldo.
           wrangler
           gitleaks                       # escaneo de secretos: el gate lo exige (ADR-0009)
+          # Campaña CV LaTeX (CV-02). Tectonic compila con un bundle FIJADO y
+          # cacheado: la verificación debe poder correr con --only-cached sin red.
+          # Ver docs/trabajo/cv-latex/CV-02-TOOLCHAIN.md.
+          tectonic                       # motor LaTeX hermético (XeTeX + bundle)
+          poppler-utils                  # pdffonts/pdfinfo: fuentes y metadatos del PDF
+          qpdf                           # validación estructural del PDF
+          mupdf                          # mutool: inspección del PDF
+          actionlint                     # gate de los workflows de GitHub Actions
+          shellcheck                     # gate de los scripts de shell
         ];
         shellHook = ''
           export npm_config_store_dir="/workspace/.cache/pnpm"

@@ -9,8 +9,12 @@
 
     · cada cambio del portafolio es un COMMIT, con fecha, diff y marcha atrás
     · el contenido nunca sale de tu repositorio
+    · se publica en `develop`, no en `main`: el despliegue de esa rama se
+      actualiza, pero PRODUCCIÓN no cambia hasta el release
     · publicar tarda lo que tarda un despliegue (~2 min 30 s), y ese retraso es
       margen para arrepentirse, no un coste
+    · si la rama se movió mientras editabas, la publicación se rechaza (409) en
+      vez de pisar lo que otro escribió: recargar y volver a aplicar es el camino
 
   ═══ LA CERRADURA ═══
 
@@ -64,6 +68,53 @@ const proyectos = ref<Proyecto[]>([])
 const noSonFichas = ref<unknown[]>([])
 const cv = ref<{ es: CV; en: CV } | null>(null)
 const cargado = ref(false)
+
+/**
+ * El estado del CV inglés, tal como lo devuelve el endpoint.
+ *
+ * Se declara aquí y no se importa del servidor para no atar la app a `server/`:
+ * es el contrato de una respuesta, y la prueba del panel comprueba que el
+ * endpoint manda estos campos. El EN en sí NO vive aquí: vive en `cv.en`, crudo,
+ * y esta vista no lo modifica.
+ */
+interface UnidadDeTraduccion {
+  clave: string
+  ruta: string
+  rutaIndice: string
+  estado: 'humano' | 'maquina' | 'revisado' | 'pendiente' | null
+  accion: string
+  motivo: string
+  proveedor: string | null
+  modelo: string | null
+  fecha: string | null
+  revisable: boolean
+  diff: string
+  textoEn: string | null
+}
+interface TraduccionDelCv {
+  ok: boolean
+  error?: string
+  unidades: UnidadDeTraduccion[]
+  resumen: { humano: number; maquina: number; revisado: number; pendiente: number }
+  bloqueos: string[]
+  huerfanas: number
+  revisables: number
+  comandoRevision: string
+}
+const traduccion = ref<TraduccionDelCv | null>(null)
+
+/**
+ * De dónde salió lo que se está editando, para no publicar sobre otra cosa.
+ *
+ * `baseSha` es la punta de rama que se cargó y `huellas` la huella de cada
+ * archivo leído. El endpoint las comprueba contra el repositorio antes de
+ * commitear; si algo cambió, 409 y no se escribe. Sin `baseSha` (GitHub no
+ * respondió al cargar) no se publica: a ciegas es como se pisa trabajo ajeno.
+ */
+const baseSha = ref('')
+const huellas = ref<Record<string, string>>({})
+/** La rama de publicación, servida por la API para no repetir el literal. */
+const rama = ref('develop')
 
 // ── mensajes del formulario ───────────────────────────────────────────────────
 interface Mensaje {
@@ -120,7 +171,15 @@ const publicando = ref(false)
 const resultado = ref<{ url: string; sha: string } | null>(null)
 const errorPublicar = ref('')
 
-const cvActual = computed(() => (cv.value ? cv.value[idioma.value] : null))
+/**
+ * El documento que se EDITA: siempre el español.
+ *
+ * El inglés es generado y de solo lectura (ver la pestaña EN): lo escribe el
+ * pipeline de traducción, no este formulario. Antes el editor colgaba de
+ * `cv[idioma]`, así que cambiar un destacado en ES obligaba a repetirlo a mano
+ * en EN y los dos documentos se descompensaban en silencio.
+ */
+const cvEs = computed(() => (cv.value ? cv.value.es : null))
 
 /** Sin token: la sesión de Access viaja sola en la cookie del mismo origen. */
 function autorizacion(t: string): Record<string, string> {
@@ -133,16 +192,24 @@ async function cargar(t: string) {
   // desaparecer al publicar. Declararlo `Proyecto[]` sería una afirmación, no una
   // comprobación — `vue-tsc` la aceptaría y todo el formulario operaría sobre una
   // garantía que ya no existe.
-  const datos = await $fetch<{ proyectos: unknown[]; cv: { es: CV; en: CV } }>(
-    '/panel/api/contenido',
-    { headers: autorizacion(t) },
-  )
+  const datos = await $fetch<{
+    proyectos: unknown[]
+    cv: { es: CV; en: CV }
+    traduccion: TraduccionDelCv
+    rama: string
+    baseSha: string
+    huellas: Record<string, string>
+  }>('/panel/api/contenido', { headers: autorizacion(t) })
   // El reparto vive en `~/utils/fichas` y no aquí: dentro del componente no se
   // puede probar sin levantar un navegador, y lo que no se prueba se afirma.
   const reparto = repartirFichas<Proyecto>(datos.proyectos, proyectoNuevo)
   proyectos.value = reparto.editables
   noSonFichas.value = reparto.noSonFichas
   cv.value = datos.cv
+  traduccion.value = datos.traduccion ?? null
+  rama.value = datos.rama ?? rama.value
+  baseSha.value = datos.baseSha ?? ''
+  huellas.value = datos.huellas ?? {}
   cargado.value = true
   await cargarMensajes(t)
   await cargarSalud(t)
@@ -201,6 +268,9 @@ function salir() {
   cargado.value = false
   proyectos.value = []
   cv.value = null
+  traduccion.value = null
+  baseSha.value = ''
+  huellas.value = {}
 }
 
 const comprobando = ref(true)
@@ -281,8 +351,8 @@ function moverProyecto(i: number, delta: number) {
 
 /** Los proyectos que el CV NO destaca. Sirve para verlo, no para decidir por nadie. */
 const sinDestacar = computed(() => {
-  if (!cvActual.value) return []
-  const yaEstan = new Set(cvActual.value.destacados.map((d) => d.slug))
+  if (!cvEs.value) return []
+  const yaEstan = new Set(cvEs.value.destacados.map((d) => d.slug))
   return proyectos.value.filter((p) => p.slug && !yaEstan.has(p.slug))
 })
 
@@ -296,20 +366,21 @@ const nombreDeSlug = (slug: string) =>
   proyectos.value.find((p) => p.slug === slug)?.nombre ?? '(no existe)'
 
 /**
- * Las operaciones de ESTRUCTURA tocan los DOS idiomas.
+ * Las operaciones de ESTRUCTURA tocan SOLO el ES.
  *
- * El editor cuelga de `cv[idioma]`, así que añadir un destacado en la pestaña ES no
- * lo añadía en EN: el commit salía, Pages construía —con `pnpm run build`, no con
- * `just ci`— y desplegaba un CV español con el proyecto y uno inglés sin él. Era el
- * defecto reportado movido de sitio: la discordancia pasaba a ser entre idiomas.
+ * El inglés es un documento GENERADO: lo escribe el pipeline de traducción desde
+ * el ES, con su lock y su revisión. Este formulario no lo edita, así que tampoco
+ * puede espejarle cambios: publicar rechaza cualquier EN distinto del vigente
+ * (400) y el agregado se regenera con el EN que ya está en la rama.
  *
- * Solo la PROSA es por idioma. Qué se destaca, en qué orden y cuántos cursos hay es
- * el mismo documento en dos lenguas.
+ * Consecuencia que la interfaz dice: cambiar la estructura en ES (un destacado,
+ * un curso) deja el EN viejo hasta que se corre el pipeline, y publicar lo
+ * bloquea con un mensaje que pide justo eso. Es preferible a dos documentos que
+ * se descompensan en silencio.
  */
-function enAmbosIdiomas(fn: (c: CV) => void) {
+function enEs(fn: (c: CV) => void) {
   if (!cv.value) return
   fn(cv.value.es)
-  fn(cv.value.en)
 }
 
 function anadirDestacado() {
@@ -317,19 +388,19 @@ function anadirDestacado() {
   // empezar por un slug vacío, que `publicar` rechazaría.
   const sugerido = sinDestacar.value[0]?.slug
   if (!sugerido) return
-  enAmbosIdiomas((c) => {
+  enEs((c) => {
     c.destacados = [...c.destacados, { slug: sugerido, lineas: [''] }]
   })
 }
 
 function quitarDestacado(i: number) {
-  enAmbosIdiomas((c) => {
+  enEs((c) => {
     c.destacados = c.destacados.filter((_, k) => k !== i)
   })
 }
 
 function moverDestacado(i: number, delta: number) {
-  enAmbosIdiomas((c) => {
+  enEs((c) => {
     const j = i + delta
     if (j < 0 || j >= c.destacados.length) return
     const copia = [...c.destacados]
@@ -341,7 +412,7 @@ function moverDestacado(i: number, delta: number) {
 
 /** El slug también es estructura: cambiarlo en un idioma y no en el otro los desparejaría. */
 function elegirProyecto(i: number, slug: string) {
-  enAmbosIdiomas((c) => {
+  enEs((c) => {
     const d = c.destacados[i]
     if (d) d.slug = slug
   })
@@ -349,13 +420,13 @@ function elegirProyecto(i: number, slug: string) {
 
 // ── cursos y certificaciones ──────────────────────────────────────────────────
 function anadirCurso() {
-  enAmbosIdiomas((c) => {
+  enEs((c) => {
     c.cursos = [...(c.cursos ?? []), { titulo: '', emisor: '', periodo: '' }]
   })
 }
 
 function quitarCurso(i: number) {
-  enAmbosIdiomas((c) => {
+  enEs((c) => {
     c.cursos = (c.cursos ?? []).filter((_, k) => k !== i)
   })
 }
@@ -366,24 +437,24 @@ function puestoNuevo(): Puesto {
 }
 
 function anadirPuesto() {
-  if (!cvActual.value) return
-  cvActual.value.experiencia = [puestoNuevo(), ...cvActual.value.experiencia]
+  if (!cvEs.value) return
+  cvEs.value.experiencia = [puestoNuevo(), ...cvEs.value.experiencia]
 }
 
 function quitarPuesto(i: number) {
-  if (!cvActual.value) return
-  cvActual.value.experiencia = cvActual.value.experiencia.filter((_, k) => k !== i)
+  if (!cvEs.value) return
+  cvEs.value.experiencia = cvEs.value.experiencia.filter((_, k) => k !== i)
 }
 
 function moverPuesto(i: number, delta: number) {
-  if (!cvActual.value) return
+  if (!cvEs.value) return
   const j = i + delta
-  const lista = cvActual.value.experiencia
+  const lista = cvEs.value.experiencia
   if (j < 0 || j >= lista.length) return
   const copia = [...lista]
   const [x] = copia.splice(i, 1)
   copia.splice(j, 0, x as Puesto)
-  cvActual.value.experiencia = copia
+  cvEs.value.experiencia = copia
 }
 
 // ── publicar ──────────────────────────────────────────────────────────────────
@@ -401,14 +472,39 @@ async function publicar() {
       `Arregla el archivo en el repositorio y vuelve a entrar.`
     return
   }
+  // Sin punta de rama no hay comprobación posible, y publicar sin ella es
+  // exactamente lo que este cambio quita: mejor no dejar el botón hacer nada.
+  if (!baseSha.value) {
+    errorPublicar.value =
+      'No se pudo comprobar la rama al cargar el panel (¿GitHub no respondió?). ' +
+      'Recarga antes de publicar: sin eso no se sabe si pisarías trabajo ajeno.'
+    return
+  }
   publicando.value = true
   try {
-    const r = await $fetch<{ sha: string; url: string }>('/panel/api/publicar', {
-      method: 'POST',
-      headers: autorizacion(token.value),
-      body: { proyectos: proyectos.value, cv: cv.value, mensaje: mensaje.value },
-    })
+    // `cv.value` y `proyectos.value` ENTEROS, tal como se cargaron: nada se
+    // reconstruye campo a campo. Una reconstrucción perdería las claves que el
+    // formulario no conoce, que es justo lo que este panel no puede hacer.
+    const r = await $fetch<{ sha: string; url: string; huellas: Record<string, string> }>(
+      '/panel/api/publicar',
+      {
+        method: 'POST',
+        headers: autorizacion(token.value),
+        body: {
+          proyectos: proyectos.value,
+          cv: cv.value,
+          mensaje: mensaje.value,
+          baseSha: baseSha.value,
+          huellas: huellas.value,
+        },
+      },
+    )
     resultado.value = r
+    // Lo publicado es la punta nueva: se puede seguir editando y publicando sin
+    // recargar. Las huellas las devuelve el servidor porque son las del contenido
+    // que acaba de quedar escrito, no las de lo que había al cargar.
+    baseSha.value = r.sha
+    huellas.value = { ...huellas.value, ...r.huellas }
     mensaje.value = ''
   } catch (e) {
     const err = e as { statusCode?: number; data?: { message?: string }; message?: string }
@@ -679,14 +775,127 @@ function recargar() {
             >{{ l === 'es' ? 'Español' : 'English' }}</button>
           </div>
           <p class="text-[0.85rem] text-muted">
-            Los dos idiomas son independientes: cambiar uno no toca el otro.
+            El ES es la fuente y se edita aquí. El EN es generado: se consulta y se revisa, no se
+            escribe a mano.
           </p>
         </div>
 
-        <template v-if="cvActual">
+        <!-- panel-en:solo-lectura:inicio -->
+        <!--
+          El EN es un documento GENERADO: lo escribe el pipeline de traducción
+          (borradores de máquina + revisión humana), no este formulario. Aquí solo
+          se enseña lo que hay, con qué procedencia y qué falta antes de un
+          release. Ningún control de este bloque escribe.
+        -->
+        <template v-if="idioma === 'en'">
+          <div
+            data-solo-lectura
+            class="panel flex flex-col gap-4 border-l-2 border-aqua p-5 sm:p-6"
+          >
+            <div class="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 class="text-lg font-light">English · solo lectura</h2>
+              <span class="font-mono text-[0.7rem] uppercase tracking-[0.12em] text-aqua">
+                generado por el pipeline
+              </span>
+            </div>
+            <p class="text-[0.9rem] leading-relaxed text-muted">
+              El CV inglés no se edita a mano aquí. Parte de un texto escrito a mano y se mantiene
+              con borradores de máquina que una persona revisa: quien escribe
+              <code>content/cv/en.json</code> es el pipeline, con su lock y su procedencia. Para
+              cambiarlo, cambia el ES y corre la revisión.
+            </p>
+            <div v-if="traduccion" class="flex flex-col gap-2">
+              <p class="etiqueta">revisión</p>
+              <code
+                class="block overflow-x-auto whitespace-pre-wrap break-all bg-negro/50 p-3 font-mono text-[0.76rem] text-light/80"
+              >{{ traduccion.comandoRevision }}</code>
+              <p class="text-[0.85rem] leading-relaxed text-muted">
+                Marca como revisado con el diff de cada unidad. No toca el EN: solo el lock.
+              </p>
+            </div>
+          </div>
+
+          <div v-if="!traduccion" class="panel p-5 text-[0.9rem] text-[#E8A33D]">
+            El estado de la traducción no llegó en la respuesta.
+          </div>
+
+          <div
+            v-else-if="!traduccion.ok"
+            class="panel border-l-2 border-[#E8A33D] p-5 text-[0.9rem] leading-relaxed"
+          >
+            <p class="mb-2 font-mono text-[0.72rem] uppercase tracking-[0.12em] text-[#E8A33D]">
+              no se pudo leer el estado del EN
+            </p>
+            <p class="text-muted">{{ traduccion.error }}</p>
+            <p class="mt-2 text-muted">
+              El documento se sigue sirviendo tal cual. Reconcilia el EN o corre el pipeline antes
+              de publicar.
+            </p>
+          </div>
+
+          <template v-else>
+            <div class="flex flex-wrap gap-2" data-estado-resumen>
+              <span class="chip chip-activo">humano {{ traduccion.resumen.humano }}</span>
+              <span class="chip">máquina {{ traduccion.resumen.maquina }}</span>
+              <span class="chip">revisado {{ traduccion.resumen.revisado }}</span>
+              <span class="chip">pendiente {{ traduccion.resumen.pendiente }}</span>
+            </div>
+
+            <div
+              v-if="traduccion.bloqueos.length"
+              class="panel border-l-2 border-[#E8A33D] p-5 text-[0.9rem] leading-relaxed"
+            >
+              <p class="mb-2 font-mono text-[0.72rem] uppercase tracking-[0.12em] text-[#E8A33D]">
+                antes de un release
+              </p>
+              <ul class="list-disc pl-5 text-muted">
+                <li v-for="b in traduccion.bloqueos" :key="b">{{ b }}</li>
+              </ul>
+              <p v-if="traduccion.revisables" class="mt-2 text-muted">
+                {{ traduccion.revisables }} unidad(es) esperan revisión humana con el comando de
+                arriba.
+              </p>
+            </div>
+            <p v-else class="text-[0.9rem] text-aqua">
+              Sin bloqueos: el EN está vigente y revisado.
+            </p>
+
+            <details v-for="u in traduccion.unidades" :key="u.clave" class="panel">
+              <summary class="flex cursor-pointer flex-wrap items-baseline gap-3 p-4">
+                <span class="font-mono text-[0.72rem] text-azul">{{ u.rutaIndice }}</span>
+                <span
+                  class="font-mono text-[0.66rem] uppercase tracking-[0.1em]"
+                  :class="u.estado === 'maquina' || u.estado === 'pendiente' ? 'text-[#E8A33D]' : 'text-aqua'"
+                >{{ u.estado ?? u.accion }}</span>
+                <span class="font-mono text-[0.68rem] text-muted">
+                  {{ u.proveedor ?? 'sin procedencia' }}{{ u.modelo ? ` · ${u.modelo}` : '' }}
+                </span>
+                <span v-if="u.revisable" class="font-mono text-[0.66rem] text-[#E8A33D]">revisar</span>
+              </summary>
+              <div class="flex flex-col gap-3 border-t border-filete-suave p-4">
+                <p class="text-[0.85rem] leading-relaxed text-muted">{{ u.motivo }}</p>
+                <p class="text-[0.82rem] leading-relaxed text-muted">
+                  procedencia: {{ u.proveedor ?? 'no consta' }} · {{ u.modelo ?? 'no consta' }} ·
+                  fecha: {{ u.fecha ?? 'no consta (el lock no guarda fecha)' }}
+                </p>
+                <pre
+                  v-if="u.diff"
+                  class="overflow-x-auto whitespace-pre-wrap bg-negro/50 p-3 font-mono text-[0.75rem] leading-relaxed text-light/80"
+                >{{ u.diff }}</pre>
+                <p
+                  v-else
+                  class="whitespace-pre-wrap text-[0.9rem] leading-relaxed text-light/85"
+                >{{ u.textoEn ?? '(sin EN)' }}</p>
+              </div>
+            </details>
+          </template>
+        </template>
+        <!-- panel-en:solo-lectura:fin -->
+
+        <template v-if="idioma === 'es' && cvEs">
           <div class="panel flex flex-col gap-5 p-5 sm:p-6">
-            <PanelCampo v-model="cvActual.titular" etiqueta="titular" />
-            <PanelCampo v-model="cvActual.resumen" etiqueta="perfil profesional" area :filas="6" />
+            <PanelCampo v-model="cvEs.titular" etiqueta="titular" />
+            <PanelCampo v-model="cvEs.resumen" etiqueta="perfil profesional" area :filas="6" />
           </div>
 
           <!--
@@ -698,7 +907,7 @@ function recargar() {
           -->
           <div class="flex items-center justify-between gap-4">
             <h2 class="text-lg font-light">
-              Proyectos destacados ({{ cvActual.destacados.length }} de {{ proyectos.length }})
+              Proyectos destacados ({{ cvEs.destacados.length }} de {{ proyectos.length }})
             </h2>
             <button
               type="button"
@@ -718,7 +927,7 @@ function recargar() {
             — el portafolio los enseña, este CV no.
           </p>
 
-          <article v-for="(d, i) in cvActual.destacados" :key="`d-${idioma}-${i}`" class="panel">
+          <article v-for="(d, i) in cvEs.destacados" :key="`d-${idioma}-${i}`" class="panel">
             <header class="flex flex-wrap items-center justify-between gap-3 p-5">
               <button
                 type="button"
@@ -731,7 +940,7 @@ function recargar() {
               </button>
               <div class="flex shrink-0 gap-1">
                 <button type="button" class="mini" :disabled="i === 0" aria-label="Subir" @click="moverDestacado(i, -1)">↑</button>
-                <button type="button" class="mini" :disabled="i === cvActual.destacados.length - 1" aria-label="Bajar" @click="moverDestacado(i, 1)">↓</button>
+                <button type="button" class="mini" :disabled="i === cvEs.destacados.length - 1" aria-label="Bajar" @click="moverDestacado(i, 1)">↓</button>
                 <button type="button" class="mini mini-quitar" aria-label="Quitar" @click="quitarDestacado(i)">×</button>
               </div>
             </header>
@@ -767,11 +976,11 @@ function recargar() {
           </article>
 
           <div class="flex items-center justify-between gap-4">
-            <h2 class="text-lg font-light">Experiencia ({{ cvActual.experiencia.length }})</h2>
+            <h2 class="text-lg font-light">Experiencia ({{ cvEs.experiencia.length }})</h2>
             <button type="button" class="btn-linea" @click="anadirPuesto">+ Puesto</button>
           </div>
 
-          <article v-for="(e, i) in cvActual.experiencia" :key="`e-${idioma}-${i}`" class="panel">
+          <article v-for="(e, i) in cvEs.experiencia" :key="`e-${idioma}-${i}`" class="panel">
             <header class="flex flex-wrap items-center justify-between gap-3 p-5">
               <button
                 type="button"
@@ -784,7 +993,7 @@ function recargar() {
               </button>
               <div class="flex shrink-0 gap-1">
                 <button type="button" class="mini" :disabled="i === 0" aria-label="Subir" @click="moverPuesto(i, -1)">↑</button>
-                <button type="button" class="mini" :disabled="i === cvActual.experiencia.length - 1" aria-label="Bajar" @click="moverPuesto(i, 1)">↓</button>
+                <button type="button" class="mini" :disabled="i === cvEs.experiencia.length - 1" aria-label="Bajar" @click="moverPuesto(i, 1)">↓</button>
                 <button type="button" class="mini mini-quitar" aria-label="Quitar" @click="quitarPuesto(i)">×</button>
               </div>
             </header>
@@ -801,11 +1010,11 @@ function recargar() {
           </article>
 
           <div class="panel flex flex-col gap-6 p-5 sm:p-6">
-            <PanelListaTexto v-model="cvActual.blandas" etiqueta="habilidades blandas" />
-            <PanelListaTexto v-model="cvActual.idiomas" etiqueta="idiomas" />
+            <PanelListaTexto v-model="cvEs.blandas" etiqueta="habilidades blandas" />
+            <PanelListaTexto v-model="cvEs.idiomas" etiqueta="idiomas" />
           </div>
 
-          <div v-for="(g, i) in cvActual.habilidades" :key="`h-${idioma}-${i}`" class="panel flex flex-col gap-5 p-5 sm:p-6">
+          <div v-for="(g, i) in cvEs.habilidades" :key="`h-${idioma}-${i}`" class="panel flex flex-col gap-5 p-5 sm:p-6">
             <PanelCampo v-model="g.titulo" etiqueta="grupo de habilidades" />
             <PanelListaTexto v-model="g.lineas" etiqueta="líneas" mono />
           </div>
@@ -817,16 +1026,16 @@ function recargar() {
           -->
           <div class="flex items-center justify-between gap-4">
             <h2 class="text-lg font-light">
-              Cursos y certificaciones ({{ cvActual.cursos?.length ?? 0 }})
+              Cursos y certificaciones ({{ cvEs.cursos?.length ?? 0 }})
             </h2>
             <button type="button" class="btn-linea" @click="anadirCurso">+ Curso</button>
           </div>
 
-          <p v-if="!cvActual.cursos?.length" class="text-[0.85rem] leading-relaxed text-muted">
+          <p v-if="!cvEs.cursos?.length" class="text-[0.85rem] leading-relaxed text-muted">
             Sin ninguno, la sección no aparece en el CV ni en el PDF.
           </p>
 
-          <div v-for="(c, i) in cvActual.cursos ?? []" :key="`c-${idioma}-${i}`" class="panel flex flex-col gap-5 p-5 sm:p-6">
+          <div v-for="(c, i) in cvEs.cursos ?? []" :key="`c-${idioma}-${i}`" class="panel flex flex-col gap-5 p-5 sm:p-6">
             <div class="flex items-start justify-between gap-3">
               <div class="grid flex-1 gap-5 sm:grid-cols-2">
                 <PanelCampo v-model="c.titulo" etiqueta="título" />
@@ -838,7 +1047,7 @@ function recargar() {
             </div>
           </div>
 
-          <div v-for="(f, i) in cvActual.formacion" :key="`f-${idioma}-${i}`" class="panel flex flex-col gap-5 p-5 sm:p-6">
+          <div v-for="(f, i) in cvEs.formacion" :key="`f-${idioma}-${i}`" class="panel flex flex-col gap-5 p-5 sm:p-6">
             <div class="grid gap-5 sm:grid-cols-2">
               <PanelCampo v-model="f.titulo" etiqueta="titulación" />
               <PanelCampo v-model="f.periodo" etiqueta="periodo" mono />
@@ -920,10 +1129,34 @@ function recargar() {
               ayuda="Va en el mensaje del commit. Dentro de un mes lo agradecerás."
             />
           </div>
-          <button type="button" class="btn-señal shrink-0" :disabled="publicando" @click="publicar">
+          <button
+            type="button"
+            class="btn-señal shrink-0"
+            :disabled="publicando || !baseSha"
+            @click="publicar"
+          >
             {{ publicando ? 'Publicando…' : 'Publicar' }}
           </button>
         </div>
+
+        <p v-if="cargado && !baseSha" class="text-[0.88rem] leading-relaxed text-[#E8A33D]">
+          No se pudo comprobar la rama de publicación. Recarga antes de publicar: sin eso no
+          se sabe si pisarías trabajo ajeno.
+        </p>
+        <p v-else class="text-[0.85rem] leading-relaxed text-muted">
+          Se publica en <code>{{ rama }}</code>, no en producción: el sitio cambia cuando se
+          hace el release. Si la rama se movió mientras editabas, se rechaza en vez de pisar.
+          El CV inglés no viaja en esta publicación: lo escribe el pipeline de traducción.
+        </p>
+
+        <p
+          v-if="traduccion && traduccion.ok && traduccion.bloqueos.length"
+          class="text-[0.85rem] leading-relaxed text-[#E8A33D]"
+        >
+          El EN tiene {{ traduccion.bloqueos.length }} bloqueo(s) de release
+          ({{ traduccion.resumen.maquina }} de máquina sin revisar ·
+          {{ traduccion.resumen.pendiente }} pendientes). Se revisan en la pestaña English.
+        </p>
 
         <p v-if="errorPublicar" class="text-[0.88rem] leading-relaxed text-[#E8A33D]">
           {{ errorPublicar }}
@@ -931,7 +1164,8 @@ function recargar() {
 
         <div v-if="resultado" class="flex flex-col gap-2 border-t border-filete-suave pt-4">
           <p class="text-[0.9rem] text-light/85">
-            Publicado. El despliegue tarda unos dos minutos y medio.
+            Publicado en <code>{{ rama }}</code>. Producción no cambia hasta el release; el
+            despliegue de esa rama tarda unos dos minutos y medio.
           </p>
           <a
             :href="resultado.url"

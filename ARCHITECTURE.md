@@ -152,11 +152,13 @@ una línea de código.
 
 ## El panel interno
 
-**Está en `/panel`, detrás de Cloudflare Access, y publica haciendo commits.** No hay base
-de datos de contenido ni CMS: el panel edita `content/*.json` y, al publicar, lo escribe en
-este repositorio con la API de GitHub. El push dispara el despliegue que ya existe. Cada
-cambio del portafolio es un commit con fecha, diff y marcha atrás — y el contenido nunca
-sale del repositorio.
+**Está en `/panel`, detrás de Cloudflare Access, y publica haciendo commits en
+`develop`.** No hay base de datos de contenido ni CMS: el panel edita `content/*.json` y,
+al publicar, lo escribe en la rama `develop` con la API de GitHub (nunca en `main`). El push
+dispara el despliegue de esa rama, y producción no cambia hasta el release. Cada cambio del
+portafolio es un commit con fecha, diff y marcha atrás — y el contenido nunca sale del
+repositorio. El CV inglés no se edita ahí: la pestaña EN es de solo lectura y su único
+escritor es el pipeline de traducción.
 
 **Los datos viven en `content/`, los tipos en `app/data/`.** Los módulos conservan las
 interfaces e importan el JSON, así que un JSON que se salga del contrato lo rompe
@@ -502,6 +504,50 @@ Chrome en inglés leía «Verify you are human» en mitad de un formulario en es
 llega»— y quien no se fía necesita una salida. La dirección va siempre en el DOM y **no**
 dentro de un `<noscript>`: un `<noscript>` en una plantilla de Vue rompe la hidratación,
 porque con JS activo el navegador trata su contenido como texto plano.
+
+## El CV: LaTeX, dos idiomas y un lock por contenido
+
+**El PDF ya no es la página impresa.** Lo compila Tectonic desde `content/cv/{es,en}.json`
+con la plantilla de `app/cv/`. La web (`/cv`, `/cv/en`) es la vista navegable; el PDF es un
+artefacto propio y por eso se mide con reglas de PDF (A4, fuentes embebidas, orden de
+secciones, texto blanco o fuera de página) y no con las de un navegador. El generador
+Playwright anterior se eliminó en CV-17: no hay dos pipelines.
+
+**El español es la fuente y el inglés se deriva y se revisa.** `es.json` lo edita una
+persona desde el panel. `en.json` solo lo escribe el pipeline de traducción
+(`verificacion/cv-traducir.mjs`): empareja por hash de contenido y contexto, no por índice,
+así que reordenar una viñeta no la retraduce. Cada unidad del lock tiene estado
+`humano · maquina · revisado · pendiente`; una unidad de máquina sin revisar bloquea el
+release. El panel ENSEÑA el EN con su estado y su diff; no lo edita. `content/cv.json`
+sigue siendo el agregado exacto `{es, en}` que lee la app durante la ventana de
+compatibilidad.
+
+**El lock es por contenido, no por fecha.** `content/cv/lock.json` hashea las entradas (ES,
+EN, traducción, proyecciones de `proyectos.json` y `perfil.ts`, generador, plantilla,
+glosario, fuentes), el PDF servido y el entorno (Tectonic, bundle, qpdf, mupdf, poppler).
+Cambiar una palabra del ES o un byte del PDF lo invalida; reformatear el JSON no. El build
+de Nuxt lo verifica con un hook (`modules/cv-lock.ts`), y `just cv-lock-verificar` lo
+comprueba sin compilar.
+
+**Los PDF se versionan y las URLs no cambian.** `public/cv/enerby-cv-{es,en}.pdf` son
+artefactos reproducibles: tenerlos en git evita que una URL que alguien puso en una
+candidatura deje de existir. `cv-pdf` compila dos veces en directorios distintos, exige la
+misma salida semántica y solo promueve tras verificar; si nada cambió semánticamente,
+conserva el PDF y no escribe el lock.
+
+**La caché de Tectonic no se versiona.** Un clon limpio necesita red una vez
+(`just cv-prefetch`); después `--only-cached` compila sin red. La marca
+`.cache/tectonic/COMPLETO` guarda el digest del bundle que declara el lock, y
+`just cv-cache-reparar` purga una caché parcial o corrupta en vez de reintentar con ella.
+
+**Dos niveles de gate.** `just ci` es barato (pruebas puras, CV incluidas) y no compila
+LaTeX. `just cv-verificar` compila ES/EN, verifica el PDF, el ATS, el lock y las pruebas, y
+`just cv-mutaciones` demuestra que cada control del CV puede ponerse rojo. El workflow
+`cv.yml` verifica en PR (solo lectura) y regenera a mano: si hay cambios, empuja una rama
+nueva y abre una PR a `develop`; nunca escribe en `main` ni en `develop`.
+
+La doctrina completa de operación, reparación y rollback está en
+`docs/trabajo/cv-latex/RUNBOOK.md`.
 
 ---
 

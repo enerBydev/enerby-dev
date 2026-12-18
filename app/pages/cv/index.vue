@@ -2,11 +2,10 @@
   El CV en español.
 
   Es la misma página que se imprime, con UNA excepción deliberada: el teléfono solo
-  aparece con `?imprimir=1`, que es como navega `verificacion/cv.mjs`. Ver el
+  aparece con `?imprimir=1`, para la impresión web desde el navegador. Ver el
   comentario del bloque de contacto en `HojaCV.vue`. Salvo eso, no hay una versión
-  web y otra de impresión
-  que puedan divergir. El PDF de `public/cv/` es un artefacto de esta página,
-  generado con `just cv`.
+  web y otra de impresión que puedan divergir. El PDF de `public/cv/` ya NO es un
+  artefacto de esta página: sale del documento LaTeX con `just cv`.
 -->
 <script setup lang="ts">
 import { cvEs } from '~/data/cv'
