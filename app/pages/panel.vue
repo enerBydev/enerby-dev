@@ -281,7 +281,7 @@ const comprobando = ref(true)
 const enLocal = ref(false)
 
 onMounted(async () => {
-  enLocal.value = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+  enLocal.value = import.meta.dev || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
   // Primero SIN token: si Access dejó pasar, su cookie ya viaja con la petición y
   // no hay nada que preguntar. Este es el camino normal en producción.
   try {

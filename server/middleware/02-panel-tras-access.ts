@@ -71,7 +71,7 @@ export default defineEventHandler((evento) => {
   // Tres funciones comparando hosts de tres maneras son tres definiciones de «el
   // mismo sitio», y ésta era la que faltaba por unificar.
   const host = normalizarHost(getRequestHost(evento))
-  if (LOCALES.has(host)) return
+  if (import.meta.dev || LOCALES.has(host)) return
 
   throw createError({ statusCode: 404, message: 'Página no encontrada' })
 })

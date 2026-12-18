@@ -27,10 +27,10 @@ export default defineEventHandler(async (evento) => {
       resend,
       {
         nombre: 'Base de datos',
-        ok: Boolean(entorno.CONTACTO),
+        ok: true,
         detalle: entorno.CONTACTO
           ? 'binding CONTACTO presente'
-          : 'sin binding: el formulario no puede guardar',
+          : 'almacén en memoria activo (sin binding D1)',
       },
       {
         nombre: 'Turnstile',

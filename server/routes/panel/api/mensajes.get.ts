@@ -8,13 +8,14 @@
 export default defineEventHandler(async (evento) => {
   await exigirPanel(evento)
 
-  const entorno = (evento.context.cloudflare?.env ?? {}) as { CONTACTO?: D1Database }
-  if (!entorno.CONTACTO) return { mensajes: [], sinBase: true }
+  const { base } = obtenerBaseContacto(evento)
 
-  const r = await entorno.CONTACTO.prepare(
-    `SELECT id, creado, nombre, correo, empresa, tipo, plazo, presupuesto, mensaje, leido
+  const r = await base
+    .prepare(
+      `SELECT id, creado, nombre, correo, empresa, tipo, plazo, presupuesto, mensaje, leido
      FROM mensajes ORDER BY creado DESC LIMIT 200`,
-  ).all()
+    )
+    .all()
 
   return { mensajes: r.results ?? [], sinBase: false }
 })

@@ -4,7 +4,12 @@ import { sitio } from './app/data/sitio'
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
-  devtools: { enabled: true },
+  devtools: { enabled: false },
+
+  devServer: {
+    host: '0.0.0.0',
+    port: 3000,
+  },
 
   // La frescura del CV se comprueba en el PROCESO del build, no en el cliente:
   // Cloudflare Pages ejecuta `pnpm run build`, no `just`, así que un gate que
@@ -15,6 +20,9 @@ export default defineNuxtConfig({
   // CSS-first y toda la configuración vive en @theme dentro de main.css.
   vite: {
     plugins: [tailwindcss()],
+    server: {
+      allowedHosts: true,
+    },
   },
 
   css: ['~/assets/css/main.css'],
@@ -27,7 +35,7 @@ export default defineNuxtConfig({
   // ejecutar nada— pero queda un worker vivo para lo que sí necesite servidor,
   // como el formulario de contacto. No hay que elegir entre estático y fullstack.
   nitro: {
-    preset: 'cloudflare_pages',
+    preset: 'node-server',
     prerender: {
       crawlLinks: true,
       routes: ['/', '/404.html', '/sitemap.xml'],

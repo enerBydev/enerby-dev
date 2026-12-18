@@ -200,9 +200,7 @@ export default defineEventHandler(async (evento) => {
   }
 
   const config = useRuntimeConfig(evento)
-  const entorno = (evento.context.cloudflare?.env ?? {}) as {
-    CONTACTO?: D1Database
-  }
+  const { base: baseContacto } = obtenerBaseContacto(evento)
 
   // ── 1. Turnstile ───────────────────────────────────────────────────────────
   //
@@ -272,7 +270,7 @@ export default defineEventHandler(async (evento) => {
   //
   // La base se PIDE, no se coge del entorno: `baseParaEscribir` comprueba que este
   // despliegue puede escribir en ella y lanza el 503 si no. Ver `utils/entorno.ts`.
-  const base = await baseParaEscribir(evento, entorno.CONTACTO)
+  const base = await baseParaEscribir(evento, baseContacto)
 
   const creado = new Date().toISOString()
   await base

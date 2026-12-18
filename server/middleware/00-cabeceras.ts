@@ -1,3 +1,5 @@
+import { esHostDeProduccion } from '../utils/entorno'
+
 /**
  * Las cabeceras de seguridad, para lo que responde el WORKER.
  *
@@ -85,7 +87,31 @@ const CABECERAS: Record<string, string> = {
 }
 
 export default defineEventHandler((evento) => {
+  const esProd = !import.meta.dev && esHostDeProduccion(getRequestHost(evento))
   for (const [nombre, valor] of Object.entries(CABECERAS)) {
+    if (
+      !esProd &&
+      (nombre === 'x-frame-options' ||
+        nombre === 'strict-transport-security' ||
+        nombre === 'cross-origin-opener-policy')
+    ) {
+      continue
+    }
+    if (!esProd && nombre === 'content-security-policy') {
+      let csp = valor.replace("frame-ancestors 'none'", 'frame-ancestors *')
+      if (import.meta.dev) {
+        csp = csp
+          .replace(
+            "script-src 'self' 'unsafe-inline'",
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+          )
+          .replace("connect-src 'self'", "connect-src 'self' ws: wss:")
+          .replace("img-src 'self' data:", "img-src 'self' data: blob:")
+          .replace('frame-src ', "frame-src 'self' ")
+      }
+      setResponseHeader(evento, nombre, csp)
+      continue
+    }
     setResponseHeader(evento, nombre, valor)
   }
 })
