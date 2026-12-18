@@ -339,13 +339,13 @@ describe('documentos de gobierno', () => {
     }
   })
 
-  it('el SEGUIMIENTO marca la campaña integrada y deja 2 pendientes', () => {
+  it('el SEGUIMIENTO marca la campaña liberada y no deja pendientes', () => {
     assert.match(seguimiento, /^\| CV-01 \|[^\n]*INTEGRADO/m)
-    assert.match(seguimiento, /^\| CV-19 \|[^\n]*INTEGRADO/m)
-    // La tercera celda es el Estado: solo CV-21 y CV-22 siguen PENDIENTE;
-    // CV-20 está EN_DESARROLLO y no cuenta.
+    assert.match(seguimiento, /^\| CV-20 \|[^\n]*INTEGRADO/m)
+    assert.match(seguimiento, /^\| CV-21 \|[^\n]*INTEGRADO/m)
+    assert.match(seguimiento, /^\| CV-22 \|[^\n]*LIBERADO/m)
     const pendientes = [...seguimiento.matchAll(/^\| CV-\d\d \| [^|\n]*\| PENDIENTE \|/gm)].length
-    assert.equal(pendientes, 2)
+    assert.equal(pendientes, 0)
   })
 
   it('G0 conserva la evidencia que no se puede perder', () => {
