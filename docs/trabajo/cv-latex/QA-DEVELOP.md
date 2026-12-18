@@ -70,4 +70,4 @@ Nada se escribió. Matiz: sin token de GitHub, `baseSha` es `""`, así que el ca
 
 ## 8 · Conclusión
 
-En `develop`, la feature compila, verifica su lock, genera PDF LaTeX válidos y legibles por ATS, mantiene el teléfono fuera del HTML indexable, conserva las URLs, es idempotente en traducción y el panel rechaza la escritura del EN. Los únicos rojos fueron externos o de entorno (429 del bundle; `workerd` del sandbox), y quedan declarados arriba.
+En `develop`, la feature compila, verifica su lock, genera PDF LaTeX válidos y legibles por ATS, mantiene el teléfono fuera del HTML indexable, conserva las URLs, es idempotente en traducción y el panel rechaza la escritura del EN. El único rojo fue externo: el 429 del servidor del bundle, declarado en §2.
