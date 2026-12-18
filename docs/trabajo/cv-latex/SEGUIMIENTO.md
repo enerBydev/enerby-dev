@@ -43,9 +43,9 @@ Tabla forense de los 22 issues. Una fila por issue; no se borran, se actualizan.
 | CV-17 | Sustitución de Playwright y URLs | **INTEGRADO** | `cv/CV-17-…` | eliminado tras integrar | `db7f389` | `561a0c0` | `561a0c0` | APPROVE | #79 · merge `d46b81d` | CV-17-SUSTITUCION.md |
 | CV-18 | Gates completos y mutaciones | **INTEGRADO** | `cv/CV-18-…` | eliminado tras integrar | `d46b81d` | `be1d043` | `be1d043` | APPROVE | #80 · merge `f2a2aea` | GATES.md |
 | CV-19 | Auditoría adversarial | **INTEGRADO** | `cv/CV-19-…` | eliminado tras integrar | `f2a2aea` | `02fdce9` | `02fdce9` | APPROVE | #81 · merge `fce8e92` | AUDITORIA.md |
-| CV-20 | Documentación, runbook y rollback | EN_DESARROLLO | `cv/CV-20-runbook` | `.../cv-latex/CV-20` | `fce8e92` | pendiente de entrega | — | — | — | `RUNBOOK.md` |
-| CV-21 | QA funcional en `develop` | PENDIENTE | PENDIENTE | PENDIENTE | por asignar | — | — | PENDIENTE | — | — |
-| CV-22 | Release a `main` y limpieza | PENDIENTE | PENDIENTE | PENDIENTE | por asignar | — | — | PENDIENTE | — | — |
+| CV-20 | Documentación, runbook y rollback | **INTEGRADO** | `cv/CV-20-runbook` | eliminado tras integrar | `fce8e92` | `c335da7` | `c335da7` | APPROVE | #82 · merge `ae387ff` | `RUNBOOK.md` |
+| CV-21 | QA funcional en `develop` | **INTEGRADO** | `cv/CV-21-qa-doc` | eliminado tras integrar | `0bb6a2a` | `1cc4f35` | `1cc4f35` | APPROVE | #84 · merge `2bfc6a6` | `QA-DEVELOP.md` |
+| CV-22 | Release a `main` y limpieza | **LIBERADO** | `develop → main` | — | `2bfc6a6` | `3368d01` | `3368d01` | APROBADO POR RENE | #85 · merge `3368d01` · tag `cv-latex-v1` | producción verificada |
 
 Notas:
 
@@ -116,3 +116,11 @@ Notas:
 - Abierto en `cv/CV-20-runbook` (worktree `cv-latex/CV-20`), base `fce8e92` (CV-19 integrado).
 - Alcance: actualizar `ARCHITECTURE.md`, `README.md` y `docs/estado.md`; crear `RUNBOOK.md` con procedimientos reproducibles y ensayo de rollback; ajustar las guardas de gobierno al estado real.
 - CV-21 y CV-22 siguen `PENDIENTE`: no se abren sin G4 aprobado y sin la aprobación explícita del QA.
+
+### 2026-12-17 · release CV LaTeX v1 a producción
+
+- Aprobación humana explícita y PR de release #85 (`develop → main`), merge `3368d016bf4fc662273488810528a33f541c2440`.
+- Producción verificada tras el despliegue: `/cv/` y `/cv/en/` 200 `text/html`; ambos PDF 200 `application/pdf` con sha256 igual al lock (`c733cc74…`, `8f7bebeb…`); teléfono 1 en cada PDF y 0 en ambos HTML.
+- `/panel/api/contenido` sin credenciales → 302 a Cloudflare Access.
+- Tag anotado `cv-latex-v1` publicado; workflows `CV` y `Miniaturas` re-habilitados; milestone «CV LaTeX v1» cerrado.
+- Límites conocidos: `pnpm audit` advisory preexistente; flake de miniaturas de Playwright; prefetch en frío dependiente de la red del bundle.
