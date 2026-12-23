@@ -161,3 +161,33 @@ RECORRIDO: TODO OK
 es {"glifo":false,"h1Color":"rgb(0, 0, 0)","h2Color":"rgb(0, 0, 0)","h2Borde":"rgb(138, 148, 151)","hojaColor":"rgb(20, 24, 26)","cuerpoPx":"13.6px","contactoColor":"rgb(61, 74, 77)","vinetaContent":"\"•\"","vinetaColor":"rgb(0, 0, 0)","vars":{"acento":"#000000","cuerpo":"#14181A","filete":"#8A9497"}}
 en {"glifo":false,"h1Color":"rgb(0, 0, 0)","h2Color":"rgb(0, 0, 0)","h2Borde":"rgb(138, 148, 151)","hojaColor":"rgb(20, 24, 26)","cuerpoPx":"13.6px","contactoColor":"rgb(61, 74, 77)","vinetaContent":"\"•\"","vinetaColor":"rgb(0, 0, 0)","vars":{"acento":"#000000","cuerpo":"#14181A","filete":"#8A9497"}}
 ```
+
+## 7 · Estabilización de la subrama (2026-12-23)
+
+### Gate local
+- `just cv-verificar` → exit 0: 362 pruebas (362 pass, 0 fail), `CV-ATS: todo en orden`,
+  `paridad web/PDF OK`, `teléfono fuera del HTML OK`, `cv-lock-verificar: OK`,
+  `cv-visual: 6 páginas · sin problemas`.
+- `just recorrido-servido` → exit 0: `RECORRIDO: TODO OK` en Firefox y Chromium;
+  en ambos `CV: diseño = PDF OK h1=rgb(0,0,0) h2=rgb(0,0,0) filete=rgb(138,148,151) cuerpo=13.6px glifo=no borde=rgba(20,24,26,0.15)`.
+- `just ci` → exit 0: 611 pruebas (611 pass, 0 fail), `TELÉFONO: fuera de lo indexable`,
+  `METADATOS: TODO OK · 11 páginas`, biome sobre 139 archivos sin errores.
+- Captura Playwright (`build/captura-web.mjs`): `glifo:false`, `h1Color:"rgb(0, 0, 0)"`,
+  `h2Color:"rgb(0, 0, 0)"`, `h2Borde:"rgb(138, 148, 151)"`, `hojaColor:"rgb(20, 24, 26)"`,
+  `cuerpoPx:"13.6px"`, `contactoColor:"rgb(61, 74, 77)"`, `vinetaContent:"\"•\""`,
+  `vinetaColor:"rgb(0, 0, 0)"`, `vars:{acento:"#000000",cuerpo:"#14181A",filete:"#8A9497"}`.
+
+### Preview de Cloudflare Pages del PR #90
+- `https://cv-cv-24-vista-web-monocroma.enerbydev.pages.dev/cv/` → HTTP 200;
+  `hoja-glifo: 0`, `0f7fb5: 0`, `--cv-acento: 2`.
+- PDF ES sha256 `c9bccfd8f3a931a237cbcc77435a5f6eb4817a45b212bf3a400a5b1c5da67e60` = lock;
+  PDF EN sha256 `c57f0e42c05787c43c6239bf5d17b7a39dc4c1f0c4c1c6db2a6dd6bd21145a85` = lock.
+- Teléfono fuera del HTML (la única aparición de «8017» es un timestamp `1798017496826`).
+
+### Bloqueo del CI de GitHub Actions
+- Los jobs `gate`, `cableado`, `recorrido` y `veredicto` del run 51295992746 fallaron en ~7 s sin pasos.
+  La anotación de GitHub: «The job was not started because recent account payments have failed or your
+  spending limit needs to be increased. Please check the 'Billing & plans' section in your settings».
+  El run de `main` (51296053002) falla igual: es un bloqueo de facturación de la cuenta.
+- Requiere acción del usuario. No se fusiona a `main` hasta que el CI esté verde.
+  `classify`: autoriza_merge 0.952 · bloquear_si_ci_rojo 0.995 · verificar_produccion 0.999 · limpiar_rama 0.998.
