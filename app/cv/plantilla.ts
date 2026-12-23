@@ -140,7 +140,7 @@ export function preambulo(meta: MetadatosCV): MarcadoTeX[] {
     tex`\widowpenalty=10000`,
     tex`\clubpenalty=10000`,
     tex`\setlength{\parindent}{0pt}`,
-    tex`\setlength{\parskip}{3.5pt}`,
+    tex`\setlength{\parskip}{4pt}`,
     tex`\begin{document}`,
     tex`\setcounter{secnumdepth}{0}`,
   ]

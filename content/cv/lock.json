@@ -86,9 +86,9 @@
     },
     "entradas": {
       "app/cv/modelo.ts": "7753e760bcc8b01144eb775ee2be1cc82738fc995faa66ff85e745bd858afaf3",
-      "app/cv/plantilla.ts": "11e632dd3e31cb118ea33000515187bfb0cd6ea4d9c4f3f9d6dab30b7fa1c593",
+      "app/cv/plantilla.ts": "1d4971c3615a9e760f9900531cbbc9d5ed7d7bf3a66b294a891a64cc98a86e8a",
       "app/cv/tex-escape.ts": "c4f5c1ccf4397729a04105337b334d8aeb201e2b32656fc67a43992e5a3e5939",
-      "app/cv/tex.ts": "8d87c3a9ad33c043b701ab0e145b08fb735415f15271db574dbebebf82783eaa",
+      "app/cv/tex.ts": "58d26550f3e43a3808be7acec51390d8ce0b8ad7dadeaca223938dcf900b6bd8",
       "app/cv/traduccion/glosario.ts": "f088d43922281b3847e169b1b4a012f34f6a8f938802d90bb713ea1a02f841ab",
       "content/cv/en.json": "741e4646e623ed2945264458369edffc1a278e3dd614692829cbbe1458781ee2",
       "content/cv/es.json": "e261638edfb3f1c5027ee3768acb8e91194e04281da92d70f5e5fa6370f3db0b",
@@ -105,14 +105,14 @@
     },
     "salidas": {
       "es": {
-        "pdf": "c38f859b94f3522e3c6fb112250c33e058a3ba5a66ea4435ead19642185a54e8",
-        "semantico": "5597011facc65f4ff556b4312e2a53f6d21ae4315e3510106704c80ca7e11476",
+        "pdf": "c3fdd67f80e637963b5a0d18fdc5997df6a310472147c43a8e4fbc2c879c017f",
+        "semantico": "7c364966d675ef469bc5b7865e867e13148a6a264923e8d750d603deed94174a",
         "paginas": 3,
         "fecha": 1735689600
       },
       "en": {
-        "pdf": "155cb569f8b6b46a699d1cd743a9036a8462fe83396abea16cd8048690d4d0ba",
-        "semantico": "db8d7beca640751ad4246bedb61b74706c1bd185b16a26d64f999c2be36c85d4",
+        "pdf": "3e2739070500191446eac753633d883f448a4979bda3ce6d0df41dc77fc50799",
+        "semantico": "0ad03a269e3b13712578a19633c7ffee1248519159c5a356d92980cd8bc38498",
         "paginas": 3,
         "fecha": 1735689600
       }

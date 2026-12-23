@@ -36,7 +36,7 @@ import { exigirURI, type MarcadoTeX, tex } from './tex-escape.ts'
 // ── Piezas del documento ────────────────────────────────────────────────────
 
 /** Tamaños en un solo sitio: el cuerpo y sus dos voces auxiliares. */
-const CUERPO = tex`\fontsize{9.8pt}{13.2pt}\selectfont`
+const CUERPO = tex`\fontsize{10pt}{14.4pt}\selectfont`
 const META = tex`\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris}`
 const MONO = tex`\cvmono\fontsize{7.6pt}{9.4pt}\selectfont`
 
@@ -53,13 +53,13 @@ function entrada(titulo: MarcadoTeX, meta?: MarcadoTeX): MarcadoTeX[] {
   return [
     // Media entrada arriba y media abajo es el defecto más común de un CV.
     tex`\needspace{3\baselineskip}`,
-    tex`{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont ${titulo}}${derecha}\par`,
+    tex`{\cvmedium\fontsize{10.6pt}{13pt}\selectfont ${titulo}}${derecha}\par`,
   ]
 }
 
 /** La segunda línea de una entrada: organización, centro, emisor. */
 function sub(texto: MarcadoTeX): MarcadoTeX {
-  return tex`{\cvbook\fontsize{9.2pt}{11.8pt}\selectfont\color{cvgris} ${texto}}\par`
+  return tex`{\cvbook\fontsize{9.4pt}{12.2pt}\selectfont\color{cvgris} ${texto}}\par`
 }
 
 /** La línea técnica: stack, tecnologías, enlaces en mono. */
