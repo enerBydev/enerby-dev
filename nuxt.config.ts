@@ -35,7 +35,11 @@ export default defineNuxtConfig({
   // ejecutar nada— pero queda un worker vivo para lo que sí necesite servidor,
   // como el formulario de contacto. No hay que elegir entre estático y fullstack.
   nitro: {
-    preset: 'node-server',
+    // Para correr el servidor en local: NITRO_PRESET=node-server pnpm build
+    // (Nitro lee la variable de entorno y pisa este valor). El preset del repo
+    // es el de producción: con node-server fijo, dist/ no se genera y los
+    // gates de teléfono, recorrido y el deploy de Pages no tienen qué servir.
+    preset: 'cloudflare_pages',
     prerender: {
       crawlLinks: true,
       routes: ['/', '/404.html', '/sitemap.xml'],
