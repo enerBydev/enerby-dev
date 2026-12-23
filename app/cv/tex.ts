@@ -29,6 +29,7 @@
  * de verdad para las pruebas y para el documento.
  */
 
+import { DISENO } from './diseno.ts'
 import type { ModeloCV, SeccionCV } from './modelo.ts'
 import { cierre, type IdiomaCV, type MetadatosCV, preambulo } from './plantilla.ts'
 import { exigirURI, type MarcadoTeX, tex } from './tex-escape.ts'
@@ -36,9 +37,9 @@ import { exigirURI, type MarcadoTeX, tex } from './tex-escape.ts'
 // ── Piezas del documento ────────────────────────────────────────────────────
 
 /** Tamaños en un solo sitio: el cuerpo y sus dos voces auxiliares. */
-const CUERPO = tex`\fontsize{10pt}{14.4pt}\selectfont`
-const META = tex`\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris}`
-const MONO = tex`\cvmono\fontsize{7.6pt}{9.4pt}\selectfont`
+const CUERPO = tex`\fontsize{${DISENO.tipo.cuerpo.tamano}}{${DISENO.tipo.cuerpo.interlineado}}\selectfont`
+const META = tex`\cvmono\fontsize{${DISENO.tipo.meta.tamano}}{${DISENO.tipo.meta.interlineado}}\selectfont\color{cvgris}`
+const MONO = tex`\cvmono\fontsize{${DISENO.tipo.meta.tamano}}{${DISENO.tipo.meta.interlineado}}\selectfont`
 
 /** Una sección de verdad: título, filete (titlesec) y salto de página digno. */
 function tituloSeccion(texto: MarcadoTeX): MarcadoTeX[] {
@@ -53,13 +54,13 @@ function entrada(titulo: MarcadoTeX, meta?: MarcadoTeX): MarcadoTeX[] {
   return [
     // Media entrada arriba y media abajo es el defecto más común de un CV.
     tex`\needspace{3\baselineskip}`,
-    tex`{\cvmedium\fontsize{10.6pt}{13pt}\selectfont ${titulo}}${derecha}\par`,
+    tex`{\cvmedium\fontsize{${DISENO.tipo.entrada.tamano}}{${DISENO.tipo.entrada.interlineado}}\selectfont\color{cvazul} ${titulo}}${derecha}\par`,
   ]
 }
 
 /** La segunda línea de una entrada: organización, centro, emisor. */
 function sub(texto: MarcadoTeX): MarcadoTeX {
-  return tex`{\cvbook\fontsize{9.4pt}{12.2pt}\selectfont\color{cvgris} ${texto}}\par`
+  return tex`{\cvbook\fontsize{${DISENO.tipo.sub.tamano}}{${DISENO.tipo.sub.interlineado}}\selectfont\color{cvgris} ${texto}}\par`
 }
 
 /** La línea técnica: stack, tecnologías, enlaces en mono. */
@@ -97,13 +98,16 @@ function renderSeccion(seccion: SeccionCV, rotulos: ModeloCV['rotulos']): Marcad
 
   switch (seccion.tipo) {
     case 'perfil':
-      lineas.push(tex`{${CUERPO} ${seccion.resumen}}\par`)
+      // Justificado como el original: el bloque gana cuerpo. Las palabras
+      // largas se reparten con \emergencystretch (ya fijado en el preámbulo),
+      // sin partir palabras (hyphenpenalty=10000).
+      lineas.push(tex`{\rightskip=0pt \parfillskip=0pt plus 1fil ${CUERPO} ${seccion.resumen}}\par`)
       break
 
     case 'destacados':
       for (const grupo of seccion.grupos) {
         lineas.push(
-          tex`{\cvmono\fontsize{7.8pt}{9.6pt}\selectfont\color{cvgris}\MakeUppercase{${grupo.titulo}}}\par`,
+          tex`{\cvcategoria\fontsize{${DISENO.tipo.categoria.tamano}}{${DISENO.tipo.categoria.interlineado}}\selectfont\color{cvgris}\MakeUppercase{${grupo.titulo}}}\par`,
         )
         for (const d of grupo.destacados) {
           lineas.push(...entrada(tex`${d.nombre}`, d.anio ? tex`${d.anio}` : undefined))
@@ -131,7 +135,7 @@ function renderSeccion(seccion: SeccionCV, rotulos: ModeloCV['rotulos']): Marcad
       for (const puesto of seccion.puestos) {
         lineas.push(...entrada(tex`${puesto.rol}`, tex`${puesto.periodo}`))
         lineas.push(
-          tex`{\cvbook\fontsize{9.2pt}{11.6pt}\selectfont\color{cvgris} ${puesto.org}}\hfill{${META} ${puesto.lugar}}\par`,
+          tex`{\cvbook\fontsize{${DISENO.tipo.sub.tamano}}{${DISENO.tipo.sub.interlineado}}\selectfont\color{cvgris} ${puesto.org}}\hfill{${META} ${puesto.lugar}}\par`,
         )
         lineas.push(...lista(puesto.puntos.map((p) => tex`${p}`)))
         if (puesto.tecnologias) lineas.push(mono(tex`${puesto.tecnologias}`))
@@ -142,7 +146,9 @@ function renderSeccion(seccion: SeccionCV, rotulos: ModeloCV['rotulos']): Marcad
     case 'habilidades':
       for (const grupo of seccion.grupos) {
         lineas.push(tex`\needspace{2\baselineskip}`)
-        lineas.push(tex`{\cvmedium\fontsize{9.4pt}{11.6pt}\selectfont ${grupo.titulo}}\par`)
+        lineas.push(
+          tex`{\cvmedium\fontsize{${DISENO.tipo.sub.tamano}}{${DISENO.tipo.sub.interlineado}}\selectfont\color{cvgris} ${grupo.titulo}}\par`,
+        )
         for (const linea of grupo.lineas) lineas.push(tex`{${CUERPO} ${linea}}\par`)
       }
       break
@@ -193,11 +199,9 @@ function cabecera(modelo: ModeloCV): MarcadoTeX[] {
   for (const enlace of modelo.contacto.enlaces) exigirURI(enlace.href)
   const lineas = [
     tex`\begin{center}`,
-    tex`{\cvglifo}\par`,
+    tex`{\cvnombre\fontsize{${DISENO.tipo.nombre.tamano}}{${DISENO.tipo.nombre.interlineado}}\selectfont\color{cvazul} ${modelo.contacto.nombre}}\par`,
     tex`\vspace{1pt}`,
-    tex`{\cvmedium\fontsize{20pt}{23pt}\selectfont\color{cvtinta} ${modelo.contacto.nombre}}\par`,
-    tex`\vspace{1pt}`,
-    tex`{\cvbook\fontsize{10.5pt}{13pt}\selectfont\color{cvgris} ${modelo.titular}}\par`,
+    tex`{\cvbook\fontsize{${DISENO.tipo.titular.tamano}}{${DISENO.tipo.titular.interlineado}}\selectfont\color{cvtinta} ${modelo.titular}}\par`,
     tex`\vspace{2pt}`,
     mono(
       tex.unir(
@@ -222,7 +226,7 @@ function cabecera(modelo: ModeloCV): MarcadoTeX[] {
     )
   }
 
-  lineas.push(tex`\end{center}`, tex`{\color{cvtinta}\hrule height 0.8pt}`, tex`\vspace{2pt}`)
+  lineas.push(tex`\end{center}`, tex`{\color{cvfilete}\hrule height 0.8pt}`, tex`\vspace{2pt}`)
   return lineas
 }
 

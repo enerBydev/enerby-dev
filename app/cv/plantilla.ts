@@ -24,6 +24,7 @@
  * literales son la plantilla y cada dato interpolado se valida y se escapa.
  */
 
+import { DISENO } from './diseno.ts'
 import { type MarcadoTeX, tex } from './tex-escape.ts'
 
 export type IdiomaCV = 'es' | 'en'
@@ -67,7 +68,7 @@ export function preambulo(meta: MetadatosCV): MarcadoTeX[] {
     tex`% ── Geometría ────────────────────────────────────────────────────────────`,
     tex`% A4, una columna, los márgenes del CV que se imprimía desde el navegador`,
     tex`% (13–14 mm). Sin multicol y sin tablas para el contenido.`,
-    tex`\usepackage[a4paper,top=13mm,bottom=13mm,left=14mm,right=14mm]{geometry}`,
+    tex`\usepackage[a4paper,top=${DISENO.espacio.margenes.arriba},bottom=${DISENO.espacio.margenes.abajo},left=${DISENO.espacio.margenes.izquierda},right=${DISENO.espacio.margenes.derecha}]{geometry}`,
     tex`% ── Tipografía ───────────────────────────────────────────────────────────`,
     tex`\usepackage{fontspec}`,
     tex`\usepackage[${opcionesBabel}]{babel}`,
@@ -81,26 +82,20 @@ export function preambulo(meta: MetadatosCV): MarcadoTeX[] {
     tex`\newfontfamily\cvbook{Jost-400-Book}[Path=${f}, Extension=.ttf]`,
     tex`\newfontfamily\cvmedium{Jost-500-Medium}[Path=${f}, Extension=.ttf]`,
     tex`\newfontfamily\cvmono{JetBrainsMono-Regular}[Path=${f}, Extension=.ttf]`,
+    tex`% Tracking por ROL, no inline: cada familia lleva el suyo y así el`,
+    tex`% documento no reparte \addfontfeatures por el cuerpo.`,
+    tex`\newfontfamily\cvnombre{Jost-500-Medium}[Path=${f}, Extension=.ttf,LetterSpace=${String(DISENO.tipo.nombre.tracking)}]`,
+    tex`\newfontfamily\cvseccion{JetBrainsMono-Regular}[Path=${f}, Extension=.ttf,LetterSpace=${String(DISENO.tipo.seccion.tracking)}]`,
+    tex`\newfontfamily\cvcategoria{JetBrainsMono-Regular}[Path=${f}, Extension=.ttf,LetterSpace=${String(DISENO.tipo.categoria.tracking)}]`,
     tex`% ── Color ────────────────────────────────────────────────────────────────`,
-    tex`% El kit del sitio, sobre papel claro. El aqua no se usa como texto:`,
-    tex`% sobre blanco no se lee; el acento legible es el azul.`,
+    tex`% Los valores viven en app/cv/diseno.ts, medidos del CV original. El aqua`,
+    tex`% del sitio no se usa como texto: sobre blanco no se lee.`,
     tex`\usepackage{xcolor}`,
-    tex`\definecolor{cvazul}{HTML}{2E7FB8}`,
-    tex`\definecolor{cvtinta}{HTML}{14181A}`,
-    tex`\definecolor{cvgris}{HTML}{5A686B}`,
-    tex`\definecolor{cvfilete}{HTML}{B7CFDF}`,
-    tex`\definecolor{cvtenue}{HTML}{7C9497}`,
-    tex`% El glifo de la marca, vectorial: corchetes y aspa en TikZ. Nunca una`,
-    tex`% imagen de texto: un ATS no vería lo que hay dentro, y aquí no hay nada`,
-    tex`% que ver (es decoración).`,
-    tex`\usepackage{tikz}`,
-    tex`\newcommand{\cvglifo}{%`,
-    tex`  \begin{tikzpicture}[baseline=-0.5ex,line width=0.5pt,line cap=round,color=cvazul]`,
-    tex`    \draw (0,0.35) -- (0,-0.35) -- (0.10,-0.35);`,
-    tex`    \draw (0.62,0.35) -- (0.62,-0.35) -- (0.52,-0.35);`,
-    tex`    \draw (0.14,0.27) -- (0.48,-0.27);`,
-    tex`    \draw (0.48,0.27) -- (0.14,-0.27);`,
-    tex`  \end{tikzpicture}}`,
+    tex`\definecolor{cvazul}{HTML}{${DISENO.color.azul}}`,
+    tex`\definecolor{cvtinta}{HTML}{${DISENO.color.tinta}}`,
+    tex`\definecolor{cvcuerpo}{HTML}{${DISENO.color.cuerpo}}`,
+    tex`\definecolor{cvgris}{HTML}{${DISENO.color.gris}}`,
+    tex`\definecolor{cvfilete}{HTML}{${DISENO.color.filete}}`,
     tex`% ── Listas y secciones ───────────────────────────────────────────────────`,
     tex`\usepackage{enumitem}`,
     tex`\usepackage{titlesec}`,
@@ -108,13 +103,13 @@ export function preambulo(meta: MetadatosCV): MarcadoTeX[] {
     tex`% La viñeta es un punto con espacio real tras la etiqueta: el guion pegado al
     % texto (labelsep=0pt) se leía como parte de la frase.
     \setlist[itemize]{leftmargin=4mm,labelwidth=2.2mm,labelsep=1.8mm,`,
-    tex`  topsep=2pt,itemsep=1pt,parsep=0pt,partopsep=0pt,`,
+    tex`  topsep=${DISENO.espacio.listaArriba},itemsep=${DISENO.espacio.listaEntre},parsep=0pt,partopsep=0pt,`,
     tex`  label={\color{cvazul}\textbullet}}`,
     tex`\titleformat{\section}`,
-    tex`  {\cvmono\fontsize{8.5pt}{10pt}\selectfont\color{cvazul}}`,
+    tex`  {\cvseccion\fontsize{${DISENO.tipo.seccion.tamano}}{${DISENO.tipo.seccion.interlineado}}\selectfont\color{cvazul}}`,
     tex`  {}{0pt}{\MakeUppercase}`,
-    tex`  [\vspace{-1pt}{\color{cvfilete}\titlerule[0.4pt]}]`,
-    tex`\titlespacing*{\section}{0pt}{10pt plus 3pt minus 2pt}{4pt}`,
+    tex`  [\vspace{-0.5pt}{\color{cvfilete}\titlerule[0.5pt]}]`,
+    tex`\titlespacing*{\section}{0pt}{${DISENO.espacio.seccionAntes}}{${DISENO.espacio.seccionDespues}}`,
     tex`% ── Página ───────────────────────────────────────────────────────────────`,
     tex`% Sin número de página: el ATS no gana nada con él y puede mezclarse
     % con el texto extraído (medido: «2 IDIOMAS»). El CV no es un libro.
@@ -140,8 +135,9 @@ export function preambulo(meta: MetadatosCV): MarcadoTeX[] {
     tex`\widowpenalty=10000`,
     tex`\clubpenalty=10000`,
     tex`\setlength{\parindent}{0pt}`,
-    tex`\setlength{\parskip}{4pt}`,
+    tex`\setlength{\parskip}{${DISENO.espacio.parrafo}}`,
     tex`\begin{document}`,
+    tex`\color{cvcuerpo}`,
     tex`\setcounter{secnumdepth}{0}`,
   ]
 }

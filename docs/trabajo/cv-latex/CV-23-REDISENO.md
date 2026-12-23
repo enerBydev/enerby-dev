@@ -99,3 +99,59 @@ cv-lock-verificar: OK · 17 entradas · epoch 1735689600 · tectonic 0.17.0 · b
 - Sin Tagged PDF ni bookmarks (igual que antes; no es objetivo del ATS).
 - El rediseño es una iteración híbrida: el objetivo estético final necesita la
   aprobación del autor sobre el PNG renderizado.
+
+## 7 · Iteración 2 · el azul y la tipografía del original
+
+Petición del autor: quitar el glifo «[X]» de la cabecera, reusar el azul del CV
+antiguo, tipografía «más parecida a la del original» (que tenía más cuerpo) y
+nitidez con alto contraste.
+
+### Valores medidos del original (operadores rg/RG + `HojaCV.vue`)
+
+| Rol | Original | Anterior en LaTeX |
+|---|---|---|
+| azul | `#0F7FB5` | `#2E7FB8` |
+| tinta (titulares) | `#0B0E10` | `#14181A` |
+| cuerpo | `#14181A` | `#14181A` |
+| gris secundario | `#3D4A4D` | `#5A686B` |
+| filete de sección | `rgba(46,127,184,0.5)` ≈ `#96BFDB` | `#B7CFDF` |
+| cuerpo tipográfico | Jost 10.2pt / 15.3pt (line-height 1.5) | 10pt / 14.4pt |
+| nombre | 20pt azul, tracking −0.02em | 20pt tinta |
+| sección | mono 8pt azul, tracking 0.14em | mono 8.5pt azul |
+| etiqueta de categoría | mono 7.6pt, tracking 0.12em | Jost medium 7.8pt |
+| entradas | 10.4pt azul | Jost medium 10.4pt tinta |
+
+### Decisiones con classify (misma familia, `openrouter/typesafe/jev-1.16`)
+
+| Decisión | Respuesta |
+|---|---|
+| Nombre en azul | sí (0.96) |
+| Cuerpo exacto del original (10.2/15.3) | sí (0.99) |
+| Títulos de entrada en azul | sí (0.98) |
+| Tracking en títulos de sección | sí (0.70) |
+| Justificar el perfil | sí (0.85) |
+| Gris a `#3D4A4D` | sí (0.81) |
+| Filete azul translúcido | sí (0.94) |
+| Sistema de diseño como módulo de tokens | sí (0.90) |
+| Categorías en mono con tracking | sí (0.72) |
+
+### Arquitectura
+
+- `app/cv/diseno.ts`: tokens con ROL (color, tipo, espacio) y la procedencia de
+  cada valor en el comentario. `plantilla.ts` y `tex.ts` los consumen; no queda
+  un tamaño o color suelto en el cuerpo.
+- El tracking va en la DEFINICIÓN de cada familia (`\cvnombre`,
+  `\cvseccion`, `\cvcategoria`) y no repartido como `\addfontfeatures`
+  inline: un rol tipográfico, una familia.
+- Se elimina TikZ entero con el glifo: no queda paquete ni macro sin uso.
+
+### Evidencia
+
+```
+CV-ATS: todo en orden           (cobertura 107 visibles, extractores de acuerdo)
+# tests 351
+# pass 351
+# fail 0
+just typecheck → 0
+3 páginas A4 en ES y EN
+```
