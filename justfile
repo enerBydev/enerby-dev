@@ -375,6 +375,8 @@ cv-pruebas:
 #                con la web
 #   lock       → el lock corresponde con el contenido, con los PDF y con el
 #                entorno (Tectonic, bundle, qpdf, mupdf, poppler)
+#   visual     → renderiza cada página a PNG y mide márgenes y texto fuera del
+#                papel (el único gate que mira la PÁGINA)
 #   pruebas    → las pruebas puras del CV
 #
 # Exige la caché del bundle de Tectonic (--only-cached): una vez con red,
@@ -384,7 +386,7 @@ cv-pruebas:
 # NO va dentro de «ci»: compilar y leer PDFs tarda minutos y haría caro el gate
 # de cada commit. «ci» corre las pruebas puras; esto se corre antes de subir
 # (está en «antes-de-subir») y en el workflow del CV.
-cv-verificar: cv-tex cv-tex-en cv-pdf cv-ats cv-lock-verificar cv-pruebas
+cv-verificar: cv-tex cv-tex-en cv-pdf cv-ats cv-lock-verificar cv-visual cv-pruebas
 
 # Prepara la caché del bundle de Tectonic compilando CON RED cada documento
 # real que un gate compila, y después exige que TODOS compilen SIN RED.
