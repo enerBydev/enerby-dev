@@ -377,8 +377,32 @@ for (const [nombre, opciones] of [
 // `_headers` solo lo aplica el manejador de estáticos. Medido en producción: `/`
 // llevaba las cinco y `/no-existe` no llevaba ni Permissions-Policy ni COOP — o sea,
 // las rutas dinámicas iban con menos protección que las páginas.
+//
+// CON Host: enerby.dev. El middleware relaja a propósito HSTS, X-Frame-Options y
+// COOP fuera de producción (en local no tienen sentido y estorban al devtools);
+// medir con 127.0.0.1 comprobaría justo el camino que no se sirve al público.
+// `fetch` no deja fijar Host, así que se pide con node:http.
+const cabecerasDeProduccion = (ruta) =>
+  new Promise((listo) => {
+    const p = peticionHttp(
+      {
+        host: '127.0.0.1',
+        port: PUERTO_WORKER,
+        path: ruta,
+        method: 'GET',
+        headers: { host: 'enerby.dev' },
+      },
+      (r) => {
+        r.resume()
+        listo(r.headers)
+      },
+    )
+    p.on('error', () => listo({}))
+    p.end()
+  })
+
 {
-  const r = await fetch(`http://127.0.0.1:${PUERTO_WORKER}/no-existe-esta-ruta`)
+  const r = await cabecerasDeProduccion('/no-existe-esta-ruta')
   const exigidas = [
     'content-security-policy',
     'strict-transport-security',
@@ -388,7 +412,7 @@ for (const [nombre, opciones] of [
     'cross-origin-opener-policy',
     'permissions-policy',
   ]
-  const faltan = exigidas.filter((h) => !r.headers.get(h))
+  const faltan = exigidas.filter((h) => !r[h])
   anota(
     'cabeceras en el worker',
     faltan.length === 0,

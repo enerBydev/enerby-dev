@@ -1,7 +1,7 @@
 {
   "codigo": "es",
   "titular": "Desarrollador de Software Fullstack · especializado en backend con Rust",
-  "resumen": "Desarrollador de software con el peso en el backend, que aprende construyendo. Diseño, desarrollo y despliego proyectos reales con Rust y TypeScript, apoyándome en flujos de trabajo [...]",
+  "resumen": "Desarrollador de software con el peso en el backend, que aprende construyendo. Diseño, desarrollo y despliego proyectos reales con Rust y TypeScript, apoyándome en flujos de trabajo asistidos por IA (Claude Code, Codex) para avanzar con rapidez y criterio. He llevado proyectos propios hasta producción —un proxy para tráfico de APIs de LLM y un microservicio serverless en Cloudflare— sobre una base de formación técnica en informática (CONALEP) y experiencia en campo técnico y trato con cliente. Me interesan la seguridad informática y la divulgación responsable de vulnerabilidades. Mi mayor fortaleza no es memorizar sintaxis: es integrar herramientas, resolver problemas y persistir hasta dejar la solución funcionando y desplegada.",
   "destacados": [
     {
       "slug": "nexus-ai-gateway",

@@ -1,0 +1,7 @@
+# pnpm 11 bloquea por defecto los scripts de instalacion, y esbuild necesita el suyo.
+# Sin esto `pnpm install` sale con codigo 1 (ERR_PNPM_IGNORED_BUILDS) y eso tumba el
+# build de Nuxt, que lanza un install interno. El binario si se crea; lo que rompe es
+# el codigo de salida. Medido en esta maquina el 2026-08-15, y vuelto a medir en CI
+# el 2026-12-22 tras borrarse el archivo: gate, cableado y recorrido en rojo.
+allowBuilds:
+  esbuild: true

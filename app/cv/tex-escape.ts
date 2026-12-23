@@ -229,6 +229,12 @@ const MAPA_ESCAPE: Record<string, string> = {
   // del texto, sin matemáticas. Medido en el corpus adversarial.
   '%': '\\char"0025{}',
   _: '\\_',
+  // La comilla simple ASCII sale del PDF como ’ (U+2019) con Jost: el glifo de
+  // U+0027 comparte dibujo con el de U+2019 y el ToUnicode de xdvipdfmx elige
+  // el segundo (medido: «I've» del EN no se encontraba en el gate ATS;
+  // \\char"0027 tampoco bastó). \\textquotesingle sí es un glifo distinto que
+  // extrae como ' (verificado con un documento mínimo y pdftotext).
+  "'": '\\textquotesingle{}',
   '^': '\\textasciicircum{}',
   '~': '\\textasciitilde{}',
 }

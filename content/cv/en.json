@@ -1,7 +1,7 @@
 {
   "codigo": "en",
   "titular": "Full-Stack Software Developer · Backend-focused · Rust",
-  "resumen": "Backend-leaning software developer who learns by building. I design, develop and deploy real projects with Rust and TypeScript, using AI-assisted workflows (Claude Code, Codex) to move[...]",
+  "resumen": "Backend-leaning software developer who learns by building. I design, develop and deploy real projects with Rust and TypeScript, using AI-assisted workflows (Claude Code, Codex) to move fast and with judgment. I've taken personal projects to production —a proxy for LLM API traffic and a serverless microservice on Cloudflare— on a foundation of formal technical training in computer science (CONALEP) and hands-on experience in technical fieldwork and client-facing roles. I'm interested in information security and responsible vulnerability disclosure. My greatest strength isn't memorizing syntax: it's integrating tools, solving problems and persisting until the solution works and ships.",
   "destacados": [
     {
       "slug": "nexus-ai-gateway",

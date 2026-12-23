@@ -186,6 +186,7 @@ just cv-tex && just cv-tex-en     # .tex + cobertura + golden + paridad
 just cv-pdf                      # compila DOS veces y promueve solo si verificó
 just cv-lock-verificar           # lock ↔ contenido ↔ PDF ↔ entorno
 just cv-ats                      # ATS sobre el PDF servido (+ paridad si hay dist/)
+just cv-visual                   # render PNG por página + márgenes medidos (revisión)
 just cv-verificar                # todo lo anterior + pruebas, en un verbo
 ```
 
@@ -197,6 +198,9 @@ Qué significa cada resultado:
   el cambio es intencionado y ya lo entendiste; no para «que pase» un gate.
 - `cv-lock-verificar` nombra la unidad que falla (`content/cv/es.json`, `tectonic:bundle`,
   un hash del PDF…). Esa unidad es el diagnóstico.
+- `cv-visual` deja cada página como PNG en `build/cv-visual/` (no versionado) y mide la
+  mancha real con `pdftotext -bbox`: márgenes por página, palabras y texto fuera del papel.
+  Es el único gate que mira la PÁGINA; los demás son textuales o estructurales.
 - `SOURCE_DATE_EPOCH` y el `epoch` del lock tienen que corresponder con el PDF; tocarlos a
   mano pone rojo.
 

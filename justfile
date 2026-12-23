@@ -339,6 +339,16 @@ cv-lock-verificar:
 cv-ats *ARGS:
     node --experimental-strip-types verificacion/cv-ats.mjs {{ARGS}}
 
+# El gate VISUAL del CV: renderiza cada página a PNG (build/cv-visual/) para
+# revisión y mide la mancha con pdftotext -bbox: márgenes reales por página,
+# palabras y texto fuera del papel. Los demás gates son textuales; este es el
+# que ve la PÁGINA.
+#
+#   just cv-visual              # ES y EN, 110 dpi
+#   just cv-visual --idioma en  # uno solo
+cv-visual *ARGS:
+    node --experimental-strip-types verificacion/cv-visual.mjs {{ARGS}}
+
 # Las pruebas del CV que no compilan nada: generador, contrato, lock, ATS sobre
 # PDFs sintéticos, traducción, workflow y panel. Node las corre con su runner,
 # sin dependencia nueva.
@@ -365,6 +375,8 @@ cv-pruebas:
 #                con la web
 #   lock       → el lock corresponde con el contenido, con los PDF y con el
 #                entorno (Tectonic, bundle, qpdf, mupdf, poppler)
+#   visual     → renderiza cada página a PNG y mide márgenes y texto fuera del
+#                papel (el único gate que mira la PÁGINA)
 #   pruebas    → las pruebas puras del CV
 #
 # Exige la caché del bundle de Tectonic (--only-cached): una vez con red,
@@ -374,7 +386,7 @@ cv-pruebas:
 # NO va dentro de «ci»: compilar y leer PDFs tarda minutos y haría caro el gate
 # de cada commit. «ci» corre las pruebas puras; esto se corre antes de subir
 # (está en «antes-de-subir») y en el workflow del CV.
-cv-verificar: cv-tex cv-tex-en cv-pdf cv-ats cv-lock-verificar cv-pruebas
+cv-verificar: cv-tex cv-tex-en cv-pdf cv-ats cv-lock-verificar cv-visual cv-pruebas
 
 # Prepara la caché del bundle de Tectonic compilando CON RED cada documento
 # real que un gate compila, y después exige que TODOS compilen SIN RED.

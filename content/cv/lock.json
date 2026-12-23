@@ -9,10 +9,10 @@
       "hashEn": "9565d4e750312cee35066312b1303423a563147a0007a3d7b484a6c00d0fb874",
       "estado": "humano"
     },
-    "5047455f1e312419ebba3e4b85e3d203a9dc674e78136df34cf056561b915ecb": {
+    "cb2d83d7fb0df90442cc1b6b1bcae0f21d3f8ce7279545b72069f964d0d71ccb": {
       "unidad": "es.resumen",
-      "hashEs": "5047455f1e312419ebba3e4b85e3d203a9dc674e78136df34cf056561b915ecb",
-      "hashEn": "1a3bf1582a90a3e51ab46c66ba96f1fa17f65565a1e88437c84277043ace2a44",
+      "hashEs": "cb2d83d7fb0df90442cc1b6b1bcae0f21d3f8ce7279545b72069f964d0d71ccb",
+      "hashEn": "89b402d25b34d7186af63d24e497553e0441cfbc549edad85b7b25b8f2332319",
       "estado": "humano"
     },
     "e5ed58f49d06dce2eb663d797217325e459e2e903d495e083a8eefce3b7a180b": {
@@ -86,18 +86,18 @@
     },
     "entradas": {
       "app/cv/modelo.ts": "7753e760bcc8b01144eb775ee2be1cc82738fc995faa66ff85e745bd858afaf3",
-      "app/cv/plantilla.ts": "8e1c5b8e9187df1cd93fd7b8bb219a55d1fdc2389ac961cfad9e1ed38c99a29d",
-      "app/cv/tex-escape.ts": "2bc6c3e40efbc95f80d71d9e93eb4521796aa02e59ecfa65ad4a615bc83ad452",
-      "app/cv/tex.ts": "3f900b9d6ba72697f2175b62f5957c6dcf55bb54a389b3d98b1f3b50dfe8da08",
+      "app/cv/plantilla.ts": "9e8ecd4a589ef5d56e82bd6287b37feb27082d0091d2e8a83f62b2dc3b276103",
+      "app/cv/tex-escape.ts": "c4f5c1ccf4397729a04105337b334d8aeb201e2b32656fc67a43992e5a3e5939",
+      "app/cv/tex.ts": "6d6c6e09b4c08f0e972dc8193917e692e7881e9c45a1b8a23cb8fcceb9596a61",
       "app/cv/traduccion/glosario.ts": "f088d43922281b3847e169b1b4a012f34f6a8f938802d90bb713ea1a02f841ab",
-      "content/cv/en.json": "627868cade8286dadd951ae0f3d0c78cbda88516a388c00b9fac8be742029b85",
-      "content/cv/es.json": "b0b49da25d90a178b4708f8cb40eab7465c7d5df562ee7e36731a81a00ffe311",
+      "content/cv/en.json": "741e4646e623ed2945264458369edffc1a278e3dd614692829cbbe1458781ee2",
+      "content/cv/es.json": "e261638edfb3f1c5027ee3768acb8e91194e04281da92d70f5e5fa6370f3db0b",
       "content/cv/fuentes/JetBrainsMono-Regular.ttf": "c5d0ee74c4e0d7705e4c5790b477e2d336e39d390dc379588f5a2b929bc56c66",
       "content/cv/fuentes/Jost-300-Light.ttf": "88027c9e1ff51b10373b950c962d2430b38523a76496a6d8cdc65ccd99408d6e",
       "content/cv/fuentes/Jost-400-Book.ttf": "60de951651870fd2dbbd099a96f9321f183171cd7d73047905787f37d2ec2a13",
       "content/cv/fuentes/Jost-500-Medium.ttf": "70a969b31bb2089340e442d4520f1b418eb389b881418451d22824a389648a31",
       "content/cv/glosario.json": "d0a656c4e4f1ec05aa800ecc91a24e3b6b76a75fc6e4288f9710c4a9011be770",
-      "content/cv/traduccion.lock.json": "7ed277f76f2a7ef0e0504050bb078b939d41fb9e0ef2d02e887445aee525efe8",
+      "content/cv/traduccion.lock.json": "b3eaf23d1f24d45924f6c5278fd50b8a31885fe90f3bfbcd309b095f36e690c1",
       "proyeccion:perfil.ts": "4d85c2119f495406b9f784173f49df77949a64544e5d31a41df5070b03107a15",
       "proyeccion:proyectos.json": "de2972a17f8d9971ed9f7e5b187c6940a5a9f72ae40471988cf740382b22f6fa",
       "tectonic:bundle": "8cf26705d159b5d927a2ccbabd046dfa5e60e7296f6f39bf2620728151cb734b",
@@ -105,14 +105,14 @@
     },
     "salidas": {
       "es": {
-        "pdf": "c733cc74478bca66f70c2129dbdeec7b023e3ed05298b2ad794c910c6830e23b",
-        "semantico": "7c4753fb095e249cc643c887e9ba9a10ab9e213a5af93f0e2a2b082e870e9c75",
+        "pdf": "c9bccfd8f3a931a237cbcc77435a5f6eb4817a45b212bf3a400a5b1c5da67e60",
+        "semantico": "7342e24108eb110edd2417fa49478da43ea6c98373e69bd28d285b86d4fbeb55",
         "paginas": 3,
         "fecha": 1735689600
       },
       "en": {
-        "pdf": "8f7bebeb9cf7b216b8e095a8a7c6babf0bc3b6745f629ed178f0775805cc3c82",
-        "semantico": "83425ae2389b761bb77cf1f31723292b435ef3a54f02087ea7a2e75f7c13958a",
+        "pdf": "c57f0e42c05787c43c6239bf5d17b7a39dc4c1f0c4c1c6db2a6dd6bd21145a85",
+        "semantico": "d7280131e2048d1d43c41f8e7c99f344b45b7159429272bb38e074114ed663b0",
         "paginas": 3,
         "fecha": 1735689600
       }

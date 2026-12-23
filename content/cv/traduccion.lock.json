@@ -9,10 +9,10 @@
       "modelo": null,
       "prompt": null
     },
-    "5047455f1e312419ebba3e4b85e3d203a9dc674e78136df34cf056561b915ecb": {
+    "cb2d83d7fb0df90442cc1b6b1bcae0f21d3f8ce7279545b72069f964d0d71ccb": {
       "unidad": "es.resumen",
-      "hashEs": "5047455f1e312419ebba3e4b85e3d203a9dc674e78136df34cf056561b915ecb",
-      "hashEn": "1a3bf1582a90a3e51ab46c66ba96f1fa17f65565a1e88437c84277043ace2a44",
+      "hashEs": "cb2d83d7fb0df90442cc1b6b1bcae0f21d3f8ce7279545b72069f964d0d71ccb",
+      "hashEn": "89b402d25b34d7186af63d24e497553e0441cfbc549edad85b7b25b8f2332319",
       "proveedor": null,
       "modelo": null,
       "prompt": null
@@ -1263,10 +1263,10 @@
         "versionPrompt": 1,
         "hashGlosario": "fb9db08b0b99083f6dfee676de833f89ae966ffb9a6543d0ac871b33a77a44fe"
       },
-      "resumen::45b5a83c135efe2ed656f24041e514a047b0e5c48bcef12e0e06a2450a22e4d6": {
+      "resumen::b49f2212ffb0e5984b7eb2e0a97c6f9834d940bf2f56dd898b2252d12db3d12e": {
         "ruta": "resumen",
-        "hashEs": "45b5a83c135efe2ed656f24041e514a047b0e5c48bcef12e0e06a2450a22e4d6",
-        "hashEn": "96f24e6bc252de704e76a7e4c924e4d2d515938ee53259fd3ef950cbf3bacac4",
+        "hashEs": "b49f2212ffb0e5984b7eb2e0a97c6f9834d940bf2f56dd898b2252d12db3d12e",
+        "hashEn": "b0cc5f79a5794c0e391a6cd650fde4837e1341c494cef8c27a6a844d0442da1e",
         "estado": "humano",
         "proveedor": null,
         "modelo": null,

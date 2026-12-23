@@ -146,4 +146,3 @@ export function obtenerBaseContacto(evento: import('h3').H3Event): {
   }
   return { base: baseMemoria, esMock: true }
 }
-
