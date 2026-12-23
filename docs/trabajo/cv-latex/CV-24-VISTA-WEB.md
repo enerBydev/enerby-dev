@@ -1,6 +1,6 @@
 # CV-24 · La vista web /cv y /cv/en alineadas con el diseño del PDF
 
-Issue: #89 · Rama: `cv/CV-24-vista-web-monocroma` · PR: por abrir
+Issue: #89 · Rama: `cv/CV-24-vista-web-monocroma` · PR: #90
 
 ## 1 · El síntoma
 
