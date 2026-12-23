@@ -339,6 +339,16 @@ cv-lock-verificar:
 cv-ats *ARGS:
     node --experimental-strip-types verificacion/cv-ats.mjs {{ARGS}}
 
+# El gate VISUAL del CV: renderiza cada página a PNG (build/cv-visual/) para
+# revisión y mide la mancha con pdftotext -bbox: márgenes reales por página,
+# palabras y texto fuera del papel. Los demás gates son textuales; este es el
+# que ve la PÁGINA.
+#
+#   just cv-visual              # ES y EN, 110 dpi
+#   just cv-visual --idioma en  # uno solo
+cv-visual *ARGS:
+    node --experimental-strip-types verificacion/cv-visual.mjs {{ARGS}}
+
 # Las pruebas del CV que no compilan nada: generador, contrato, lock, ATS sobre
 # PDFs sintéticos, traducción, workflow y panel. Node las corre con su runner,
 # sin dependencia nueva.

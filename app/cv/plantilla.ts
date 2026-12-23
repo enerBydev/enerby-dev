@@ -67,11 +67,15 @@ export function preambulo(meta: MetadatosCV): MarcadoTeX[] {
     tex`% ── Geometría ────────────────────────────────────────────────────────────`,
     tex`% A4, una columna, los márgenes del CV que se imprimía desde el navegador`,
     tex`% (13–14 mm). Sin multicol y sin tablas para el contenido.`,
-    tex`\usepackage[a4paper,top=13mm,bottom=13mm,left=14mm,right=14mm,footskip=7mm]{geometry}`,
+    tex`\usepackage[a4paper,top=13mm,bottom=13mm,left=14mm,right=14mm]{geometry}`,
     tex`% ── Tipografía ───────────────────────────────────────────────────────────`,
     tex`\usepackage{fontspec}`,
     tex`\usepackage[${opcionesBabel}]{babel}`,
     tex`\usepackage{microtype}`,
+    tex`% SIN ligaduras TeX: con ellas ' se pinta ’ y -- se vuelve –. El ATS
+    % compara el texto del PDF con el JSON y deja de encontrarlo (medido:
+    % «I've» del EN). Common deja kerning y ligaduras reales de la fuente.
+    \defaultfontfeatures{Ligatures=Common}`,
     tex`\setmainfont{Jost-400-Book}[Path=${f}, Extension=.ttf]`,
     tex`\newfontfamily\cvlight{Jost-300-Light}[Path=${f}, Extension=.ttf]`,
     tex`\newfontfamily\cvbook{Jost-400-Book}[Path=${f}, Extension=.ttf]`,
@@ -101,20 +105,21 @@ export function preambulo(meta: MetadatosCV): MarcadoTeX[] {
     tex`\usepackage{enumitem}`,
     tex`\usepackage{titlesec}`,
     tex`\usepackage{needspace}`,
-    tex`\setlist[itemize]{leftmargin=3.6mm,labelwidth=3.6mm,labelsep=0pt,`,
-    tex`  topsep=0.5pt,itemsep=0.2pt,parsep=0pt,partopsep=0pt,`,
-    tex`  label={\color{cvazul}\rule[0.35ex]{2.2mm}{0.5pt}}}`,
+    tex`% La viñeta es un punto con espacio real tras la etiqueta: el guion pegado al
+    % texto (labelsep=0pt) se leía como parte de la frase.
+    \setlist[itemize]{leftmargin=4mm,labelwidth=2.2mm,labelsep=1.8mm,`,
+    tex`  topsep=2pt,itemsep=1pt,parsep=0pt,partopsep=0pt,`,
+    tex`  label={\color{cvazul}\textbullet}}`,
     tex`\titleformat{\section}`,
     tex`  {\cvmono\fontsize{8.5pt}{10pt}\selectfont\color{cvazul}}`,
     tex`  {}{0pt}{\MakeUppercase}`,
     tex`  [\vspace{-1pt}{\color{cvfilete}\titlerule[0.4pt]}]`,
-    tex`\titlespacing*{\section}{0pt}{7pt plus 2pt minus 1pt}{3pt}`,
+    tex`\titlespacing*{\section}{0pt}{10pt plus 3pt minus 2pt}{4pt}`,
     tex`% ── Página ───────────────────────────────────────────────────────────────`,
-    tex`\usepackage{fancyhdr}`,
-    tex`\pagestyle{fancy}`,
-    tex`\fancyhf{}`,
-    tex`\renewcommand{\headrulewidth}{0pt}`,
-    tex`\fancyfoot[C]{\cvmono\fontsize{6.5pt}{8pt}\selectfont\color{cvtenue}\thepage}`,
+    tex`% Sin número de página: el ATS no gana nada con él y puede mezclarse
+    % con el texto extraído (medido: «2 IDIOMAS»). El CV no es un libro.
+    \pagestyle{empty}`,
+    tex`\raggedbottom`,
     tex`% ── Metadatos ────────────────────────────────────────────────────────────`,
     tex`\usepackage[hidelinks,unicode,`,
     tex`  pdftitle={${meta.titulo}},`,
@@ -135,10 +140,8 @@ export function preambulo(meta: MetadatosCV): MarcadoTeX[] {
     tex`\widowpenalty=10000`,
     tex`\clubpenalty=10000`,
     tex`\setlength{\parindent}{0pt}`,
-    tex`\setlength{\parskip}{2.5pt}`,
+    tex`\setlength{\parskip}{3.5pt}`,
     tex`\begin{document}`,
-    tex`% La primera página no lleva número: el CV no es un libro.`,
-    tex`\thispagestyle{empty}`,
     tex`\setcounter{secnumdepth}{0}`,
   ]
 }

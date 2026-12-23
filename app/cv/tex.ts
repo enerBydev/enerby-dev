@@ -36,7 +36,7 @@ import { exigirURI, type MarcadoTeX, tex } from './tex-escape.ts'
 // ── Piezas del documento ────────────────────────────────────────────────────
 
 /** Tamaños en un solo sitio: el cuerpo y sus dos voces auxiliares. */
-const CUERPO = tex`\fontsize{9.6pt}{12.2pt}\selectfont`
+const CUERPO = tex`\fontsize{9.8pt}{13.2pt}\selectfont`
 const META = tex`\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris}`
 const MONO = tex`\cvmono\fontsize{7.6pt}{9.4pt}\selectfont`
 
@@ -53,18 +53,30 @@ function entrada(titulo: MarcadoTeX, meta?: MarcadoTeX): MarcadoTeX[] {
   return [
     // Media entrada arriba y media abajo es el defecto más común de un CV.
     tex`\needspace{3\baselineskip}`,
-    tex`{\cvmedium\fontsize{10.2pt}{12.4pt}\selectfont ${titulo}}${derecha}\par`,
+    tex`{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont ${titulo}}${derecha}\par`,
   ]
 }
 
 /** La segunda línea de una entrada: organización, centro, emisor. */
 function sub(texto: MarcadoTeX): MarcadoTeX {
-  return tex`{\cvbook\fontsize{9.2pt}{11.6pt}\selectfont\color{cvgris} ${texto}}\par`
+  return tex`{\cvbook\fontsize{9.2pt}{11.8pt}\selectfont\color{cvgris} ${texto}}\par`
 }
 
 /** La línea técnica: stack, tecnologías, enlaces en mono. */
 function mono(texto: MarcadoTeX): MarcadoTeX {
   return tex`{${MONO}\color{cvgris} ${texto}}\par`
+}
+
+/**
+ * Un enlace clicable SOLO si la URI no necesita escapes de TeX.
+ *
+ * \href recibe la URI cruda: un _, # o % la rompería. Los datos ya pasan por
+ * exigirURI (http/https/mailto); aquí se decide además si es seguro como
+ * argumento. Si no lo es, el texto se pinta igual, sin anotación: el ATS lee
+ * lo mismo y nadie pierde información.
+ */
+function enlace(uri: string, texto: MarcadoTeX): MarcadoTeX {
+  return /^[A-Za-z0-9:/@.-]+$/.test(uri) ? tex`\href{${uri}}{${texto}}` : texto
 }
 
 /** Un grupo de viñetas como UNA lista real (enumitem), no guiones sueltos. */
@@ -99,7 +111,14 @@ function renderSeccion(seccion: SeccionCV, rotulos: ModeloCV['rotulos']): Marcad
           if (enlaces.length > 0) {
             // Un enlace mal formado no entra al documento ni como texto.
             for (const u of enlaces) exigirURI(u)
-            lineas.push(mono(tex`${enlaces.map((u) => u.replace(/^https?:\/\//, '')).join(' | ')}`))
+            lineas.push(
+              mono(
+                tex.unir(
+                  enlaces.map((u) => enlace(u, tex`${u.replace(/^https?:\/\//, '')}`)),
+                  ' | ',
+                ),
+              ),
+            )
           }
           lineas.push(...lista(d.lineas.map((l) => tex`${l}`)))
           lineas.push(mono(tex`${rotulos.stack}: ${d.stack.join(' · ')}`))
@@ -181,12 +200,26 @@ function cabecera(modelo: ModeloCV): MarcadoTeX[] {
     tex`{\cvbook\fontsize{10.5pt}{13pt}\selectfont\color{cvgris} ${modelo.titular}}\par`,
     tex`\vspace{2pt}`,
     mono(
-      tex`${[modelo.contacto.ubicacion, modelo.contacto.email, modelo.contacto.telefono].join(' | ')}`,
+      tex.unir(
+        [
+          tex`${modelo.contacto.ubicacion}`,
+          enlace('mailto:' + modelo.contacto.email, tex`${modelo.contacto.email}`),
+          tex`${modelo.contacto.telefono}`,
+        ],
+        ' | ',
+      ),
     ),
   ]
 
   if (modelo.contacto.enlaces.length > 0) {
-    lineas.push(mono(tex`${modelo.contacto.enlaces.map((enlace) => enlace.texto).join(' | ')}`))
+    lineas.push(
+      mono(
+        tex.unir(
+          modelo.contacto.enlaces.map((e) => enlace(e.href, tex`${e.texto}`)),
+          ' | ',
+        ),
+      ),
+    )
   }
 
   lineas.push(tex`\end{center}`, tex`{\color{cvtinta}\hrule height 0.8pt}`, tex`\vspace{2pt}`)

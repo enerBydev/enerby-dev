@@ -22,10 +22,10 @@ export const FIXTURES_MOCK: Record<string, FixtureMock> = {
     en: 'Full-Stack Software Developer · Rust backend specialist',
   },
   // resumen
-  '45b5a83c135efe2ed656f24041e514a047b0e5c48bcef12e0e06a2450a22e4d6': {
-    es: 'Desarrollador de software con el peso en el backend, que aprende construyendo. Diseño, desarrollo y despliego proyectos reales con Rust y TypeScript, apoyándome en flujos de trabajo [...]',
+  b49f2212ffb0e5984b7eb2e0a97c6f9834d940bf2f56dd898b2252d12db3d12e: {
+    es: 'Desarrollador de software con el peso en el backend, que aprende construyendo. Diseño, desarrollo y despliego proyectos reales con Rust y TypeScript, apoyándome en flujos de trabajo asistidos por IA (Claude Code, Codex) para avanzar con rapidez y criterio. He llevado proyectos propios hasta producción —un proxy para tráfico de APIs de LLM y un microservicio serverless en Cloudflare— sobre una base de formación técnica en informática (CONALEP) y experiencia en campo técnico y trato con cliente. Me interesan la seguridad informática y la divulgación responsable de vulnerabilidades. Mi mayor fortaleza no es memorizar sintaxis: es integrar herramientas, resolver problemas y persistir hasta dejar la solución funcionando y desplegada.',
     contexto: 'CV · cabecera · resumen',
-    en: 'Software developer with a backend focus who learns by building. I design, develop and deploy real projects with Rust and TypeScript, leaning on workflows [...]',
+    en: "Backend-leaning software developer who learns by building. I design, develop and deploy real projects with Rust and TypeScript, using AI-assisted workflows (Claude Code, Codex) to move fast and with judgment. I've taken personal projects to production —a proxy for LLM API traffic and a serverless microservice on Cloudflare— on a foundation of formal technical training in computer science (CONALEP) and hands-on experience in technical fieldwork and client-facing roles. I'm interested in information security and responsible vulnerability disclosure. My greatest strength isn't memorizing syntax: it's integrating tools, solving problems and persisting until the solution works and ships.",
   },
   // destacados[].lineas[]
   a929e3c4ce581c7394b327b803f63cde9b9844d6ab422c6a3670cb22259e323f: {
