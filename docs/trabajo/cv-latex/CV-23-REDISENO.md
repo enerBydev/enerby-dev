@@ -155,3 +155,64 @@ CV-ATS: todo en orden           (cobertura 107 visibles, extractores de acuerdo)
 just typecheck → 0
 3 páginas A4 en ES y EN
 ```
+
+## 8 · Iteración 3 · paleta monocromática de negros
+
+Petición del autor: en lugar de azul, tonos negros monocromáticos para realzar
+el contraste y la comodidad de lectura; posteriormente mostrar el CV ES
+renderizado.
+
+### Paleta final (contraste WCAG 2.x medido sobre blanco)
+
+| Token | Hex | Contraste | Uso |
+|---|---|---|---|
+| `acento` | `#000000` | 21.00:1 | nombre, títulos de sección y de entrada, viñetas, regla de cabecera |
+| `cuerpo` | `#14181A` | 17.87:1 | texto corrido y línea del rol |
+| `secundario` | `#3D4A4D` | 9.19:1 | organización, lugar, periodo, stack, categorías, metadatos |
+| `filete` | `#8A9497` | 3.10:1 | reglas finas bajo los títulos de sección |
+
+Los tres niveles de texto superan **AAA (7:1)**; el filete es decoración
+estructural, no texto. Desaparecen `cvazul`, `cvtinta` y `cvtenue`; los
+colores LaTeX quedan como `cvacento`, `cvcuerpo`, `cvgris` y `cvfilete`.
+
+### Decisiones con classify (`openrouter/typesafe/jev-1.16`)
+
+| Decisión | Respuesta |
+|---|---|
+| Monocromo estricto (sin rastro de azul) | sí (0.88) |
+| Acento (nombre, secciones, entradas) | `#000000` (0.78) |
+| Color del cuerpo | `#14181A` (0.95) |
+| Color secundario | `#3D4A4D` (0.66) |
+| Color de la viñeta | `#000000` (0.93) |
+| Objetivo de contraste | AAA (0.78) |
+| Secciones diferenciadas algo más que por tamaño | sí (0.77) |
+| Cuerpo en Jost Book (regular) | sí (0.78) |
+| Regla de cabecera negra | sí (0.64) |
+| Reducir grises | sí (0.62) |
+| Peso del nombre | Jost Medium (0.80) |
+| Color del filete | empate `#8A9497` (0.48) / `#3D4A4D` (0.49) → `#8A9497` por jerarquía visual (el gris oscuro se confundiría con el texto secundario) |
+| Grosor del filete | 0.5pt (0.51, empate → se queda) |
+
+### Cambios de código
+
+- `app/cv/diseno.ts`: tokens de color con la procedencia y la tabla de contraste;
+  constante de grosor de filete y regla de cabecera.
+- `app/cv/plantilla.ts`: `\definecolor` monocromáticos; `\titleformat` y
+  viñetas en `cvacento`; regla de sección `\titlerule[0.5pt]` en `cvfilete`.
+- `app/cv/tex.ts`: nombre y títulos de entrada en `cvacento`; titular en
+  `cvcuerpo`; regla de cabecera `0.8pt` en `cvacento`.
+- Golden `pruebas/fixtures/cv/{es,en}.tex`, lock y PDFs regenerados.
+
+### Evidencia
+
+```
+cv-tex: golden OK · pruebas/fixtures/cv/es.tex
+cv-tex: golden OK · pruebas/fixtures/cv/en.tex
+CV-ATS: todo en orden
+cv-lock-verificar: OK · 17 entradas · epoch 1735689600 · tectonic 0.17.0 · bundle 6ffe055852f8…
+# tests 351
+# pass 351
+# fail 0
+just cv-visual: 6 páginas renderizadas · sin problemas
+3 páginas A4 en ES y EN · compilaciones byte-idénticas
+```

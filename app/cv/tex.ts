@@ -54,7 +54,7 @@ function entrada(titulo: MarcadoTeX, meta?: MarcadoTeX): MarcadoTeX[] {
   return [
     // Media entrada arriba y media abajo es el defecto más común de un CV.
     tex`\needspace{3\baselineskip}`,
-    tex`{\cvmedium\fontsize{${DISENO.tipo.entrada.tamano}}{${DISENO.tipo.entrada.interlineado}}\selectfont\color{cvazul} ${titulo}}${derecha}\par`,
+    tex`{\cvmedium\fontsize{${DISENO.tipo.entrada.tamano}}{${DISENO.tipo.entrada.interlineado}}\selectfont\color{cvacento} ${titulo}}${derecha}\par`,
   ]
 }
 
@@ -199,9 +199,9 @@ function cabecera(modelo: ModeloCV): MarcadoTeX[] {
   for (const enlace of modelo.contacto.enlaces) exigirURI(enlace.href)
   const lineas = [
     tex`\begin{center}`,
-    tex`{\cvnombre\fontsize{${DISENO.tipo.nombre.tamano}}{${DISENO.tipo.nombre.interlineado}}\selectfont\color{cvazul} ${modelo.contacto.nombre}}\par`,
+    tex`{\cvnombre\fontsize{${DISENO.tipo.nombre.tamano}}{${DISENO.tipo.nombre.interlineado}}\selectfont\color{cvacento} ${modelo.contacto.nombre}}\par`,
     tex`\vspace{1pt}`,
-    tex`{\cvbook\fontsize{${DISENO.tipo.titular.tamano}}{${DISENO.tipo.titular.interlineado}}\selectfont\color{cvtinta} ${modelo.titular}}\par`,
+    tex`{\cvbook\fontsize{${DISENO.tipo.titular.tamano}}{${DISENO.tipo.titular.interlineado}}\selectfont\color{cvcuerpo} ${modelo.titular}}\par`,
     tex`\vspace{2pt}`,
     mono(
       tex.unir(
@@ -226,7 +226,11 @@ function cabecera(modelo: ModeloCV): MarcadoTeX[] {
     )
   }
 
-  lineas.push(tex`\end{center}`, tex`{\color{cvfilete}\hrule height 0.8pt}`, tex`\vspace{2pt}`)
+  lineas.push(
+    tex`\end{center}`,
+    tex`{\color{cvacento}\hrule height ${DISENO.espacio.reglaCabecera}}`,
+    tex`\vspace{2pt}`,
+  )
   return lineas
 }
 

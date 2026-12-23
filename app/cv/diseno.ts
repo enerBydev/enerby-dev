@@ -10,20 +10,24 @@
  * lo consumen. El golden del .tex es el que comprueba que el documento cambia
  * con el sistema y no por un literal suelto.
  *
- * ═══ LOS COLORES VIENEN DEL CV ORIGINAL ═══
+ * ═══ PALETA MONOCROMÁTICA ═══
  *
- * Medidos sobre el PDF que imprimía el sitio con Chromium (operadores rg/RG
- * del content stream) y su CSS (`HojaCV.vue`), no elegidos a ojo:
+ * Cuatro valores, de más a menos contraste sobre blanco (WCAG 2.x, medido):
  *
- *   azul   #0F7FB5  el azul del original: títulos de sección, nombre, entradas
- *   tinta  #0B0E10  titulares y el rol de la cabecera
- *   cuerpo #14181A  el texto corrido
- *   gris   #3D4A4D  etiquetas y datos secundarios
- *   tenue  #5A686B  metadatos de menor peso
- *   filete #96BFDB  rgba(46,127,184,0.5) del original sobre blanco: las reglas
+ *   acento     #000000  21.00:1  nombre, títulos de sección y de entrada,
+ *                                  viñetas, regla de cabecera
+ *   cuerpo     #14181A  17.87:1  texto corrido y la línea del rol
+ *   secundario #3D4A4D   9.19:1  organización, lugar, periodo, stack,
+ *                                  categorías, datos de contacto y metadatos
+ *   filete     #8A9497   3.10:1  reglas finas bajo cada título de sección
  *
- * El contraste se sube respecto al PDF anterior (`#5A686B` → `#3D4A4D` en lo
- * secundario) porque el autor pidió nitidez y alto contraste.
+ * El texto supera AAA (7:1) en los tres niveles; el filete es decoración
+ * estructural, no texto. Nadie necesita color para jerarquizar: el peso lo
+ * llevan el tamaño, el tracking y el filete.
+ *
+ * La azul #0F7FB5 del original y el gris #3D4A4D se conservan en el historial
+ * (commit 6da408c y CV-23-REDISENO.md): se midieron en el PDF antiguo y se
+ * sustituyeron por esta paleta monocromática por petición del autor.
  *
  * ═══ LAS MEDIDAS TAMBIÉN ═══
  *
@@ -36,14 +40,13 @@
 export const DISENO = {
   color: {
     // Hex SIN «#»: es lo que espera xcolor en {HTML}{...}.
-    azul: '0F7FB5',
-    tinta: '0B0E10',
+    acento: '000000',
     cuerpo: '14181A',
-    gris: '3D4A4D',
-    filete: '96BFDB',
+    secundario: '3D4A4D',
+    filete: '8A9497',
   },
   tipo: {
-    /** El nombre de la cabecera: azul del original, tracking ligeramente cerrado. */
+    /** El nombre de la cabecera: negro, tracking ligeramente cerrado. */
     nombre: { tamano: '20pt', interlineado: '23pt', tracking: -2 },
     /** La línea del rol bajo el nombre. */
     titular: { tamano: '10.5pt', interlineado: '13pt' },
@@ -69,5 +72,9 @@ export const DISENO = {
     listaEntre: '1pt',
     /** Tras cada entrada de experiencia/proyecto. */
     entrada: '2pt',
+    /** Grosor de la regla fina bajo el título de sección (pt). */
+    filete: '0.5pt',
+    /** Grosor de la regla bajo la cabecera (pt). */
+    reglaCabecera: '0.8pt',
   },
 } as const

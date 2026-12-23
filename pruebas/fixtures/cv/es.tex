@@ -31,14 +31,12 @@
 \newfontfamily\cvseccion{JetBrainsMono-Regular}[Path=../../content/cv/fuentes/, Extension=.ttf,LetterSpace=14]
 \newfontfamily\cvcategoria{JetBrainsMono-Regular}[Path=../../content/cv/fuentes/, Extension=.ttf,LetterSpace=12]
 % ── Color ────────────────────────────────────────────────────────────────
-% Los valores viven en app/cv/diseno.ts, medidos del CV original. El aqua
-% del sitio no se usa como texto: sobre blanco no se lee.
+% Paleta monocromática: los valores y su contraste viven en app/cv/diseno.ts.
 \usepackage{xcolor}
-\definecolor{cvazul}{HTML}{0F7FB5}
-\definecolor{cvtinta}{HTML}{0B0E10}
+\definecolor{cvacento}{HTML}{000000}
 \definecolor{cvcuerpo}{HTML}{14181A}
 \definecolor{cvgris}{HTML}{3D4A4D}
-\definecolor{cvfilete}{HTML}{96BFDB}
+\definecolor{cvfilete}{HTML}{8A9497}
 % ── Listas y secciones ───────────────────────────────────────────────────
 \usepackage{enumitem}
 \usepackage{titlesec}
@@ -47,9 +45,9 @@
     % texto (labelsep=0pt) se leía como parte de la frase.
     \setlist[itemize]{leftmargin=4mm,labelwidth=2.2mm,labelsep=1.8mm,
   topsep=2pt,itemsep=1pt,parsep=0pt,partopsep=0pt,
-  label={\color{cvazul}\textbullet}}
+  label={\color{cvacento}\textbullet}}
 \titleformat{\section}
-  {\cvseccion\fontsize{8pt}{10pt}\selectfont\color{cvazul}}
+  {\cvseccion\fontsize{8pt}{10pt}\selectfont\color{cvacento}}
   {}{0pt}{\MakeUppercase}
   [\vspace{-0.5pt}{\color{cvfilete}\titlerule[0.5pt]}]
 \titlespacing*{\section}{0pt}{10pt plus 3pt minus 2pt}{4pt}
@@ -84,14 +82,14 @@
 \setcounter{secnumdepth}{0}
 
 \begin{center}
-{\cvnombre\fontsize{20pt}{23pt}\selectfont\color{cvazul} Rene de Jesus Mendoza Saucedo}\par
+{\cvnombre\fontsize{20pt}{23pt}\selectfont\color{cvacento} Rene de Jesus Mendoza Saucedo}\par
 \vspace{1pt}
-{\cvbook\fontsize{10.5pt}{13pt}\selectfont\color{cvtinta} Desarrollador de Software Fullstack · especializado en backend con Rust}\par
+{\cvbook\fontsize{10.5pt}{13pt}\selectfont\color{cvcuerpo} Desarrollador de Software Fullstack · especializado en backend con Rust}\par
 \vspace{2pt}
 {\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Nuevo Laredo, Tamaulipas, México | \href{mailto:hola@enerby.dev}{hola@enerby.dev} | +52 867 272 8017}\par
 {\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} \href{https://github.com/enerBydev}{github.com/enerBydev} | \href{https://linkedin.com/in/enerbydev}{linkedin.com/in/enerbydev} | \href{https://enerby.dev}{enerby.dev}}\par
 \end{center}
-{\color{cvfilete}\hrule height 0.8pt}
+{\color{cvacento}\hrule height 0.8pt}
 \vspace{2pt}
 
 \needspace{4\baselineskip}
@@ -102,7 +100,7 @@
 \section{Proyectos destacados}
 {\cvcategoria\fontsize{7.6pt}{9.6pt}\selectfont\color{cvgris}\MakeUppercase{Desarrollo de software}}\par
 \needspace{3\baselineskip}
-{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvazul} NEXUS AI Gateway}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 2025}\par
+{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvacento} NEXUS AI Gateway}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 2025}\par
 {\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} \href{https://github.com/enerBydev/nexus-ai-gateway}{github.com/enerBydev/nexus-ai-gateway}}\par
 \begin{itemize}
 \item Proxy en Rust que intercepta y enruta tráfico de APIs de LLM (Claude, OpenAI) hacia backends alternativos (NVIDIA NIM, Ollama, OpenRouter).
@@ -111,7 +109,7 @@
 {\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Stack: Rust · Tokio · Axum · SSE · Docker · Linux}\par
 \vspace{2pt}
 \needspace{3\baselineskip}
-{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvazul} Nexus Beacon Receiver}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 2026}\par
+{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvacento} Nexus Beacon Receiver}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 2026}\par
 {\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} \href{https://github.com/enerBydev/nexus-beacon-receiver}{github.com/enerBydev/nexus-beacon-receiver}}\par
 \begin{itemize}
 \item Microservicio serverless que recibe señales diarias de las instancias del gateway, las almacena en Cloudflare D1 y expone estadísticas agregadas de uso.
@@ -121,7 +119,7 @@
 \vspace{2pt}
 {\cvcategoria\fontsize{7.6pt}{9.6pt}\selectfont\color{cvgris}\MakeUppercase{Desarrollo web}}\par
 \needspace{3\baselineskip}
-{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvazul} enerby.dev}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 2026}\par
+{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvacento} enerby.dev}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 2026}\par
 {\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} \href{https://enerby.dev}{enerby.dev}}\par
 \begin{itemize}
 \item Portafolio propio en Nuxt 4 sobre Cloudflare Pages: trece rutas prerrenderizadas, identidad y sistema de iconos propios.
@@ -133,7 +131,7 @@
 \needspace{4\baselineskip}
 \section{Experiencia laboral}
 \needspace{3\baselineskip}
-{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvazul} Desarrollador de Software Fullstack · especializado en backend con Rust}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} ENE 2025 – Actualidad}\par
+{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvacento} Desarrollador de Software Fullstack · especializado en backend con Rust}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} ENE 2025 – Actualidad}\par
 {\cvbook\fontsize{9.4pt}{12.2pt}\selectfont\color{cvgris} enerBydev — Proyectos propios y trabajos por contrato}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Nuevo Laredo, Tamaulipas (Remoto / Presencial)}\par
 \begin{itemize}
 \item Desarrollo de servicios en el backend con Rust (Tokio, Axum), y de interfaces con Dioxus y TypeScript (Nuxt, Vue).
@@ -144,7 +142,7 @@
 {\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Rust · Tokio · Axum · Dioxus · TypeScript · Nuxt · Cloudflare · Google Cloud · Railway · Docker · Git · Linux}\par
 \vspace{2pt}
 \needspace{3\baselineskip}
-{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvazul} Técnico Instalador de Sistemas de Seguridad y Multimedia}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} FEB 2023 – MAY 2024}\par
+{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvacento} Técnico Instalador de Sistemas de Seguridad y Multimedia}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} FEB 2023 – MAY 2024}\par
 {\cvbook\fontsize{9.4pt}{12.2pt}\selectfont\color{cvgris} SeCe}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Nuevo Laredo, Tamaulipas}\par
 \begin{itemize}
 \item Instalación y configuración de sistemas CCTV (análogo e IP), paneles de alarma y control de acceso en entornos residenciales y corporativos.
@@ -153,7 +151,7 @@
 \end{itemize}
 \vspace{2pt}
 \needspace{3\baselineskip}
-{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvazul} Gestor de Cobranza / Ejecutivo de Cobranza}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 19 JUL 2022 – 16 DIC 2022}\par
+{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvacento} Gestor de Cobranza / Ejecutivo de Cobranza}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 19 JUL 2022 – 16 DIC 2022}\par
 {\cvbook\fontsize{9.4pt}{12.2pt}\selectfont\color{cvgris} Financiera Independencia S.A.B. de C.V.}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Nuevo Laredo, Tamaulipas}\par
 \begin{itemize}
 \item Gestión de cartera vencida mediante plataformas internas de cobranza y sistemas CRM.
@@ -162,7 +160,7 @@
 \end{itemize}
 \vspace{2pt}
 \needspace{3\baselineskip}
-{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvazul} Creador de Contenido / Community Manager / Emprendedor}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} FEB 2018 – DIC 2022}\par
+{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvacento} Creador de Contenido / Community Manager / Emprendedor}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} FEB 2018 – DIC 2022}\par
 {\cvbook\fontsize{9.4pt}{12.2pt}\selectfont\color{cvgris} XLEAN (Proyecto propio)}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Nuevo Laredo, Tamaulipas}\par
 \begin{itemize}
 \item Producción de contenido audiovisual (foto, vídeo, motion graphics) para redes sociales.
@@ -171,7 +169,7 @@
 \end{itemize}
 \vspace{2pt}
 \needspace{3\baselineskip}
-{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvazul} Diseñador Web · Capturista de Datos · Auxiliar de Bodega}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 03 FEB 2020 – 11 MAY 2020}\par
+{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvacento} Diseñador Web · Capturista de Datos · Auxiliar de Bodega}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 03 FEB 2020 – 11 MAY 2020}\par
 {\cvbook\fontsize{9.4pt}{12.2pt}\selectfont\color{cvgris} OverseasTrade}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Nuevo Laredo, Tamaulipas}\par
 \begin{itemize}
 \item Diseño y mantenimiento del sitio corporativo de una empresa de comercio internacional.
@@ -180,7 +178,7 @@
 \end{itemize}
 \vspace{2pt}
 \needspace{3\baselineskip}
-{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvazul} Maquilador}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 25 NOV 2019 – 13 FEB 2020}\par
+{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvacento} Maquilador}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 25 NOV 2019 – 13 FEB 2020}\par
 {\cvbook\fontsize{9.4pt}{12.2pt}\selectfont\color{cvgris} Industrias Tri-Con de México · Prosegur}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Nuevo Laredo, Tamaulipas}\par
 \begin{itemize}
 \item Materialista de producción (Tri-Con): control y distribución de materiales e inventario físico en planta.
@@ -228,17 +226,17 @@
 \needspace{4\baselineskip}
 \section{Formación académica}
 \needspace{3\baselineskip}
-{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvazul} Licenciatura en Ingeniería en Desarrollo de Software}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Proceso de admisión 2026}\par
+{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvacento} Licenciatura en Ingeniería en Desarrollo de Software}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} Proceso de admisión 2026}\par
 {\cvbook\fontsize{9.4pt}{12.2pt}\selectfont\color{cvgris} Universidad Abierta y a Distancia de México (UnADM) · En línea}\par
 {\fontsize{10.2pt}{15.3pt}\selectfont En proceso de admisión (convocatoria 2026); pendiente de resultados. Programa con validez oficial (SEP).}\par
 \vspace{2pt}
 \needspace{3\baselineskip}
-{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvazul} Técnico Superior en Desarrollo de Negocios Area Mercadotecnia}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 2015 – 2018 (trunca)}\par
+{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvacento} Técnico Superior en Desarrollo de Negocios Area Mercadotecnia}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 2015 – 2018 (trunca)}\par
 {\cvbook\fontsize{9.4pt}{12.2pt}\selectfont\color{cvgris} Universidad Tecnológica de Nuevo Laredo (UTNLD)}\par
 {\fontsize{10.2pt}{15.3pt}\selectfont Estudios cursados sin titulación. Materias relevantes: mercadotecnia, publicidad, gestión comercial y emprendimiento.}\par
 \vspace{2pt}
 \needspace{3\baselineskip}
-{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvazul} PTB en Informática — Bachillerato Técnico}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 2012 – 2015}\par
+{\cvmedium\fontsize{10.4pt}{12.8pt}\selectfont\color{cvacento} PTB en Informática — Bachillerato Técnico}\hfill{\cvmono\fontsize{7.6pt}{9.4pt}\selectfont\color{cvgris} 2012 – 2015}\par
 {\cvbook\fontsize{9.4pt}{12.2pt}\selectfont\color{cvgris} CONALEP Nuevo Laredo}\par
 {\fontsize{10.2pt}{15.3pt}\selectfont Concluido. Especialidad en programación, mantenimiento de equipos y redes básicas.}\par
 \vspace{2pt}
