@@ -1,6 +1,14 @@
 <!--
   La hoja del CV.
 
+  ═══ EL MISMO DISEÑO QUE EL PDF ═══
+
+  El PDF canónico lo compila LaTeX (app/cv/diseno.ts, plantilla.ts, tex.ts) y
+  esta vista usa los MISMOS tokens de app/cv/diseno.ts como variables CSS
+  (--cv-*): paleta monocromática, sin glifo y la misma escala tipográfica. No
+  hay dos diseños que puedan divergir: el módulo es la única fuente de verdad
+  para los dos.
+
   ═══ CLARA, Y DE UNA SOLA COLUMNA ═══
 
   Un CV lo lee primero un ATS y después una persona con prisa. Dos columnas
@@ -33,11 +41,39 @@
   medio decide qué la rodea.
 -->
 <script setup lang="ts">
+import { DISENO } from '~/cv/diseno'
 import type { CV } from '~/data/cv'
 import { contactoCV } from '~/data/cv'
 import { proyectoPorSlug } from '~/data/proyectos'
 
 const props = defineProps<{ cv: CV; pdf: string }>()
+
+/**
+ * Los tokens del sistema de diseño del CV, que es el mismo que compila el PDF
+ * con LaTeX (app/cv/diseno.ts). La hoja no repite ni un color ni un tamaño
+ * literal: si cambia el módulo, la vista web y el PDF cambian juntos.
+ */
+const variablesDiseno = {
+  '--cv-acento': `#${DISENO.color.acento}`,
+  '--cv-cuerpo': `#${DISENO.color.cuerpo}`,
+  '--cv-secundario': `#${DISENO.color.secundario}`,
+  '--cv-filete': `#${DISENO.color.filete}`,
+  '--cv-tipo-nombre': DISENO.tipo.nombre.tamano,
+  '--cv-tipo-nombre-interlineado': DISENO.tipo.nombre.interlineado,
+  '--cv-tipo-titular': DISENO.tipo.titular.tamano,
+  '--cv-tipo-seccion': DISENO.tipo.seccion.tamano,
+  '--cv-tipo-seccion-interlineado': DISENO.tipo.seccion.interlineado,
+  '--cv-tipo-categoria': DISENO.tipo.categoria.tamano,
+  '--cv-tipo-entrada': DISENO.tipo.entrada.tamano,
+  '--cv-tipo-entrada-interlineado': DISENO.tipo.entrada.interlineado,
+  '--cv-tipo-sub': DISENO.tipo.sub.tamano,
+  '--cv-tipo-meta': DISENO.tipo.meta.tamano,
+  '--cv-tipo-meta-interlineado': DISENO.tipo.meta.interlineado,
+  '--cv-tipo-cuerpo': DISENO.tipo.cuerpo.tamano,
+  '--cv-tipo-cuerpo-interlineado': DISENO.tipo.cuerpo.interlineado,
+  '--cv-filete-grosor': DISENO.espacio.filete,
+  '--cv-regla-cabecera': DISENO.espacio.reglaCabecera,
+}
 
 /**
  * ¿Esta carga es la que va a imprimirse a PDF?
@@ -136,15 +172,9 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
       </div>
     </div>
 
-    <article id="hoja" class="hoja" :lang="cv.codigo">
+    <article id="hoja" class="hoja" :lang="cv.codigo" :style="variablesDiseno">
       <!-- ═══ cabecera ═══ -->
       <header class="hoja-cabecera">
-        <div class="hoja-glifo" aria-hidden="true">
-          <svg viewBox="0 0 132 132" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M31 15H18V101H31 M101 15H114V101H101" stroke-width="5" />
-            <path d="M46 36L86 80 M86 36L46 80" stroke-width="13" />
-          </svg>
-        </div>
         <h1>{{ contactoCV.nombre }}</h1>
         <p class="hoja-titular">{{ cv.titular }}</p>
         <p class="hoja-contacto">
@@ -354,49 +384,41 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
    ============================================================================= */
 .hoja {
   background: #ffffff;
-  color: #14181a;
+  color: var(--cv-cuerpo);
   font-family: 'Jost', 'Century Gothic', system-ui, sans-serif;
-  font-size: 10.2pt;
-  line-height: 1.5;
+  font-size: var(--cv-tipo-cuerpo);
+  line-height: var(--cv-tipo-cuerpo-interlineado);
   letter-spacing: 0;
   padding: 14mm 15mm;
-  border: 1px solid rgba(46, 127, 184, 0.25);
+  border: 1px solid rgba(20, 24, 26, 0.15);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
 }
 
 .hoja-cabecera {
   text-align: center;
   padding-bottom: 4mm;
-  border-bottom: 1.5pt solid #14181a;
+  border-bottom: var(--cv-regla-cabecera) solid var(--cv-acento);
   margin-bottom: 5mm;
   position: relative;
 }
-.hoja-glifo {
-  width: 9mm;
-  margin: 0 auto 3mm;
-  color: #0f7fb5;
-}
-.hoja-glifo svg {
-  width: 100%;
-  height: auto;
-  display: block;
-}
 .hoja h1 {
-  font-size: 20pt;
+  font-size: var(--cv-tipo-nombre);
+  line-height: var(--cv-tipo-nombre-interlineado);
   font-weight: 500;
   letter-spacing: -0.02em;
   margin: 0 0 1.5mm;
-  color: #0b0e10;
+  color: var(--cv-acento);
 }
 .hoja-titular {
-  font-size: 10.5pt;
-  color: #3d4a4d;
+  font-size: var(--cv-tipo-titular);
+  color: var(--cv-cuerpo);
   margin: 0 0 3mm;
 }
 .hoja-contacto {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 7.8pt;
-  color: #3d4a4d;
+  font-size: var(--cv-tipo-meta);
+  line-height: var(--cv-tipo-meta-interlineado);
+  color: var(--cv-secundario);
   margin: 0 0 1mm;
   display: flex;
   flex-wrap: wrap;
@@ -404,36 +426,37 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
   gap: 0 2mm;
 }
 .hoja-contacto a {
-  color: #0f7fb5;
+  color: inherit;
   text-decoration: none;
 }
 .hoja-contacto .sep {
-  color: rgba(46, 127, 184, 0.5);
+  color: inherit;
 }
 
 .hoja section {
-  margin-bottom: 5mm;
+  margin-bottom: 4mm;
 }
 .hoja h2 {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 8pt;
+  font-size: var(--cv-tipo-seccion);
+  line-height: var(--cv-tipo-seccion-interlineado);
   font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #0f7fb5;
-  margin: 0 0 2.5mm;
-  padding-bottom: 1.2mm;
-  border-bottom: 0.6pt solid rgba(46, 127, 184, 0.35);
+  color: var(--cv-acento);
+  margin: 0 0 2mm;
+  padding-bottom: 1mm;
+  border-bottom: var(--cv-filete-grosor) solid var(--cv-filete);
 }
 /* `h4` va con `h3`: el nombre del proyecto bajó un nivel al agruparse por
    categoría, pero su papel en la página —y por tanto su aspecto— no cambió. */
 .hoja h3,
 .hoja h4 {
-  font-size: 10.4pt;
+  font-size: var(--cv-tipo-entrada);
+  line-height: var(--cv-tipo-entrada-interlineado);
   font-weight: 500;
-  color: #0b0e10;
+  color: var(--cv-acento);
   margin: 0;
-  letter-spacing: -0.01em;
 }
 .parrafo {
   margin: 0;
@@ -460,8 +483,9 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
 }
 .entrada-meta {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 7.6pt;
-  color: #5a686b;
+  font-size: var(--cv-tipo-meta);
+  line-height: var(--cv-tipo-meta-interlineado);
+  color: var(--cv-secundario);
   white-space: nowrap;
 }
 /* El rótulo de cada mitad del oficio. Discreto: lo que manda son los proyectos,
@@ -469,11 +493,11 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
    por debajo, para que la jerarquía se lea igual en pantalla que con lector. */
 .grupo-categoria {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 7.6pt;
+  font-size: var(--cv-tipo-categoria);
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #3d4a4d;
+  color: var(--cv-secundario);
   margin: 2.5mm 0 1mm;
 }
 .grupo-categoria:first-of-type {
@@ -481,32 +505,30 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
 }
 
 .entrada-sub {
-  font-size: 9.4pt;
-  font-style: italic;
-  color: #3d4a4d;
+  font-size: var(--cv-tipo-sub);
+  color: var(--cv-secundario);
   margin: 0.4mm 0 1mm;
 }
 /* Los enlaces de la hoja son PULSABLES pero no gritan: heredan el color de donde
-   están y no llevan subrayado. Un CV lleno de azul subrayado se lee peor, y el
-   objetivo aquí era que se pudieran pulsar, no que se notaran. En la cabecera hay
-   una regla más específica (`.hoja-contacto a`) que sí les da el azul del kit. */
+   están (también en la cabecera, donde queda el gris secundario del PDF) y no
+   llevan subrayado. El objetivo es que se puedan pulsar, no que se noten. */
 .hoja-enlace {
   color: inherit;
   text-decoration: none;
 }
 .entrada-sub .sep {
-  color: rgba(61, 74, 77, 0.45);
+  color: var(--cv-filete);
   margin: 0 1.5mm;
 }
 .entrada-linea {
-  font-size: 9.4pt;
-  color: #3d4a4d;
+  font-size: var(--cv-tipo-sub);
+  color: var(--cv-cuerpo);
   margin: 0 0 0.8mm;
 }
 .entrada-tec {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 7.6pt;
-  color: #5a686b;
+  font-size: var(--cv-tipo-meta);
+  color: var(--cv-secundario);
   margin: 1.2mm 0 0;
 }
 .hoja ul {
@@ -517,16 +539,14 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
 .hoja ul li {
   position: relative;
   padding-left: 4mm;
-  margin-bottom: 0.9mm;
+  margin-bottom: 1pt;
 }
 .hoja ul li::before {
-  content: '';
+  content: '•';
   position: absolute;
   left: 0;
-  top: 0.52em;
-  width: 2.2mm;
-  height: 0.6pt;
-  background: #0f7fb5;
+  top: 0;
+  color: var(--cv-acento);
 }
 .dos-columnas {
   columns: 2;
@@ -563,15 +583,15 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
 }
 .adicional dt {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 7.6pt;
-  color: #5a686b;
+  font-size: var(--cv-tipo-meta);
+  color: var(--cv-secundario);
   text-transform: lowercase;
   letter-spacing: 0.08em;
 }
 .adicional dd {
   margin: 0;
-  font-size: 9.4pt;
-  color: #3d4a4d;
+  font-size: var(--cv-tipo-sub);
+  color: var(--cv-cuerpo);
 }
 .sin-corte {
   break-inside: avoid;
@@ -607,9 +627,8 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
     border: none;
     box-shadow: none;
     padding: 0;
-    font-size: 9.8pt;
   }
-  /* El filete azul y el glifo son parte del documento, no decoración de pantalla:
+  /* El filete y los colores son parte del documento, no decoración de pantalla:
      sin esto, el navegador los descarta al imprimir en «ahorro de tinta» y el CV
      pierde lo único que lo distingue de una plantilla. */
   .hoja,

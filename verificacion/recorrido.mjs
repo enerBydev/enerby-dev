@@ -906,6 +906,70 @@ for (const nombreMotor of MOTORES) {
     `${nombreMotor.padEnd(8)} ${'CV: enlaces pulsables'.padEnd(22)} ${okEnlaces ? 'OK ' : 'MAL'} ${enlacesCV.total} anclas${enlacesCV.repo ? '' : ' · el repo NO es enlace'} · ${enlacesCV.enFilas} en filas de destacado${enlacesCV.sinEsquema.length ? ` · sin esquema: ${enlacesCV.sinEsquema.join(',')}` : ''}`,
   )
 
+  // ── EL MISMO DISEÑO QUE EL PDF ─────────────────────────────────────────────
+  //
+  // CV-24: la vista web de /cv/ se pintaba con HojaCV.vue y su CSS antiguo
+  // (azul #0f7fb5, glifo [X], viñetas de guion azul) mientras el PDF ya era el
+  // documento LaTeX monocromático. El contenido era el nuevo y el PDF descargado
+  // también, así que la web mostraba OTRO CV sin que ningún gate se pusiera rojo:
+  // la paridad web/PDF compara texto, no estilos. Esto mide los estilos
+  // COMPUTADOS en un motor real contra los tokens de app/cv/diseno.ts.
+  const disenoCV = !hayCV
+    ? null
+    : await mov.evaluate(() => {
+        const hoja = document.getElementById('hoja')
+        if (!hoja) return null
+        const h1 = hoja.querySelector('h1')
+        const h2 = hoja.querySelector('h2')
+        const li = hoja.querySelector('ul li')
+        const contacto = hoja.querySelector('.hoja-contacto a')
+        const meta = hoja.querySelector('.entrada-meta')
+        const css = (el) => (el ? getComputedStyle(el) : null)
+        const antes = li ? getComputedStyle(li, '::before') : null
+        const c = (s) => (s ? s.replace(/\s+/g, '') : '')
+        const propio = css(hoja)
+        return {
+          glifo: hoja.querySelector('.hoja-glifo') !== null || hoja.querySelector('svg') !== null,
+          variables: {
+            acento: propio?.getPropertyValue('--cv-acento').trim(),
+            cuerpo: propio?.getPropertyValue('--cv-cuerpo').trim(),
+            secundario: propio?.getPropertyValue('--cv-secundario').trim(),
+            filete: propio?.getPropertyValue('--cv-filete').trim(),
+          },
+          hoja: c(propio?.color),
+          h1: c(css(h1)?.color),
+          h2: c(css(h2)?.color),
+          h2Filete: c(css(h2)?.borderBottomColor),
+          cuerpoTamano: Number.parseFloat(propio?.fontSize ?? '0'),
+          contacto: c(css(contacto)?.color),
+          meta: c(css(meta)?.color),
+          vineta: { contenido: antes?.content ?? '', color: c(antes?.color) },
+          borde: c(propio?.borderTopColor),
+        }
+      })
+  const okDisenoCV =
+    !hayCV ||
+    (disenoCV !== null &&
+      !disenoCV.glifo &&
+      disenoCV.variables.acento.toLowerCase() === '#000000' &&
+      disenoCV.variables.cuerpo.toLowerCase() === '#14181a' &&
+      disenoCV.variables.secundario.toLowerCase() === '#3d4a4d' &&
+      disenoCV.variables.filete.toLowerCase() === '#8a9497' &&
+      disenoCV.hoja === 'rgb(20,24,26)' &&
+      disenoCV.h1 === 'rgb(0,0,0)' &&
+      disenoCV.h2 === 'rgb(0,0,0)' &&
+      disenoCV.h2Filete === 'rgb(138,148,151)' &&
+      Math.abs(disenoCV.cuerpoTamano - 13.6) < 0.05 &&
+      disenoCV.contacto === 'rgb(61,74,77)' &&
+      disenoCV.meta === 'rgb(61,74,77)' &&
+      disenoCV.vineta.contenido.includes('•') &&
+      disenoCV.vineta.color === 'rgb(0,0,0)' &&
+      disenoCV.borde === 'rgba(20,24,26,0.15)')
+  if (hayCV && !okDisenoCV) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'CV: diseño = PDF'.padEnd(22)} ${!hayCV ? '—  omitido' : okDisenoCV ? 'OK ' : 'MAL'} h1=${disenoCV?.h1} h2=${disenoCV?.h2} filete=${disenoCV?.h2Filete} cuerpo=${disenoCV?.cuerpoTamano}px glifo=${disenoCV?.glifo ? 'SÍ' : 'no'} borde=${disenoCV?.borde}`,
+  )
+
   // ── LAS DOS SECCIONES NUEVAS DEL CV ────────────────────────────────────────
   //
   // «Cursos y certificaciones» se oculta SOLA cuando no hay ninguno: una sección
