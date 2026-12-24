@@ -97,4 +97,23 @@ Visibility. Los secretos `METHODOS_REVISOR_*` y `CLICKUP_*` siguen en el repo.
 
 ## 7 · Evidencia
 
-(se completa con el resultado de las pruebas y del CI)
+### Local (`chore/ci-repo-publico`)
+```
+just probar: # tests 602 · # pass 602 · # fail 0
+just lint:   Checked 138 files in 680ms. No fixes applied. · exit 0
+actionlint .github/workflows/ci.yml: sin salida (OK)
+just cv-pruebas (en la rama CV-24): 362 tests · 362 pass · 0 fail
+```
+
+### Repositorio público
+- `gh repo edit enerBydev/enerby-dev --visibility public --accept-visibility-change-consequences`
+  → `{"isPrivate":false,"visibility":"PUBLIC"}`
+- `curl -s -o /dev/null -w '%{http_code}' https://api.github.com/repos/enerBydev/enerby-dev`
+  → `200` sin autenticación.
+
+### CI del PR #92 (run 51485999614, head `7ca0ca5`)
+- `gate`: pass · 1m27s
+- `cableado`: pass · 1m40s
+- `recorrido`: pass · 4m26s
+- `Cloudflare Pages`: pass
+- `CodeRabbit`: pass
