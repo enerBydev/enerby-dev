@@ -1,7 +1,7 @@
 [
   {
     "slug": "nexus-ai-gateway",
-    "nombre": "NEXUS AI Gateway",
+    "nombre": "NEXUS AI Gateway-",
     "resumen": "Proxy en Rust que traduce la API de mensajes de Anthropic a formato compatible con OpenAI y enruta el tráfico hacia NVIDIA NIM, Ollama u OpenRouter.",
     "problema": "Una herramienta escrita contra la API de un proveedor queda casada con ese proveedor: cambiar de modelo obliga a tocar el código que llama. Y el que manda el tráfico paga cada corte del proveedor de turno, porque no tiene dónde caer.",
     "aporte": [
