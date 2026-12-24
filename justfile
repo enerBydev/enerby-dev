@@ -212,6 +212,7 @@ cv:
     just cv-tex
     just cv-tex-en
     just cv-pdf
+    just cv-docx
     just cv-lock-verificar
 
 # ── CV LaTeX (CV-02) ─────────────────────────────────────────────────────────────
@@ -319,10 +320,33 @@ cv-pdf *ARGS:
 cv-lock *ARGS:
     node --experimental-strip-types verificacion/cv-pdf.mjs lock {{ARGS}}
 
+# Compone los DOCX del CV (ES y EN) desde el ModeloCV con pandoc y los promueve a
+# public/cv solo si el gate pasa. Lee el pipeline del PDF, no lo toca: el PDF
+# sigue siendo el producto y este es el artefacto de Word.
+#
+#   just cv-docx              # genera si el origen cambió
+#   just cv-docx --forzar     # recompone y reescribe el lock igualmente
+#
+# La sección «docx» del lock guarda el hash del .docx publicado (el contrato) y
+# el hash del origen (Markdown + reference.docx + pandoc), que es lo que decide
+# si hay que regenerar: un .docx es un ZIP con fechas y nunca da los mismos
+# bytes, así que la frescura se mide por el origen, no por los bytes.
+cv-docx *ARGS:
+    node --experimental-strip-types verificacion/cv-docx.mjs generar {{ARGS}}
+
+# El verbo de mantenimiento del DOCX: compone y reescribe el lock SIEMPRE.
+cv-docx-lock *ARGS:
+    node --experimental-strip-types verificacion/cv-docx.mjs lock {{ARGS}}
+
 # Comprueba que el lock corresponde con el contenido, con los PDF de public/cv y
 # con el entorno (Tectonic, bundle, qpdf, mupdf, poppler). No compila.
 cv-lock-verificar:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Las DOS secciones del lock: el PDF (con Tectonic y los lectores) y el
+    # DOCX (con pandoc). Cada verificador nombra la unidad que falla.
     node --experimental-strip-types verificacion/cv-pdf.mjs verificar
+    node --experimental-strip-types verificacion/cv-docx.mjs verificar
 
 # Verificación ATS de los PDF del CV (CV-11): ¿se pueden leer y dicen lo mismo
 # que la web?

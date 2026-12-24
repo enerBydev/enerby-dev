@@ -392,6 +392,15 @@ jobs:
           set -o pipefail
           mkdir -p informes
           nix develop -c just cv-pdf 2>&1 | tee informes/cv-pdf.txt
+      # El DOCX es otro backend del MISMO modelo: pandoc compone y el lock guarda
+      # su hash. Sin este paso, una regeneración dejaría el .docx viejo al lado de
+      # un PDF nuevo, y la sección docx del lock haría fallar la verificación.
+      - name: Componer los DOCX y actualizar su sección del lock
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          mkdir -p informes
+          nix develop -c just cv-docx 2>&1 | tee informes/cv-docx.txt
       - name: Verificación ATS
         run: |
           set -o pipefail

@@ -117,5 +117,23 @@
         "fecha": 1735689600
       }
     }
+  },
+  "docx": {
+    "version": 1,
+    "algoritmo": "sha256",
+    "fuente": "ModeloCV",
+    "pandoc": "3.7.0.2",
+    "salidas": {
+      "es": {
+        "sha256": "6ade3cbe068b3cad8c9215120b62f38fed763d42f1da541717f99065f43336c4",
+        "origen": "a0090861d741d809e0bd21b4f663214e76b42da2ab569677214f2fe85ae05c6a",
+        "palabras": 1074
+      },
+      "en": {
+        "sha256": "61ebb382788f4231d5bfecfa8dbe4e2ab71bcfa98d7d0beef89d1b80a1929a01",
+        "origen": "0db04c4b1dcbdf78d67717cbab0eeba58ae0bdb99c7f1f79675c881b66239b1a",
+        "palabras": 962
+      }
+    }
   }
 }
