@@ -36,11 +36,9 @@ import {
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { construirModelo, revisarParidad } from '../app/cv/modelo.ts'
+import { construirModelo } from '../app/cv/modelo.ts'
 import { revisarEstructura } from '../app/cv/plantilla.ts'
 import { generarTeX } from '../app/cv/tex.ts'
-import { esProyecto } from '../app/data/contrato-proyecto.ts'
-import { cargarCV } from '../app/data/cv-esquema.ts'
 import {
   crearLockPDF,
   EPOCH_CV,
@@ -56,6 +54,7 @@ import {
   salidaSemantica,
   sha256Archivo,
 } from '../modules/cv-lock/frescura.ts'
+import { cargarDocumentosCV } from './apoyo/cv-cargar.mjs'
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const CACHE = process.env.XDG_CACHE_HOME ?? join(RAIZ, '.cache')
@@ -95,8 +94,6 @@ function correr(cmd, args, opciones = {}) {
     }
   }
 }
-
-const leerJSON = (ruta) => JSON.parse(readFileSync(join(RAIZ, ruta), 'utf8'))
 
 function versionDe(cmd, args, patron) {
   // spawnSync y no execFileSync: pdfinfo y mutool escriben la versión en stderr,
@@ -145,30 +142,25 @@ function entornoReal() {
 // ── Generación y compilación ────────────────────────────────────────────────
 
 function generarTex(directorio) {
-  const cvEs = leerJSON('content/cv/es.json')
-  const cvEn = leerJSON('content/cv/en.json')
-  const crudos = leerJSON('content/proyectos.json')
-  const proyectos = crudos.filter(esProyecto)
-  if (proyectos.length !== crudos.length) {
-    fallar('content/proyectos.json tiene fichas que no cumplen el contrato')
-  }
-  const carga = cargarCV({ es: cvEs, en: cvEn })
-  if (!carga.ok) {
-    for (const error of carga.errores) {
-      console.error(`cv-pdf: ${error.codigo} en ${error.ruta}: ${error.mensaje}`)
+  const documentos = cargarDocumentosCV(RAIZ)
+  if (!documentos.ok) {
+    if (documentos.motivo === 'contrato') {
+      for (const error of documentos.errores) {
+        console.error(`cv-pdf: ${error.codigo} en ${error.ruta}: ${error.mensaje}`)
+      }
+    } else if (documentos.motivo === 'proyectos') {
+      fallar('content/proyectos.json tiene fichas que no cumplen el contrato')
+    } else {
+      for (const problema of documentos.problemas) {
+        console.error(`cv-pdf: ${problema.codigo} · ${problema.aspecto}: ${problema.mensaje}`)
+      }
     }
     process.exit(1)
   }
-  const paridad = revisarParidad(carga.es, carga.en, proyectos)
-  if (paridad.length) {
-    for (const problema of paridad) {
-      console.error(`cv-pdf: ${problema.codigo} · ${problema.aspecto}: ${problema.mensaje}`)
-    }
-    process.exit(1)
-  }
+  const { proyectos } = documentos
 
   for (const idioma of IDIOMAS) {
-    const modelo = construirModelo(idioma === 'es' ? carga.es : carga.en, proyectos)
+    const modelo = construirModelo(documentos.cv[idioma], proyectos)
     const tex = generarTeX(modelo)
     const problemas = revisarEstructura(tex)
     if (problemas.length) {

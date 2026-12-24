@@ -33,6 +33,11 @@
           mupdf                          # mutool: inspección del PDF
           actionlint                     # gate de los workflows de GitHub Actions
           shellcheck                     # gate de los scripts de shell
+          # CV-25 (DOCX): pandoc compone el Word desde el ModeloCV, y unzip/zip
+          # inspeccionan el OOXML y construyen el reference.docx del build.
+          pandoc
+          unzip
+          zip
         ];
         shellHook = ''
           export npm_config_store_dir="/workspace/.cache/pnpm"

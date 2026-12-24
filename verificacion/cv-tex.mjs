@@ -20,13 +20,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { construirModelo, ErrorCVTex, revisarCobertura, revisarParidad } from '../app/cv/modelo.ts'
+import { construirModelo, ErrorCVTex, revisarCobertura } from '../app/cv/modelo.ts'
 import { generarTeX } from '../app/cv/tex.ts'
-import { esProyecto } from '../app/data/contrato-proyecto.ts'
-import { cargarCV } from '../app/data/cv-esquema.ts'
+import { cargarDocumentosCV } from './apoyo/cv-cargar.mjs'
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const leerJson = (ruta) => JSON.parse(readFileSync(join(RAIZ, ruta), 'utf8'))
 
 const USO = `uso: cv-tex.mjs --idioma <es|en> --salida <ruta.tex> [--check | --actualizar-golden]
 
@@ -56,45 +54,38 @@ function ejecutar(valores) {
     )
   }
 
-  // El CV se valida con el contrato compartido, no con un `as`.
-  const carga = cargarCV({ es: leerJson('content/cv/es.json'), en: leerJson('content/cv/en.json') })
-  if (!carga.ok) {
-    for (const error of carga.errores) {
-      console.error(`cv-tex: ${error.codigo} en ${error.ruta}: ${error.mensaje}`)
+  // El CV se valida con el contrato compartido, no con un `as`, y la paridad
+  // ES/EN: un documento que no cuenta lo mismo que el otro idioma no se escribe,
+  // aunque el que se haya pedido esté bien formado.
+  const documentos = cargarDocumentosCV(RAIZ)
+  if (!documentos.ok) {
+    if (documentos.motivo === 'contrato') {
+      for (const error of documentos.errores) {
+        console.error(`cv-tex: ${error.codigo} en ${error.ruta}: ${error.mensaje}`)
+      }
+    } else if (documentos.motivo === 'proyectos') {
+      console.error(
+        `cv-tex: ${documentos.total - documentos.validas} ficha(s) de content/proyectos.json no ` +
+          'cumplen el contrato; ejecuta «just probar» para ver cuál y por qué',
+      )
+    } else {
+      for (const problema of documentos.problemas) {
+        console.error(`cv-tex: ${problema.codigo} · ${problema.aspecto}: ${problema.mensaje}`)
+      }
     }
     process.exit(1)
   }
-  for (const aviso of carga.avisos) {
+  for (const aviso of documentos.avisos) {
     console.warn(`cv-tex: aviso ${aviso.codigo} en ${aviso.ruta}: ${aviso.mensaje}`)
   }
-  const cv = idioma === 'es' ? carga.es : carga.en
-
-  // El catálogo, con el mismo contrato que app/data/proyectos.ts.
-  const crudos = leerJson('content/proyectos.json')
-  const proyectos = crudos.filter(esProyecto)
-  if (proyectos.length !== crudos.length) {
-    console.error(
-      `cv-tex: ${crudos.length - proyectos.length} ficha(s) de content/proyectos.json no ` +
-        'cumplen el contrato; ejecuta «just probar» para ver cuál y por qué',
-    )
-    process.exit(1)
-  }
+  const cv = documentos.cv[idioma]
+  const { proyectos } = documentos
 
   // La cobertura va ANTES de escribir: un campo sin clasificar no produce salida.
   const cobertura = revisarCobertura(cv)
   if (cobertura.errores.length > 0) {
     for (const error of cobertura.errores) {
       console.error(`cv-tex: ${error.codigo} en ${error.ruta}: ${error.mensaje}`)
-    }
-    process.exit(1)
-  }
-
-  // La paridad también: un documento que no cuenta lo mismo que el otro idioma
-  // no se escribe, aunque el que se haya pedido esté bien formado.
-  const paridad = revisarParidad(carga.es, carga.en, proyectos)
-  if (paridad.length > 0) {
-    for (const problema of paridad) {
-      console.error(`cv-tex: ${problema.codigo} · ${problema.aspecto}: ${problema.mensaje}`)
     }
     process.exit(1)
   }

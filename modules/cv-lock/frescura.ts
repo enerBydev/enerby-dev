@@ -518,6 +518,143 @@ export function escribirLockPDF(raiz: string, lockPDF: LockPDF): void {
   writeFileSync(join(raiz, LOCK_CV), serializarDocumentoLock(documento))
 }
 
+// ── El lock del DOCX ───────────────────────────────────────────────────────
+//
+// El DOCX es un segundo artefacto del MISMO ModeloCV, no una segunda fuente. Su
+// lock no exige byte-identidad porque el .docx es un ZIP con las fechas de la
+// corrida dentro; lo que se fija es el HASH del archivo publicado (el contrato
+// de lo que hay en public/cv) y el hash del ORIGEN (Markdown + reference.docx),
+// que es lo que decide si hay que regenerarlo: si el origen no cambió, no se
+// reescribe aunque una compilación nueva diera otros bytes.
+
+export const DOCX_PUBLICO: Record<IdiomaCV, string> = {
+  es: 'public/cv/enerby-cv-es.docx',
+  en: 'public/cv/enerby-cv-en.docx',
+}
+
+export const VERSION_LOCK_DOCX = 1
+export const FUENTE_LOCK_DOCX = 'ModeloCV'
+
+export interface SalidaDOCX {
+  /** sha256 del .docx publicado: el contrato de lo que hay en public/cv. */
+  sha256: string
+  /** sha256 del origen (Markdown + reference.docx) con el que se compuso. */
+  origen: string
+  /** Palabras del texto extraído: un DOCX vacío no pasa por bueno. */
+  palabras: number
+}
+
+export interface LockDOCX {
+  version: number
+  algoritmo: string
+  fuente: string
+  /** Versión de pandoc que compuso los archivos. */
+  pandoc: string
+  salidas: Record<IdiomaCV, SalidaDOCX>
+}
+
+export interface DatosLockDOCX {
+  pandoc: string
+  salidas: Record<IdiomaCV, SalidaDOCX>
+}
+
+export function crearLockDOCX(datos: DatosLockDOCX): LockDOCX {
+  return {
+    version: VERSION_LOCK_DOCX,
+    algoritmo: ALGORITMO_LOCK,
+    fuente: FUENTE_LOCK_DOCX,
+    pandoc: datos.pandoc,
+    salidas: { es: datos.salidas.es, en: datos.salidas.en },
+  }
+}
+
+/** La sección «docx» del lock, o null si no está. */
+export function leerLockDOCX(raiz: string): LockDOCX | null {
+  const documento = leerDocumentoLock(raiz)
+  const docx = documento?.docx
+  return esObjeto(docx) ? (docx as unknown as LockDOCX) : null
+}
+
+/** Reemplaza SOLO la sección «docx»: las demás se conservan tal cual. */
+export function escribirLockDOCX(raiz: string, lockDOCX: LockDOCX): void {
+  const documento = leerDocumentoLock(raiz)
+  if (!documento) {
+    throw new ErrorFrescura(LOCK_CV, 'no existe; ejecuta «just cv-pdf» antes que «just cv-docx»')
+  }
+  documento.docx = lockDOCX
+  writeFileSync(join(raiz, LOCK_CV), serializarDocumentoLock(documento))
+}
+
+export interface EsperadoDOCX {
+  /** Versión de pandoc del entorno; null = no comprobable. */
+  pandoc: string | null
+  /** Origen recomputado del modelo y la plantilla, por idioma. */
+  origenes: Record<IdiomaCV, string>
+  /** Lo medido en public/cv; null = el archivo no existe. */
+  salidas: Record<IdiomaCV, { sha256: string; palabras: number } | null>
+}
+
+/**
+ * Lo que no cuadra entre la sección docx y lo esperado, en unidades nombradas.
+ * Lista vacía = verde.
+ */
+export function problemasDeLockDOCX(lock: unknown, esperado: EsperadoDOCX): string[] {
+  const problemas: string[] = []
+  if (!esObjeto(lock)) return ['docx: la sección «docx» del lock no es un objeto']
+
+  if (lock.version !== VERSION_LOCK_DOCX) {
+    problemas.push(`docx: version «${String(lock.version)}», se esperaba ${VERSION_LOCK_DOCX}`)
+  }
+  if (lock.algoritmo !== ALGORITMO_LOCK) {
+    problemas.push(`docx: algoritmo «${String(lock.algoritmo)}», se esperaba «${ALGORITMO_LOCK}»`)
+  }
+  if (lock.fuente !== FUENTE_LOCK_DOCX) {
+    problemas.push(`docx: fuente «${String(lock.fuente)}», se esperaba «${FUENTE_LOCK_DOCX}»`)
+  }
+  if (typeof lock.pandoc !== 'string' || lock.pandoc.length === 0) {
+    problemas.push('docx: falta la versión de pandoc')
+  } else if (esperado.pandoc !== null && lock.pandoc !== esperado.pandoc) {
+    problemas.push(`docx: pandoc «${lock.pandoc}» en el lock, «${esperado.pandoc}» en el entorno`)
+  }
+
+  const salidas = esObjeto(lock.salidas) ? lock.salidas : null
+  if (!salidas) {
+    problemas.push('docx: falta «salidas» en el lock')
+    return problemas
+  }
+  for (const idioma of IDIOMAS) {
+    const enLock = esObjeto(salidas[idioma]) ? salidas[idioma] : null
+    if (!enLock) {
+      problemas.push(`docx: falta la salida de «${idioma}»`)
+      continue
+    }
+    if (!esHash(enLock.sha256)) problemas.push(`docx: la salida de «${idioma}» no es un sha256`)
+    if (!esHash(enLock.origen)) problemas.push(`docx: el origen de «${idioma}» no es un sha256`)
+    if (!Number.isInteger(enLock.palabras) || (enLock.palabras as number) <= 0) {
+      problemas.push(`docx: las palabras de «${idioma}» deben ser un entero positivo`)
+    }
+    if (enLock.origen !== esperado.origenes[idioma]) {
+      problemas.push(
+        `docx: «${idioma}» está desfasado (el modelo o la plantilla cambiaron); ejecuta «just cv-docx»`,
+      )
+    }
+    const medida = esperado.salidas[idioma]
+    if (medida === null) {
+      problemas.push(`docx: no existe ${DOCX_PUBLICO[idioma]}`)
+      continue
+    }
+    if (enLock.sha256 !== medida.sha256) {
+      problemas.push(`docx: ${DOCX_PUBLICO[idioma]} no coincide con el hash del lock`)
+    }
+    if (enLock.palabras !== medida.palabras) {
+      problemas.push(
+        `docx: ${DOCX_PUBLICO[idioma]} tiene ${medida.palabras} palabras, el lock ${String(enLock.palabras)}`,
+      )
+    }
+  }
+  return problemas
+}
+
 // ── Verificación ───────────────────────────────────────────────────────────
 
 export interface EsperadoPDF {

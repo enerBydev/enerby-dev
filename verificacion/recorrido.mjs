@@ -906,6 +906,32 @@ for (const nombreMotor of MOTORES) {
     `${nombreMotor.padEnd(8)} ${'CV: enlaces pulsables'.padEnd(22)} ${okEnlaces ? 'OK ' : 'MAL'} ${enlacesCV.total} anclas${enlacesCV.repo ? '' : ' · el repo NO es enlace'} · ${enlacesCV.enFilas} en filas de destacado${enlacesCV.sinEsquema.length ? ` · sin esquema: ${enlacesCV.sinEsquema.join(',')}` : ''}`,
   )
 
+  // ── LA VERSIÓN WORD: ENLACE Y ARCHIVO ─────────────────────────────────────
+  //
+  // El DOCX es un artefacto de public/cv como el PDF. Un enlace que apunte a un
+  // archivo que no se publicó (o al nombre del otro idioma) no da error de
+  // consola: se descubre al pulsarlo. Se comprueba el href esperado Y que el
+  // archivo responda.
+  const docxCV = !hayCV
+    ? null
+    : await mov.evaluate(() => {
+        const a = document.querySelector('.sin-impresion a[href$=".docx"]')
+        return a ? { href: a.getAttribute('href'), descarga: a.hasAttribute('download') } : null
+      })
+  const respuestaDocx = docxCV ? await mov.request.get(BASE + docxCV.href) : null
+  const tipoDocx = respuestaDocx?.headers()['content-type'] ?? ''
+  const okDocx =
+    !hayCV ||
+    (docxCV !== null &&
+      docxCV.href === '/cv/enerby-cv-es.docx' &&
+      docxCV.descarga &&
+      respuestaDocx?.status() === 200 &&
+      tipoDocx.includes('wordprocessingml'))
+  if (hayCV && !okDocx) fallos++
+  console.log(
+    `${nombreMotor.padEnd(8)} ${'CV: versión Word'.padEnd(22)} ${!hayCV ? '— omitido' : okDocx ? 'OK ' : 'MAL'} ${docxCV?.href ?? 'sin enlace'} · HTTP ${respuestaDocx?.status() ?? '--'} · ${tipoDocx || 'sin tipo'}`,
+  )
+
   // ── EL MISMO DISEÑO QUE EL PDF ─────────────────────────────────────────────
   //
   // CV-24: la vista web de /cv/ se pintaba con HojaCV.vue y su CSS antiguo

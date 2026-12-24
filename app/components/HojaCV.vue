@@ -169,6 +169,23 @@ const limpiarRepo = (url?: string) => (url ? url.replace(/^https?:\/\//, '') : '
           {{ cv.etiquetas.otroIdioma }}
         </NuxtLink>
         <Boton :a="pdf" tipo="señal" :flecha="false">{{ cv.etiquetas.descargar }}</Boton>
+        <!--
+          La versión Word, secundaria y discreta: el PDF es el documento y esto
+          solo está para cuando alguien pida .docx.
+
+          El texto es «Word · .docx» en los dos idiomas a propósito: es el nombre
+          del formato, no una frase, y no gasta una clave de traducción más. El
+          `download` fuerza la descarga: el DOCX no se previsualiza en el navegador.
+          La ruta sale de la del PDF, que es la única que la página ya conoce.
+        -->
+        <a
+          :href="pdf.replace(/\.pdf$/, '.docx')"
+          class="etiqueta hover:text-aqua"
+          download
+          title="Word (.docx)"
+        >
+          Word · .docx
+        </a>
       </div>
     </div>
 
