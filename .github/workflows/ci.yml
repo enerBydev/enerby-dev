@@ -1,15 +1,16 @@
 name: CI
 
-# LA COSTURA (methodOS, LOOP-4): este workflow NO repite la lista de comandos del justfile
-# y ya ni siquiera la invoca a mano: delega en la accion compuesta `gate` de methodOS, que
-# instala Nix, escanea secretos, corre `nix develop -c just ci` y mide el repo con
-# methodos-doctor. El toolchain lo da el flake de ESTE repo, no el workflow.
+# El gate del repositorio, en pasos locales y con acciones públicas.
 #
-# POR QUE CAMBIO (Ola 1, 2026-08-26): antes esto era `run: just ci` inline. Funcionaba,
-# pero se saltaba la accion — y con ella el escaneo de secretos que ADR-0009 declara
-# BLOQUEANTE. Resultado medido por la auditoria: ningun proyecto nacido de methodOS
-# escaneaba secretos, y el doctor le daba CODE-5 en verde igualmente. La accion es el
-# unico sitio donde ese control vive una vez para todos.
+# HISTORIA (2026-12-23): antes este workflow delegaba en la acción compuesta `gate` de
+# enerBydev/methodOS, que instalaba Nix, escaneaba secretos, corría
+# `nix develop -c just ci` y medía el repo con methodos-doctor. methodOS está sin
+# mantenimiento y este repositorio pasa a público temporalmente: un repositorio público
+# NO puede resolver acciones de uno privado. Los pasos de abajo son lo que hacía la
+# acción: Nix del flake + `just ci`, que ya incluye `just secretos` (gitleaks sobre
+# todo el historial con bin/gitleaks.toml). Se pierde la medición de methodos-doctor y
+# el veredicto del App revisor.
+# Ver docs/trabajo/cv-latex/INFRA-03-CI-PUBLICO.md.
 on:
   # La campana del CV se integra en feature/cv-latex y se libera por develop.
   # Sin estas tres ramas, un PR contra la rama de integracion se quedaria sin
@@ -24,23 +25,23 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  # LO PIDE EL MEDIDOR, Y SIN ESTO NO MIDE NADA: el token efimero trae `contents: read` y nada
-  # mas, asi que `gh pr list` da 403 y CODE-2 sale ⊘ en vez de medirse.
+  # Solo lectura: el gate ya no emite revisiones ni escribe en el PR.
   contents: read
-  # `write` porque la accion `veredicto` emite la revision de CODE-2 con la identidad del App
-  # revisor (ADR-0013 de methodOS).
-  pull-requests: write
 
 jobs:
   gate:
     runs-on: ubuntu-latest
     steps:
-      # fetch-depth 0 NO es opcional: la accion se niega a correr sobre un historial
-      # truncado, porque el escaneo de secretos solo veria el ultimo commit.
+      # fetch-depth 0 NO es opcional: `just secretos` corre gitleaks sobre TODO el
+      # historial; con el checkout por defecto solo vería el último commit.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: enerBydev/methodOS/.github/actions/gate@main
+      - uses: DeterminateSystems/nix-installer-action@main
+      # El gate completo: instalar, lint, estilos, typecheck, probar, secretos,
+      # build, telefono, metadatos y audit. Es el MISMO `just ci` de local.
+      - name: Gate (`just ci`)
+        run: nix develop -c just ci
 
   # ── El cableado, en su propio job y a proposito ─────────────────────────────
   #
@@ -60,25 +61,6 @@ jobs:
       - uses: DeterminateSystems/nix-installer-action@main
       - uses: DeterminateSystems/magic-nix-cache-action@main
       - run: nix develop -c just cableado
-
-  # LA SEGUNDA IDENTIDAD DE CODE-2 (ADR-0013 de methodOS). Este repo consumia la accion `gate`
-  # pero no el `veredicto`, asi que sus PRs se integraban sin ninguna revision — que es
-  # literalmente el incidente que fundo el control: diez PRs integrados sin una sola.
-  #
-  # Sin los secretos `METHODOS_REVISOR_*` el job NO rompe el CI: informa y se declara hueco, y
-  # el medidor dira CODE-2 en rojo. Un repo sin revisor sigue siendo valido; lo que no puede es
-  # CREER que lo tiene.
-  veredicto:
-    runs-on: ubuntu-latest
-    needs: gate
-    if: always() && github.event_name == 'pull_request'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: enerBydev/methodOS/.github/actions/veredicto@main
-        with:
-          app-id: ${{ secrets.METHODOS_REVISOR_APP_ID }}
-          private-key: ${{ secrets.METHODOS_REVISOR_PRIVATE_KEY }}
-          gate-verde: ${{ needs.gate.result == 'success' }}
 
   # ── El recorrido, en su propio job ──────────────────────────────────────────
   #
