@@ -382,6 +382,10 @@ for (const [nombre, opciones] of [
 // COOP fuera de producción (en local no tienen sentido y estorban al devtools);
 // medir con 127.0.0.1 comprobaría justo el camino que no se sirve al público.
 // `fetch` no deja fijar Host, así que se pide con node:http.
+//
+// agent: false → una conexión nueva por petición. El agente por defecto de Node
+// mantiene las conexiones vivas y reutiliza un socket que workerd ya cerró
+// mientras el helper esperaba: ECONNRESET y HTTP 0 en vez del 200/503 real.
 const cabecerasDeProduccion = (ruta) =>
   new Promise((listo) => {
     const p = peticionHttp(
@@ -390,6 +394,7 @@ const cabecerasDeProduccion = (ruta) =>
         port: PUERTO_WORKER,
         path: ruta,
         method: 'GET',
+        agent: false,
         headers: { host: 'enerby.dev' },
       },
       (r) => {
@@ -740,6 +745,8 @@ const comoProduccion = (mensaje) =>
         port: PUERTO_WORKER,
         path: '/api/contacto',
         method: 'POST',
+        // Conexión nueva por petición: ver el comentario de cabecerasDeProduccion.
+        agent: false,
         headers: {
           'content-type': 'application/json',
           'content-length': Buffer.byteLength(cuerpo),
