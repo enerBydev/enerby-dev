@@ -7,7 +7,7 @@
  * ningun otro sitio; simplemente deja de proteger.
  */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { ramasDe } from './apoyo/gobierno.ts'
 
@@ -91,13 +91,37 @@ describe('CI del gobierno', () => {
   })
 
   it('conserva los jobs del gate', () => {
-    for (const job of ['gate', 'cableado', 'veredicto', 'recorrido']) {
+    for (const job of ['gate', 'cableado', 'recorrido']) {
       assert.match(ci, new RegExp(`^ {2}${job}:$`, 'm'), `falta el job «${job}»`)
     }
+    assert.doesNotMatch(ci, /^ {2}veredicto:$/m, 'veredicto dependía de una acción privada')
   })
 
   it('no usa pull_request_target', () => {
     assert.doesNotMatch(ci, /pull_request_target/)
+  })
+
+  it('ningún workflow depende de acciones privadas de methodOS ni de sus secretos', () => {
+    // Un repositorio público no puede resolver acciones de un repositorio privado.
+    // methodOS está sin mantenimiento y se retiró del CI (INFRA-03).
+    const dir = new URL('.github/workflows/', raiz)
+    for (const archivo of readdirSync(dir)) {
+      const texto = leer(`.github/workflows/${archivo}`)
+      // Por línea de uso, no por mención: el comentario de historia sí nombra methodOS.
+      assert.doesNotMatch(texto, /^\s*-?\s*uses:\s*enerBydev\/methodOS/m, `${archivo} usa methodOS`)
+      assert.doesNotMatch(
+        texto,
+        /secrets\.(?:METHODOS_|CLICKUP_)/,
+        `${archivo} usa secretos de methodOS/ClickUp`,
+      )
+    }
+  })
+
+  it('el gate corre just ci en local, con el historial completo para gitleaks', () => {
+    assert.match(ci, /run: nix develop -c just ci/)
+    assert.match(ci, /fetch-depth: 0/)
+    // El gate ya no usa el permiso de escritura que necesitaba el veredicto.
+    assert.doesNotMatch(ci, /pull-requests: write/)
   })
 })
 
